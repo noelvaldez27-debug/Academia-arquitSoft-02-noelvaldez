@@ -170,3 +170,30 @@ El restablecimiento de un postulante genera una contraseña temporal aleatoria m
 La auditoría nueva registra solo eventos posteriores a la migración: `ASIGNACION_INICIAL`, `CAMBIO_VOLUNTARIO`, `CAMBIO_OBLIGATORIO` y `RESTABLECIMIENTO_ADMINISTRATIVO`. Cada fila registra estudiante, actor, fecha y evento; nunca contraseña, hash ni valor temporal. El alta inicial y los cambios se guardan atómicamente con su evento. La recuperación académica conserva contraseña y estado sin crear un evento de credenciales. `GET /api/usuarios/estudiantes/{id}/credenciales/historial` expone solo estado seguro, actor, fecha y evento, con paginación de máximo 50; si no hay eventos, presenta `eventos: []` y total 0. Solo el Administrador general y el Administrador de sede dentro de su sede pueden consultar o restablecer.
 
 La implementación actual no cuenta con limitación de intentos de login y las especificaciones no fijan umbral, ventana ni almacenamiento compartido para ese control; esta revisión no introduce un valor arbitrario.
+
+## Ampliación aprobada: padrón y gestión accesible de estudiantes
+
+Trazabilidad aditiva: HU23/HU24 → RF27/RF28 y AC09 → CA-U15–CA-U18 → tareas 36–41 en este SDD y F1.4/F1.5 en el SDD frontend. No se cambian HU/RF originales ni tareas completadas.
+
+### CA-U15 Padrón paginado y filtros (HU23, RF20, RF23, RF27, RC15, AC09)
+- El GET paginado de usuarios aplica en PostgreSQL q (nombre, DNI o correo), sede, carrera, ciclo y estado antes de contar y paginar; el orden por identificador es estable. La respuesta no excede el límite solicitado e informa página, límite, total exacto y datos solamente del alcance autenticado.
+- La interfaz ofrece 10, 25, 50 y 100, con 25 por defecto para estudiantes, navegación primera/anterior/números cercanos/siguiente/última y salto a página. Muestra rango visible y total; filtros o tamaño modificados vuelven a página 1, limpian selección y no disparan consultas redundantes. Si baja el total, la página se corrige a la última válida.
+- El Administrador general puede filtrar sede; el Administrador de sede no recibe selector de sede, ve su sede asignada y el servidor impone su sede autenticada en resultados, conteos, búsqueda, opciones y cualquier parámetro manipulado.
+- Estado se deriva de los datos existentes: ACTIVO; ARCHIVADO cuando la última operación de auditoría académica es ARCHIVADO; INACTIVO para una cuenta no activa sin ese último evento. Carrera y ciclo proceden de registros existentes. La búsqueda y filtros son combinables y limpiables.
+- En una prueba funcional con 2,000 estudiantes sintéticos, consultas paginadas devuelven solo la página pedida y conteos correctos por filtros y alcance. Esto no es una prueba de carga ni una afirmación de concurrencia.
+
+### CA-U16 Tabla compacta y detalle (HU24, RF27/RF28, RC15, AC09)
+- La tabla muestra selección, correlativo, nombre completo, estado y acción Detalles; no incrusta formularios ni acciones secundarias. Encabezado fijo, diseño adaptable y estados de carga/error/vacío conservan identidad visual.
+- Detalles presenta nombre, DNI, correo, sede, carrera, todos los ciclos vinculados, estado y condición. Los datos provienen del servicio autorizado y nunca incluyen contraseñas/hash. Solo condición conserva edición porque es la única edición de perfil existente; no se añade edición de identidad.
+- Las ventanas son accesibles por teclado, mantienen/restauran foco, permiten Escape, gestionan foco visible y admiten desplazamiento interno en móvil.
+
+### CA-U17 Alta, contraseña e historial en ventanas (HU01/HU02/HU21/HU24, RF01/RF26/RF28)
+- Registrar estudiante abre una ventana y conserva ciclo abierto obligatorio, validación DNI/duplicados, recuperación, sede asignada, política de credenciales e informe de éxito. La tabla se actualiza al registrar.
+- Restablecer contraseña identifica al estudiante, conserva confirmación de identidad, procesamiento único y reglas existentes; muestra la credencial temporal solo ante éxito, permite verla/ocultarla/copiarla, explica expiración de 24 horas y cambio obligatorio, y no ofrece consultar contraseñas pasadas.
+- Al cerrar la ventana de entrega se limpia el secreto del estado en memoria. Nunca se guarda en almacenamiento web, logs o evidencias.
+- El historial muestra fecha, evento y responsable, respeta el tamaño máximo de 50 y los permisos por sede; nunca incluye secretos ni hashes.
+
+### CA-U18 Archivado de estudiantes (HU16/HU18/HU24, RF20/RF24/RF28, RC15/RC16)
+- Archivado individual desde Detalles y masivo requieren confirmación. La selección masiva se limita a la página visible, indica el número, y se limpia al cambiar página o filtros. Reglas de ciclo/intent activo, permisos y archivado lógico existentes permanecen; no se hace borrado físico.
+
+El diseño conserva la base central PostgreSQL y las restricciones del backend autenticado. Las opciones dinámicas se derivan del catálogo/estudiantes existentes; no se introduce catálogo de carreras ni una edición nueva de datos personales.

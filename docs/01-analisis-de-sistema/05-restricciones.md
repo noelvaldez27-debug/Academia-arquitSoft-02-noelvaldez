@@ -25,3 +25,7 @@ Las nuevas emisiones de credenciales de postulante usan una contraseña provisio
 ### Revisión posterior de credenciales de estudiantes
 
 Para las nuevas cuentas de postulantes, la contraseña inicial aleatoria es válida sin cambio forzado y el cambio desde Mi cuenta es voluntario. La alternativa basada en DNI solo se permite con configuración explícita para `test`/`development`, deshabilitada por defecto y rechazada en otros entornos. Los cambios obligatorios de credenciales provisionales ya emitidas se preservan. El restablecimiento administrativo emite una contraseña criptográficamente aleatoria de 24 horas, exige cambio e invalida sesiones previas. El docente y los administradores no cambian su flujo.
+
+### Aclaración de alcance por sede y persistencia
+
+Las sedes Hana, Urin y Central utilizan la instancia centralizada compartida de PostgreSQL del sistema. El aislamiento es lógico y obligatorio en API/consultas mediante la identidad autenticada: el Administrador general tiene alcance global y cada Administrador de sede tiene exclusivamente su sede. El nombre «Central» no concede privilegios adicionales. Esta aclaración conserva RC07 y RC15; no crea una base por sede.

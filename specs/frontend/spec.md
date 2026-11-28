@@ -72,7 +72,7 @@ Compilación local con TypeScript y Vite y compilación de imagen nginx sobre No
 
 F1.1 conecta la cuenta a PATCH /api/usuarios/password y PATCH /api/usuarios/correo. Tras un cambio exitoso se vuelve al acceso. Un 401 de una consulta privada descarta el JWT correspondiente. El panel y la cuenta se restringen mientras el backend informe cambio provisional.
 
-F1.2 agrega listados paginados, altas de estudiantes y personal, condición académica, archivo individual y masivo, recuperación por DNI y ciclo, sedes y ciclos. La búsqueda por nombre, DNI y correo opera en la página visible. Los filtros de rol, sede y archivo son del servidor. El backend vigente permite actualizar la condición del estudiante. El resto de los campos del perfil y los datos de terceros carecen de operación de edición aprobada.
+F1.2 agrega listados paginados, altas de estudiantes y personal, condición académica, archivo individual y masivo, recuperación por DNI y ciclo, sedes y ciclos. La búsqueda por nombre, DNI y correo se aplica en PostgreSQL antes de contar/paginar (consolidación F1.C); filtros de rol, sede y archivo también son del servidor. El backend vigente permite actualizar la condición del estudiante. El resto de los campos del perfil y los datos de terceros carecen de operación de edición aprobada.
 
 F1.3 añade GET /api/usuarios/cargas-masivas como lectura paginada del módulo propietario Usuarios. El administrador general consulta el conjunto global; el administrador de sede, exclusivamente su sede. El historial devuelve estado, fecha, referencia y si la carga es propia. La descarga conserva su validación independiente de responsable y uso único.
 
@@ -164,3 +164,9 @@ Los campos de contraseña en login, cambio voluntario y obligatorio permanecen o
 ## Ampliación aprobada: credenciales de estudiantes
 
 El login dirige a cambio inicial solo cuando una credencial temporal conserva el indicador obligatorio pendiente, incluidas credenciales provisionales emitidas antes de esta política y restablecimientos administrativos. La contraseña inicial nueva permite entrar directamente al panel. Mi cuenta conserva el cambio voluntario con contraseña actual, nueva y confirmación para todos los perfiles. Gestión de estudiantes muestra historial y estado obligatorio solo a administradores autorizados por sede; un restablecimiento exige confirmar que se verificó la identidad y muestra la contraseña temporal una vez, sin opción de recuperarla.
+
+## Ampliación aprobada · Fase 1.4 y 1.5: padrón de estudiantes
+
+HU23/HU24, RF27/RF28, AC09 y CA-U15–U18 definen esta ampliación aditiva. La tabla de estudiantes contiene selección, correlativo, nombre, estado y Detalles, con encabezado fijo; la búsqueda y filtros de sede/carrera/ciclo/estado se aplican en PostgreSQL sobre todo el alcance. Se ofrecen páginas 10/25/50/100, 25 por defecto, navegación directa y rango/total autorizado. El Administrador de sede ve su sede asignada sin selector y el servidor impone ese alcance. Carrera y ciclos se obtienen de datos reales.
+
+Detalles y registro individual usan ventanas accesibles. El detalle muestra ciclos vinculados, condición y datos disponibles; permanece editable solo la condición existente. Restablecimiento, historial y archivado individual/masivo se organizan en ventanas con foco gestionado; la selección masiva abarca la página visible y no borra filas. La contraseña temporal solo existe en memoria tras respuesta exitosa y se elimina al cerrar; se puede revelar, ocultar y copiar. No se añade edición de datos personales ni se cambian políticas de autenticación.

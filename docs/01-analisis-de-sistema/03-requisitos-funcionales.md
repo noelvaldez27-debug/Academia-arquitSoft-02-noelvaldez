@@ -30,6 +30,8 @@
 | RF24 | El sistema debe permitir al administrador desactivar y reactivar usuarios sin borrarlos, para conservar el historial de exámenes y resultados. El administrador de sede solo puede hacerlo con estudiantes de su sede, y nadie puede desactivarse a sí mismo ni desactivar al único administrador general. |
 | RF25 | El sistema debe crear al administrador general al ponerse en marcha, con datos tomados de la configuración, y permitirle crear las cuentas de los administradores de cada sede, definiendo su nombre, correo, contraseña inicial y sede. Existe un solo administrador general. |
 | RF26 | El sistema debe permitir a todo usuario cambiar su propia contraseña de forma opcional, y al administrador cambiar su propio correo. |
+| RF27 | El sistema debe ofrecer el padrón de estudiantes con paginación desde PostgreSQL, búsqueda por nombre, DNI y correo, y filtros combinables por sede, carrera, ciclo y estado; el conteo, las opciones y cada página deben respetar el alcance autenticado. |
+| RF28 | El sistema debe permitir a administradores autorizados consultar los datos disponibles y ciclos vinculados de un estudiante y ejecutar solo las acciones existentes permitidas, sin exponer contraseñas ni hashes. |
 
 ## Relación entre historias de usuario y requisitos funcionales
 
@@ -57,6 +59,8 @@
 | HU20 Iniciar sesión | RF20 |
 | HU21 Cambiar mi contraseña | RF26 |
 | HU22 Cambiar el correo del administrador | RF26 |
+| HU23 Gestionar un padrón estudiantil amplio | RF20, RF23, RF27 |
+| HU24 Consultar y gestionar un estudiante | RF20, RF24, RF28 |
 ## Revisiones aprobadas para la etapa de validación del Sprint 2
 
 - RF02 y RF26. Las nuevas emisiones de credenciales para postulantes mantienen el usuario por DNI, generan una contraseña provisional aleatoria y exigen su cambio tras el primer ingreso. El texto anterior conserva la decisión original y el cambio posterior sigue disponible para todos.
