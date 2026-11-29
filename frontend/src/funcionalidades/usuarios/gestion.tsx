@@ -89,17 +89,24 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
   const [passwordTemporalVisible, cambiarPasswordTemporalVisible] = useState(false);
   const mutacion = useRef(false);
   const controla = seccion === 'usuarios' || seccion === 'estudiantes';
+  const necesitaOpcionesEstudiantes = seccion === 'estudiantes' || (seccion === 'usuarios' && rol === 'POSTULANTE');
   const estudiantes = rol === 'POSTULANTE';
   useEffect(() => {
     const control = new AbortController();
-    void Promise.all([
-      solicitar<Sede[]>(api + '/sedes', { signal: control.signal }),
-      solicitar<Ciclo[]>(api + '/ciclos', { signal: control.signal }),
-      solicitar<OpcionesEstudiantes>(api + '/estudiantes/opciones', { signal: control.signal }),
-    ]).then(([s, c, oe]) => { cambiarSedes(s); cambiarCiclos(c); cambiarOpcionesEstudiantes(oe); cargarOpcionesListas(true); })
+    const cargar = necesitaOpcionesEstudiantes
+      ? Promise.all([
+        solicitar<Sede[]>(api + '/sedes', { signal: control.signal }),
+        solicitar<Ciclo[]>(api + '/ciclos', { signal: control.signal }),
+        solicitar<OpcionesEstudiantes>(api + '/estudiantes/opciones', { signal: control.signal }),
+      ]).then(([s, c, oe]) => { cambiarSedes(s); cambiarCiclos(c); cambiarOpcionesEstudiantes(oe); cargarOpcionesListas(true); })
+      : Promise.all([
+        solicitar<Sede[]>(api + '/sedes', { signal: control.signal }),
+        solicitar<Ciclo[]>(api + '/ciclos', { signal: control.signal }),
+      ]).then(([s, c]) => { cambiarSedes(s); cambiarCiclos(c); cargarOpcionesListas(true); });
+    void cargar
       .catch(e => { if (!control.signal.aborted) cambiarError(mensaje(e)); });
     return () => control.abort();
-  }, [solicitar, version]);
+  }, [solicitar, version, necesitaOpcionesEstudiantes]);
   useEffect(() => {
     const normalizada = busqueda.trim();
     if (normalizada === termino) return;

@@ -71,3 +71,5 @@
 - [x] 39. Crear diálogo accesible compartido y trasladar el detalle del estudiante y el registro individual a ventanas; mostrar ciclos y datos seguros y conservar como única edición de perfil la condición actual.
 - [x] 40. Trasladar restablecimiento y consulta de historial a ventanas accesibles; mantener permisos y vigencia, permitir mostrar/ocultar/copiar solo la credencial recién emitida y limpiar su estado al cerrar. Añadir pruebas focalizadas.
 - [x] 41. Trasladar archivado individual y masivo a confirmaciones accesibles; impedir selección fuera de página, limpiar selección al paginar/filtrar y conservar archivado lógico. Añadir pruebas focalizadas.
+
+Seguimiento de regresión frontend posterior: los resultados informados por el usuario para la corrida completa inicial fueron 47/50; tras corregir mocks/expectativas obsoletos y limitar la consulta de opciones al padrón, la suite focalizada `src/app/aplicacion.test.tsx` pasó 16/16 y la suite frontend completa pasó 50/50 en 12 suites en esta sesión. Compilación frontend aprobada. No se ejecutó Playwright; sus selectores fueron revisados y actualizados.

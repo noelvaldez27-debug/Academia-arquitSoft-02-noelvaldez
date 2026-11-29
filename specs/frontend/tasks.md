@@ -19,6 +19,8 @@
 - [x] F1.4. Compactar y paginar el padrón de estudiantes desde PostgreSQL con filtros combinables y alcance de sede; 25 por defecto y tamaños 10/25/50/100. Trazabilidad: HU23, RF27, CA-U15/16.
 - [x] F1.5. Usar diálogos accesibles para detalles, registro, restablecimiento, historial y archivo; conservar el conjunto actual de acciones y reglas. Trazabilidad: HU24, RF28, CA-U16–U18.
 
+Regresión posterior de F1.4/F1.5: Jest frontend completo 50/50 en 12 suites y compilación aprobada en esta sesión. Las pruebas de Playwright contienen simulaciones/selectores actualizados para opciones autorizadas, parámetros de paginación y diálogos; no se ejecutaron.
+
 ## Fase 2 · Banco de Preguntas (depende de F1)
 
 - [x] F2.1. Implementar cursos, temas, asignaciones, preguntas y configuración de simulacros. Verificar permisos, orden y edición.

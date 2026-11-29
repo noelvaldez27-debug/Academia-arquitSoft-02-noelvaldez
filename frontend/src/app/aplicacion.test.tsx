@@ -126,7 +126,7 @@ it('muestra el detalle de una carga histórica sin permitir descargar una entreg
 });
 
 it('permite consultar ciclos de sede y reserva su cierre al administrador general', async () => {
-  apiAdministrativa('2', ruta => {
+  const api = apiAdministrativa('2', ruta => {
     if (ruta.endsWith('/ciclos')) return [{ id: '1', nombre: 'Ciclo sintético', iniciaEl: '2026-01-01', terminaEl: '2026-12-31', cerradoEn: null }];
     if (ruta.endsWith('/sedes')) return [{ id: '2', nombre: 'Sede de prueba' }];
   });
@@ -134,39 +134,40 @@ it('permite consultar ciclos de sede y reserva su cierre al administrador genera
   const usuario = await ingresar();
   const nav = await screen.findByRole('navigation');
   await usuario.click(within(nav).getByRole('link', { name: 'Ciclos académicos' }));
-  expect(await screen.findByText('Ciclo sintético')).toBeVisible();
+  const ciclos = await screen.findAllByText('Ciclo sintético');
+  expect(ciclos.length).toBeGreaterThanOrEqual(1);
+  expect(ciclos[ciclos.length - 1]).toBeVisible();
+  expect(api.mock.calls.some(([ruta]) => ruta.endsWith('/estudiantes/opciones'))).toBe(false);
   expect(screen.queryByRole('button', { name: 'Cerrar ciclo' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Guardar registro' })).not.toBeInTheDocument();
 });
 
 it('busca en el servidor y archiva únicamente la selección confirmada', async () => {
-  const confirmacion = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
-  try {
-    const alumno = { id: '20', nombre: 'Alumno sintético', dni: '12345678', correo: 'alumno@example.test',
-      rol: 'POSTULANTE', activo: true, sedeId: '2', carrera: 'Ingeniería' };
-    let archivado = false;
-    const api = apiAdministrativa('2', ruta => {
-      if (ruta.endsWith('/sedes')) return [{ id: '2', nombre: 'Sede de prueba' }];
-      if (ruta.endsWith('/ciclos')) return [];
-      if (ruta.endsWith('/archivar')) { archivado = true; return { archivados: 1 }; }
-      const encontrados = ruta.includes('q=Alumno') && !archivado ? [alumno] : [];
-      return { usuarios: encontrados, pagina: 1, limite: 20, total: encontrados.length };
-    });
-    montar('/acceso');
-    const usuario = await ingresar();
-    await usuario.click(within(await screen.findByRole('navigation')).getByRole('link', { name: 'Estudiantes' }));
-    expect(await screen.findByText('No hay usuarios para estos filtros.')).toBeVisible();
-    await usuario.type(screen.getByLabelText('Buscar por nombre, DNI o correo'), 'Alumno');
-    expect(await screen.findByText(alumno.nombre)).toBeVisible();
-    const consultas = api.mock.calls.filter(([ruta]) => ruta.includes('q='));
-    expect(consultas).toEqual([['/api/usuarios?rol=POSTULANTE&pagina=1&q=Alumno', expect.anything()]]);
-    await usuario.click(screen.getByRole('checkbox', { name: 'Seleccionar a Alumno sintético' }));
-    await usuario.click(screen.getByRole('button', { name: /Archivar seleccionados/ }));
-    expect(archivado).toBe(false);
-    await usuario.click(screen.getByRole('button', { name: /Archivar seleccionados/ }));
-    expect(await screen.findByText('Archivo completado.')).toBeVisible();
-    expect(archivado).toBe(true);
-  } finally { confirmacion.mockRestore(); }
+  const alumno = { id: '20', nombre: 'Alumno sintético', dni: '12345678', correo: 'alumno@example.test',
+    rol: 'POSTULANTE', activo: true, sedeId: '2', carrera: 'Ingeniería' };
+  let archivado = false;
+  const api = apiAdministrativa('2', ruta => {
+    if (ruta.endsWith('/sedes')) return [{ id: '2', nombre: 'Sede de prueba' }];
+    if (ruta.endsWith('/ciclos')) return [];
+    if (ruta.endsWith('/estudiantes/opciones')) return { carreras: ['INGENIERÍA'], ciclos: [] };
+    if (ruta.endsWith('/archivar')) { archivado = true; return { archivados: 1 }; }
+    const encontrados = ruta.includes('q=Alumno') && !archivado ? [alumno] : [];
+    return { usuarios: encontrados, pagina: 1, limite: 25, total: encontrados.length };
+  });
+  montar('/acceso');
+  const usuario = await ingresar();
+  await usuario.click(within(await screen.findByRole('navigation')).getByRole('link', { name: 'Estudiantes' }));
+  expect(await screen.findByText('No hay usuarios para estos filtros.')).toBeVisible();
+  await usuario.type(screen.getByLabelText('Buscar por nombre, DNI o correo'), 'Alumno');
+  expect(await screen.findByText(alumno.nombre)).toBeVisible();
+  const consultas = api.mock.calls.filter(([ruta]) => ruta.includes('q='));
+  expect(consultas).toEqual([['/api/usuarios?rol=POSTULANTE&pagina=1&limite=25&q=Alumno', expect.anything()]]);
+  await usuario.click(screen.getByRole('checkbox', { name: 'Seleccionar a Alumno sintético' }));
+  await usuario.click(screen.getByRole('button', { name: /Archivar seleccionados/ }));
+  expect(archivado).toBe(false);
+  const dialogo = screen.getByRole('dialog', { name: 'Confirmar archivado' });
+  await usuario.click(within(dialogo).getByRole('button', { name: 'Confirmar archivado' }));
+  expect(await screen.findByText('Archivo completado.')).toBeVisible();
+  expect(archivado).toBe(true);
 });
 
 it('rechaza un token vencido y mantiene el panel cerrado', async () => {
@@ -289,24 +290,26 @@ it('limita la gestión a su sede y conserva el historial ante un archivado recha
   const api = apiAdministrativa('2', ruta => {
     if (ruta.endsWith('/sedes')) return [{ id: '2', nombre: 'Sede propia' }, { id: '3', nombre: 'Sede ajena' }];
     if (ruta.endsWith('/ciclos')) return [];
+    if (ruta.endsWith('/estudiantes/opciones')) return { carreras: ['INGENIERÍA'], ciclos: [] };
     if (ruta.includes('/api/usuarios?')) return { usuarios: [{ id: 'p1', nombre: 'Estudiante sintético', dni: null,
       correo: 'estudiante@example.test', rol: 'POSTULANTE', activo: true, sedeId: '2', carrera: 'Ingeniería' }],
-    total: 1, pagina: 1, limite: 20 };
+    total: 1, pagina: 1, limite: 25 };
   });
-  const confirmar = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
-  try {
-    montar('/acceso');
-    const usuario = await ingresar();
-    await usuario.click(within(await screen.findByRole('navigation')).getByRole('link', { name: /^Estudiantes$/ }));
-    const fila = await screen.findByRole('row', { name: /Estudiante sintético/ });
-    expect(fila).toHaveTextContent('Sede propia');
-    expect(screen.queryByText('Sede ajena')).not.toBeInTheDocument();
-    const archivar = within(fila).getByRole('button', { name: /^Archivar$/ });
-    await usuario.click(archivar);
-    expect(api.mock.calls.filter(([ruta]) => ruta.endsWith('/archivar'))).toHaveLength(0);
-    await usuario.click(archivar);
-    expect(await screen.findByRole('alert')).toHaveTextContent(/no tiene acceso/);
-    expect(fila).toHaveTextContent('Activo');
-    expect(api.mock.calls.filter(([ruta]) => ruta.endsWith('/archivar'))).toHaveLength(1);
-  } finally { confirmar.mockRestore(); }
+  montar('/acceso');
+  const usuario = await ingresar();
+  await usuario.click(within(await screen.findByRole('navigation')).getByRole('link', { name: /^Estudiantes$/ }));
+  const fila = await screen.findByRole('row', { name: /Estudiante sintético/ });
+  await usuario.click(within(fila).getByRole('button', { name: 'Detalles' }));
+  const detalle = screen.getByRole('dialog', { name: 'Detalles del estudiante' });
+  expect(within(detalle).getByText('Sede')).toBeVisible();
+  expect(within(detalle).getByText('Sede propia')).toBeVisible();
+  expect(screen.queryByText('Sede ajena')).not.toBeInTheDocument();
+  const archivar = within(detalle).getByRole('button', { name: 'Archivar estudiante' });
+  await usuario.click(archivar);
+  expect(api.mock.calls.filter(([ruta]) => ruta.endsWith('/archivar'))).toHaveLength(0);
+  const confirmarArchivo = screen.getByRole('dialog', { name: 'Confirmar archivado' });
+  await usuario.click(within(confirmarArchivo).getByRole('button', { name: 'Confirmar archivado' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(/no tiene acceso/);
+  expect(fila).toHaveTextContent('Activo');
+  expect(api.mock.calls.filter(([ruta]) => ruta.endsWith('/archivar'))).toHaveLength(1);
 });
