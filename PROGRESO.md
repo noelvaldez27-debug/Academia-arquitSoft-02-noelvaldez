@@ -317,8 +317,9 @@ Task47 implementa `GET /api/usuarios/ciclos/{id}/detalle`, agregado global o por
 
 ## Traspaso actual
 
-- Última tarea completada: SDD 47; commit de implementación `d8187da` y evidencia PostgreSQL confirmada por el usuario.
-- Tarea en curso: SDD 48, detalle accesible de ciclo en frontend, definiciones de métricas y navegación al padrón filtrado; conservar controles AG-only y diálogos responsivos.
-- Siguiente paso exacto: inspeccionar la pantalla `seccion === 'ciclos'` en `frontend/src/funcionalidades/usuarios/gestion.tsx` y añadir el diálogo accesible que consulta el endpoint de detalle de ciclo, con selección de sede solo para AG y navegación filtrada al padrón.
+- Últimas tareas completadas: SDD 47 (implementación `d8187da`, evidencia PostgreSQL confirmada por el usuario) y SDD 48/F1.7 (este avance local).
+- SDD 48 presenta el detalle del ciclo en ventana accesible y adaptable; explica las métricas, permite a AG filtrar por sede, limita AS a su sede autenticada y navega al padrón preservando ciclo y sede autorizada. Crear/cerrar ciclo permanece exclusivo de AG. La decisión aprobada mantiene distribución por carrera según RF31/CA-U23.
+- Validación ejecutada en esta sesión: Jest focalizado `gestion.test.tsx` y `aplicacion.test.tsx`, 2 suites/21 pruebas aprobadas; `npm run build` de frontend (TypeScript y Vite) aprobado. No se ejecutaron Playwright ni pruebas manuales. La integración PostgreSQL de task47 no se repitió.
+- Siguiente paso exacto: inspeccionar task49 y sus SDD dependientes antes de implementar el cambio de condición/matrícula derivada entre módulos, sin alterar las tareas completadas salvo que task49 requiera expresamente un ajuste.
 - Decisión confirmada por el usuario: distribución por carrera según RF31/CA-U23, sin agregar métricas de cursos de otros módulos.
 - Limitación de validación conservada: la suite HTTP de Supertest no pudo enlazar `127.0.0.1` (`connect EACCES`); pruebas directas de ruta y contrato/inventario OpenAPI sí aprobaron. La integración PostgreSQL real ya fue ejecutada por el usuario y no debe repetirse.

@@ -8,7 +8,7 @@ import { DesempenoDocente, PanelRanking } from '../funcionalidades/ranking-repor
 import { GestionSeparatas } from '../funcionalidades/banco-preguntas/separatas';
 import { GestionBanco } from '../funcionalidades/banco-preguntas/banco';
 import { GestionSimulacros } from '../funcionalidades/banco-preguntas/simulacros';
-import { Navigate, NavLink, Route, Routes, useParams } from 'react-router-dom';
+import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom';
 import { FormularioCuenta } from './cuenta';
 import { CargasExcel } from '../funcionalidades/usuarios/cargas';
 import { GestionUsuarios } from '../funcionalidades/usuarios/gestion';
@@ -49,6 +49,7 @@ function ClaveInicial() {
 function Panel() {
   const { sesion, salir } = usarSesion();
   const { perfil, seccion } = useParams();
+  const navegar = useNavigate();
   if (!sesion) return <Navigate to="/acceso" replace />;
   if (sesion.cambioInicial) return <Navigate to="/cuenta/clave-inicial" replace />;
   if (perfil !== sesion.perfil) {
@@ -92,7 +93,7 @@ function Panel() {
                 <section className="grid gap-4"><h2 className="text-lg font-semibold">Correo</h2><FormularioCuenta correo /></section>
               )}
             </div>
-          ) : seccion === 'nota' && perfil === 'postulante' ? <MiNota /> : seccion === 'separatas' ? <GestionSeparatas /> : seccion === 'banco' ? <GestionBanco /> : seccion === 'simulacros' && perfil === 'general' ? <GestionSimulacros /> : seccion === 'simulacros' && perfil === 'postulante' ? <Rendicion /> : seccion === 'cargas' ? <CargasExcel /> : seccion && ['usuarios', 'estudiantes', 'sedes', 'ciclos'].includes(seccion) ? <GestionUsuarios key={seccion} seccion={seccion} /> : activa ? <div className="mt-6"><Estado>Esta sección se habilitará en su fase de desarrollo.</Estado></div> : (
+          ) : seccion === 'nota' && perfil === 'postulante' ? <MiNota /> : seccion === 'separatas' ? <GestionSeparatas /> : seccion === 'banco' ? <GestionBanco /> : seccion === 'simulacros' && perfil === 'general' ? <GestionSimulacros /> : seccion === 'simulacros' && perfil === 'postulante' ? <Rendicion /> : seccion === 'cargas' ? <CargasExcel /> : seccion && ['usuarios', 'estudiantes', 'sedes', 'ciclos'].includes(seccion) ? <GestionUsuarios key={seccion} seccion={seccion} navegar={navegar} /> : activa ? <div className="mt-6"><Estado>Esta sección se habilitará en su fase de desarrollo.</Estado></div> : (
             <>
               <p className="mt-2 text-slate-600">Selecciona una sección de tu área de trabajo.</p>
               <ul className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

@@ -166,3 +166,76 @@ it('registra administradores de sede desde la ventana dedicada', async () => {
   expect(solicitar).toHaveBeenCalledWith('/api/usuarios/administradores-sede', { method: 'POST', datos: datosAlta });
   expect(screen.queryByRole('dialog', { name: 'Registrar administrador de sede' })).not.toBeInTheDocument();
 });
+
+const cicloSintetico = { id: '11111111-1111-4111-8111-111111111111', nombre: 'Ciclo de prueba',
+  iniciaEl: '2026-01-01', terminaEl: '2026-06-30', cerradoEn: null };
+const detalleCicloSintetico = {
+  ...cicloSintetico,
+  matricula: { total: 8, activos: 5, archivados: 2 },
+  porSede: [
+    { sedeId: '2', sedeNombre: 'Hana', total: 5, activos: 3, archivados: 1 },
+    { sedeId: '3', sedeNombre: 'Urin', total: 3, activos: 2, archivados: 1 },
+  ],
+  porCarrera: [{ carrera: 'MEDICINA', total: 8, activos: 5, archivados: 2 }],
+};
+
+it('muestra detalle accesible de ciclo, filtra por sede y navega al padrón con los filtros', async () => {
+  const usuario = userEvent.setup();
+  const navegar = jest.fn();
+  jest.mocked(usarSesion).mockReturnValue({
+    solicitar, sesion: { id: '9', sedeId: null, perfil: 'general', nombre: 'Administración general sintética', token: 'token', cambioInicial: false, vence: Date.now() + 60_000 },
+    vencida: false, aviso: '', salir: jest.fn(), completarCambio: jest.fn(), ingresar: jest.fn(), configurarSalida: jest.fn(),
+  });
+  solicitar.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Hana' }, { id: '3', nombre: 'Urin' }, { id: '4', nombre: 'Central' }];
+    if (ruta === '/api/usuarios/ciclos') return [cicloSintetico];
+    if (ruta === '/api/usuarios/ciclos/' + cicloSintetico.id + '/detalle?sedeId=3') return {
+      ...detalleCicloSintetico, matricula: { total: 3, activos: 2, archivados: 1 }, porSede: [detalleCicloSintetico.porSede[1]],
+    };
+    if (ruta === '/api/usuarios/ciclos/' + cicloSintetico.id + '/detalle') return detalleCicloSintetico;
+    return undefined;
+  });
+
+  render(<GestionUsuarios seccion="ciclos" navegar={navegar} />);
+  await usuario.click(await screen.findByRole('button', { name: 'Ver detalle del ciclo' }));
+  const dialogo = await screen.findByRole('dialog', { name: 'Detalle del ciclo académico' });
+  expect(within(dialogo).getByText('Ciclo de prueba')).toBeVisible();
+  expect(within(dialogo).getByText('8', { selector: 'dd' })).toBeVisible();
+  await usuario.click(within(dialogo).getByText('Cómo se calculan las métricas'));
+  expect(within(dialogo).getByText(/Matrículas históricas cuenta una vez cada estudiante/)).toBeVisible();
+  expect(within(dialogo).getAllByRole('listitem').some(item => item.textContent?.includes('Hana') && item.textContent.includes('5 matrículas · 3 activas · 1 archivadas'))).toBe(true);
+  expect(within(dialogo).getAllByRole('listitem').some(item => item.textContent?.includes('MEDICINA') && item.textContent.includes('8 matrículas · 5 activas · 2 archivadas'))).toBe(true);
+  await usuario.selectOptions(within(dialogo).getByLabelText('Sede para consultar'), '3');
+  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/ciclos/' + cicloSintetico.id + '/detalle?sedeId=3', expect.anything());
+  await usuario.click(within(dialogo).getByRole('button', { name: 'Abrir padrón de estudiantes' }));
+  expect(navegar).toHaveBeenCalledWith('/panel/general/estudiantes?cicloId=' + cicloSintetico.id + '&sedeId=3');
+  expect(screen.queryByRole('dialog', { name: 'Detalle del ciclo académico' })).not.toBeInTheDocument();
+});
+
+it('limita el detalle de ciclos al administrador de sede y oculta las mutaciones', async () => {
+  const usuario = userEvent.setup();
+  const navegar = jest.fn();
+  jest.mocked(usarSesion).mockReturnValue({
+    solicitar, sesion: { id: '8', sedeId: '2', perfil: 'sede', nombre: 'Administración sintética', token: 'token', cambioInicial: false, vence: Date.now() + 60_000 },
+    vencida: false, aviso: '', salir: jest.fn(), completarCambio: jest.fn(), ingresar: jest.fn(), configurarSalida: jest.fn(),
+  });
+  solicitar.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Hana' }];
+    if (ruta === '/api/usuarios/ciclos') return [cicloSintetico];
+    if (ruta === '/api/usuarios/ciclos/' + cicloSintetico.id + '/detalle') return {
+      ...detalleCicloSintetico, matricula: { total: 5, activos: 3, archivados: 1 }, porSede: [detalleCicloSintetico.porSede[0]],
+    };
+    return undefined;
+  });
+
+  render(<GestionUsuarios seccion="ciclos" navegar={navegar} />);
+  expect(await screen.findByRole('button', { name: 'Ver detalle del ciclo' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Cerrar ciclo' })).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Fecha de inicio')).not.toBeInTheDocument();
+  await usuario.click(screen.getByRole('button', { name: 'Ver detalle del ciclo' }));
+  const dialogo = await screen.findByRole('dialog', { name: 'Detalle del ciclo académico' });
+  expect(within(dialogo).queryByLabelText('Sede para consultar')).not.toBeInTheDocument();
+  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/ciclos/' + cicloSintetico.id + '/detalle', expect.anything());
+  await usuario.click(within(dialogo).getByRole('button', { name: 'Abrir padrón de estudiantes' }));
+  expect(navegar).toHaveBeenCalledWith('/panel/sede/estudiantes?cicloId=' + cicloSintetico.id);
+});

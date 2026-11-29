@@ -6,6 +6,12 @@ import { descargar } from '../../compartido/descargar';
 
 interface Sede { id: string; nombre: string }
 interface Ciclo { id: string; nombre: string; iniciaEl: string; terminaEl: string; cerradoEn: string | null }
+interface ConteoCiclo { total: number; activos: number; archivados: number }
+interface DetalleCiclo extends Ciclo {
+  matricula: ConteoCiclo;
+  porSede: (ConteoCiclo & { sedeId: string; sedeNombre: string })[];
+  porCarrera: (ConteoCiclo & { carrera: string })[];
+}
 interface Usuario { id: string; nombre: string; dni: string | null; correo: string; rol: string; activo: boolean; sedeId: string | null; carrera: string | null; condicion?: 'MATRICULADO' | 'LIBRE' | null; estado?: 'ACTIVO' | 'ARCHIVADO' | 'INACTIVO'; ciclos?: { id: string; nombre: string; vinculado: boolean }[] }
 interface Pagina { usuarios: Usuario[]; total: number; pagina: number; limite: number }
 interface OpcionesEstudiantes { carreras: string[]; ciclos: { id: string; nombre: string }[] }
@@ -49,18 +55,19 @@ export function Selector({ nombre, etiqueta, opciones, vacio, onChange, valor, r
   </label>;
 }
 
-export function GestionUsuarios({ seccion }: { seccion: string }) {
+export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar?: (ruta: string) => void }) {
   const { sesion, solicitar } = usarSesion();
   const general = sesion?.perfil === 'general';
+  const parametrosIniciales = new URLSearchParams(window.location.search);
   const [rol, cambiarRol] = useState('POSTULANTE');
-  const [sede, cambiarSede] = useState('');
+  const [sede, cambiarSede] = useState(() => general ? parametrosIniciales.get('sedeId') ?? '' : '');
   const [archivados, cambiarArchivados] = useState(false);
   const [busqueda, buscar] = useState('');
   const [termino, aplicarBusqueda] = useState('');
   const [pagina, cambiarPagina] = useState(1);
   const [limite, cambiarLimite] = useState(15);
   const [carreraFiltro, cambiarCarreraFiltro] = useState('');
-  const [cicloFiltro, cambiarCicloFiltro] = useState('');
+  const [cicloFiltro, cambiarCicloFiltro] = useState(() => parametrosIniciales.get('cicloId') ?? '');
   const [estadoFiltro, cambiarEstadoFiltro] = useState('');
   const [datos, cambiarDatos] = useState<Pagina>();
   const [opcionesListas, cargarOpcionesListas] = useState(false);
@@ -87,6 +94,11 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
   const [identidadVerificada, confirmarIdentidad] = useState(false);
   const [passwordTemporal, mostrarPasswordTemporal] = useState<PasswordTemporal>();
   const [passwordTemporalVisible, cambiarPasswordTemporalVisible] = useState(false);
+  const [detalleCicloId, cambiarDetalleCicloId] = useState<string>();
+  const [sedeDetalleCiclo, cambiarSedeDetalleCiclo] = useState('');
+  const [detalleCiclo, cambiarDetalleCiclo] = useState<DetalleCiclo>();
+  const [cargandoDetalleCiclo, ocuparDetalleCiclo] = useState(false);
+  const [errorDetalleCiclo, cambiarErrorDetalleCiclo] = useState('');
   const mutacion = useRef(false);
   const controla = seccion === 'usuarios' || seccion === 'estudiantes';
   const necesitaOpcionesEstudiantes = seccion === 'estudiantes' || (seccion === 'usuarios' && rol === 'POSTULANTE');
@@ -107,6 +119,20 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
       .catch(e => { if (!control.signal.aborted) cambiarError(mensaje(e)); });
     return () => control.abort();
   }, [solicitar, version, necesitaOpcionesEstudiantes]);
+  useEffect(() => {
+    if (!detalleCicloId) return;
+    const control = new AbortController();
+    const query = new URLSearchParams();
+    if (general && sedeDetalleCiclo) query.set('sedeId', sedeDetalleCiclo);
+    cambiarErrorDetalleCiclo('');
+    ocuparDetalleCiclo(true);
+    const cadenaQuery = query.toString();
+    void solicitar<DetalleCiclo>(api + '/ciclos/' + detalleCicloId + '/detalle' + (cadenaQuery ? '?' + cadenaQuery : ''), { signal: control.signal })
+      .then(resultado => { if (!control.signal.aborted) cambiarDetalleCiclo(resultado); })
+      .catch(e => { if (!control.signal.aborted) cambiarErrorDetalleCiclo(mensaje(e)); })
+      .finally(() => { if (!control.signal.aborted) ocuparDetalleCiclo(false); });
+    return () => control.abort();
+  }, [detalleCicloId, sedeDetalleCiclo, general, solicitar]);
   useEffect(() => {
     const normalizada = busqueda.trim();
     if (normalizada === termino) return;
@@ -179,6 +205,28 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
   }
   function cambiarPaginaLista(nueva: number) { seleccionar([]); cambiarPagina(nueva); }
   const archivar = (ids: string[]) => establecerConfirmarArchivo(ids);
+
+  function abrirDetalleCiclo(id: string) {
+    cambiarSedeDetalleCiclo('');
+    cambiarDetalleCiclo(undefined);
+    cambiarErrorDetalleCiclo('');
+    cambiarDetalleCicloId(id);
+  }
+
+  function cerrarDetalleCiclo() {
+    cambiarDetalleCicloId(undefined);
+    cambiarDetalleCiclo(undefined);
+    cambiarSedeDetalleCiclo('');
+    cambiarErrorDetalleCiclo('');
+  }
+
+  function irAlPadronDelCiclo() {
+    if (!detalleCiclo) return;
+    const query = new URLSearchParams({ cicloId: detalleCiclo.id });
+    if (general && sedeDetalleCiclo) query.set('sedeId', sedeDetalleCiclo);
+    navegar?.('/panel/' + (sesion?.perfil ?? 'sede') + '/estudiantes?' + query);
+    cerrarDetalleCiclo();
+  }
 
   function cambiarTipoUsuario(valor: string) {
     cambiarError('');
@@ -393,12 +441,59 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
     {seccion === 'sedes' && sedes && <ul className="grid gap-2">{sedesVisibles.map(s => <li className="panel-acceso" key={s.id}>{s.nombre}</li>)}</ul>}
     {seccion === 'ciclos' && ciclos && (ciclos.length ? <ul className="grid gap-2">{ciclos.map(c =>
       <li className="panel-acceso flex-wrap" key={c.id}><div>{c.nombre}<div className="text-sm">{c.iniciaEl} a {c.terminaEl} · {c.cerradoEn ? 'Cerrado' : 'Abierto'}</div></div>
-        {general && !c.cerradoEn && <Boton disabled={ocupado} onClick={() => {
-          if (window.confirm('Cerrar el ciclo archivará a los estudiantes vinculados y revocará sus sesiones. Se conservará el historial. ¿Continuar?')) {
-            void operar(async () => { await solicitar(api + '/ciclos/' + c.id + '/cierre', { method: 'POST' }); }, 'Ciclo cerrado.');
-          }
-        }}>Cerrar ciclo</Boton>}</li>)}</ul> : <Estado>No hay ciclos registrados.</Estado>)}
-    {(controla && rol === 'DOCENTE' || seccion === 'sedes' || seccion === 'ciclos') && sedes && ciclos && <form key={seccion + rol + (recuperar?.id ?? '')} onSubmit={enviar} className="grid max-w-xl gap-4 rounded-xl border border-slate-200 bg-white p-5">
+        <div className="flex flex-wrap gap-2">
+          <Boton className="boton-secundario" onClick={() => abrirDetalleCiclo(c.id)}>Ver detalle del ciclo</Boton>
+          {general && !c.cerradoEn && <Boton disabled={ocupado} onClick={() => {
+            if (window.confirm('Cerrar el ciclo archivará a los estudiantes vinculados y revocará sus sesiones. Se conservará el historial. ¿Continuar?')) {
+              void operar(async () => { await solicitar(api + '/ciclos/' + c.id + '/cierre', { method: 'POST' }); }, 'Ciclo cerrado.');
+            }
+          }}>Cerrar ciclo</Boton>}
+        </div>
+      </li>)}</ul> : <Estado>No hay ciclos registrados.</Estado>)}
+    <Ventana abierta={Boolean(detalleCicloId)} titulo="Detalle del ciclo académico" cerrar={cerrarDetalleCiclo}>
+      {detalleCicloId && <div className="grid gap-4">
+        {cargandoDetalleCiclo && <Estado tipo="carga">Consultando métricas del ciclo…</Estado>}
+        {errorDetalleCiclo && <Estado tipo="error">{errorDetalleCiclo}</Estado>}
+        {general && <Selector nombre="sedeDetalleCiclo" etiqueta="Sede para consultar" opciones={sedesOpciones} vacio="Consolidado de todas las sedes" valor={sedeDetalleCiclo} onChange={cambiarSedeDetalleCiclo} />}
+        {detalleCiclo && <>
+          <section aria-label="Resumen del ciclo" className="grid gap-2">
+            <h2 className="text-lg font-semibold">{detalleCiclo.nombre}</h2>
+            <p>{detalleCiclo.iniciaEl} a {detalleCiclo.terminaEl} · {detalleCiclo.cerradoEn ? 'Cerrado' : 'Abierto'}</p>
+            <dl className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-lg bg-slate-100 p-3"><dt className="font-semibold">Matrículas históricas</dt><dd>{detalleCiclo.matricula.total}</dd></div>
+              <div className="rounded-lg bg-slate-100 p-3"><dt className="font-semibold">Cuentas activas ahora</dt><dd>{detalleCiclo.matricula.activos}</dd></div>
+              <div className="rounded-lg bg-slate-100 p-3"><dt className="font-semibold">Archivados en este ciclo</dt><dd>{detalleCiclo.matricula.archivados}</dd></div>
+            </dl>
+          </section>
+          <section aria-labelledby="distribucion-sede-titulo" className="grid gap-2">
+            <h3 id="distribucion-sede-titulo" className="font-semibold">Distribución por sede</h3>
+            {detalleCiclo.porSede.length ? <ul className="grid gap-2">{detalleCiclo.porSede.map(item => <li key={item.sedeId} className="rounded border border-slate-200 p-3">
+              <strong>{item.sedeNombre}</strong> · {item.total} matrículas · {item.activos} activas · {item.archivados} archivadas
+            </li>)}</ul> : <p>Sin matrículas en este alcance.</p>}
+          </section>
+          <section aria-labelledby="distribucion-carrera-titulo" className="grid gap-2">
+            <h3 id="distribucion-carrera-titulo" className="font-semibold">Distribución por carrera</h3>
+            {detalleCiclo.porCarrera.length ? <ul className="grid gap-2">{detalleCiclo.porCarrera.map(item => <li key={item.carrera} className="rounded border border-slate-200 p-3">
+              <strong>{item.carrera}</strong> · {item.total} matrículas · {item.activos} activas · {item.archivados} archivadas
+            </li>)}</ul> : <p>Sin matrículas en este alcance.</p>}
+          </section>
+          <details className="rounded border border-slate-200 p-3">
+            <summary className="cursor-pointer font-semibold">Cómo se calculan las métricas</summary>
+            <ul className="mt-2 list-disc pl-5 text-sm text-slate-700">
+              <li>Matrículas históricas cuenta una vez cada estudiante vinculado al ciclo, aunque ya se haya desvinculado.</li>
+              <li>Cuentas activas ahora refleja el estado actual de esas cuentas.</li>
+              <li>Archivados en este ciclo cuenta eventos de archivo dentro del intervalo de la membresía, no el estado actual del estudiante.</li>
+              <li>La distribución por carrera y sede cuenta las membresías del ciclo sin duplicarlas por eventos de auditoría.</li>
+            </ul>
+          </details>
+          <div className="flex flex-wrap gap-2">
+            {navegar && <Boton onClick={irAlPadronDelCiclo}>Abrir padrón de estudiantes</Boton>}
+            <Boton className="boton-secundario" onClick={cerrarDetalleCiclo}>Cerrar detalle</Boton>
+          </div>
+        </>}
+      </div>}
+    </Ventana>
+    {(controla && rol === 'DOCENTE' || seccion === 'sedes' || (seccion === 'ciclos' && general)) && sedes && ciclos && <form key={seccion + rol + (recuperar?.id ?? '')} onSubmit={enviar} className="grid max-w-xl gap-4 rounded-xl border border-slate-200 bg-white p-5">
       <h2 className="text-lg font-bold">{controla ? estudiantes ? 'Registrar o recuperar estudiante' : rol === 'DOCENTE' ? 'Registrar docente' : 'Registrar administrador de sede' : seccion === 'ciclos' ? 'Nuevo ciclo' : 'Nueva sede'}</h2>
       <Campo id="gestion-nombre" name="nombre" etiqueta="Nombre" defaultValue={recuperar?.nombre} maxLength={120} required />
       {controla && rol !== 'ADMINISTRADOR' && <Campo id="gestion-dni" name="dni" etiqueta="DNI" defaultValue={recuperar?.dni ?? undefined} readOnly={Boolean(recuperar)} inputMode="numeric" pattern="[0-9]{8}" required />}

@@ -22,7 +22,7 @@
 ### Adenda aprobada HU25–HU29
 
 - [ ] F1.6. Completar gestión de administradores con tabla, búsqueda/estado/paginación, sede, alta y detalles en ventanas; acciones solo autorizadas y paridad por sede. RF29/RF30, CA-U19/U21.
-- [ ] F1.7. Completar interfaz de ciclo con detalle, estadísticas reales y filtradas, navegación al padrón; controles de crear/cerrar solo AG y mensajes limpios. RF31, CA-U20/U22/U23.
+- [x] F1.7. Completar interfaz de ciclo con detalle accesible, definiciones de métricas, estadísticas reales y filtradas, navegación al padrón conservando ciclo/sede; controles de crear/cerrar solo AG y diálogos responsivos. RF31, CA-U20/U22/U23. Validación enfocada: Jest de gestión y aplicación 21/21; compilación TypeScript/Vite aprobada. Sin E2E ni validación manual en esta tarea.
 - [ ] F1.8. Añadir Gestión de Docentes al menú AG/AS, formularios y detalles con un curso y sedes autorizadas; aislamiento AS aplicado por el servicio, búsqueda y tabla compacta. RF32/RF34, CA-U25/U26.
 - [ ] F1.9. Quitar condición manual en altas y presentar estado de cuenta, matrícula y ciclo como conceptos distintos; limpiar mensajes y secretos al abandonar contexto. RF30/RF33, CA-U20/U24.
 
