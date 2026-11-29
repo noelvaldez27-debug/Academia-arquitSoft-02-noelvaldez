@@ -93,7 +93,7 @@ export class ListarUsuariosUseCase {
     if (query.carrera || query.cicloId || (query.estado && !rolFiltro)) rolFiltro = RolUsuario.Postulante;
 
     const pagina = Math.max(1, Math.floor(query.pagina || 1));
-    const limitePredeterminado = rolFiltro === RolUsuario.Postulante ? 15 : 20;
+    const limitePredeterminado = 15;
     const limite = Math.min(100, Math.max(1, query.limite || limitePredeterminado));
 
     const resultado = await this.usuarioRepository.listar({

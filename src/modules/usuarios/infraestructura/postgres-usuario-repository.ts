@@ -232,7 +232,7 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
 
   public async listar(filtros?: FiltrosListadoUsuarios): Promise<ResultadoPaginadoUsuarios> {
     const pagina = Math.max(1, filtros?.pagina || 1);
-    const limitePredeterminado = filtros?.rol === RolUsuario.Postulante ? 15 : 20;
+    const limitePredeterminado = 15;
     const limite = Math.min(100, Math.max(1, filtros?.limite || limitePredeterminado));
     const auditoria = `LEFT JOIN LATERAL (
       SELECT operacion, creada_en FROM auditoria_postulantes ap
@@ -309,7 +309,7 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
     const limitIdx = queryParams.length;
     queryParams.push(offset);
     const offsetIdx = queryParams.length;
-    const orden = filtros?.rol === RolUsuario.Postulante
+    const orden = filtros?.rol
       ? 'UPPER(BTRIM(u.nombre)) ASC, u.id ASC'
       : 'u.id ASC';
 

@@ -37,6 +37,15 @@ describe('Contrato HTTP publicado en OpenAPI (ADR-008, CA-U07)', () => {
     );
   });
 
+  it('documenta el tamaño predeterminado y las opciones del padrón', () => {
+    const parametros = especificacionOpenApi.paths['/api/usuarios']?.get?.parameters ?? [];
+    const limite = parametros.find(parametro => 'name' in parametro && parametro.name === 'limite');
+    expect(limite).toMatchObject({
+      schema: { type: 'integer', default: 15, minimum: 1, maximum: 100 },
+      description: expect.stringContaining('10, 15, 25, 50 y 100'),
+    });
+  });
+
   it.each(operaciones)('$metodo $ruta devuelve la respuesta de autenticación documentada', async ({ metodo, ruta, operacion }) => {
     const rutaReal = ruta.replace(/\{id\}/, '12345678-1234-1234-1234-123456789012');
     const peticion: Test = request(app)[metodo](rutaReal);

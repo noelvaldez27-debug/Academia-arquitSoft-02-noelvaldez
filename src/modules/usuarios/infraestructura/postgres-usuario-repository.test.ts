@@ -361,11 +361,19 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
     expect(resultado.limite).toBe(15);
   });
 
-  it('mantiene orden por ID para listados que no son el padrón de estudiantes', async () => {
+  it('usa 15 por defecto en listados sin rol', async () => {
     const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '0' }] }).mockResolvedValueOnce({ rows: [] });
-    await new PostgresUsuarioRepository({ query }).listar({ rol: RolUsuario.Docente });
-    expect(query.mock.calls[1][0]).toContain('ORDER BY u.id ASC LIMIT $2 OFFSET $3');
-    expect(query.mock.calls[1][1]).toEqual(['DOCENTE', 20, 0]);
+    const resultado = await new PostgresUsuarioRepository({ query }).listar();
+    expect(query.mock.calls[1][0]).toContain('ORDER BY u.id ASC LIMIT $1 OFFSET $2');
+    expect(query.mock.calls[1][1]).toEqual([15, 0]);
+    expect(resultado.limite).toBe(15);
+  });
+
+  it.each([RolUsuario.Administrador, RolUsuario.Docente])('ordena %s por nombre e ID antes de paginar', async rol => {
+    const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '0' }] }).mockResolvedValueOnce({ rows: [] });
+    await new PostgresUsuarioRepository({ query }).listar({ rol, pagina: 1, limite: 15 });
+    expect(query.mock.calls[1][0]).toContain('ORDER BY UPPER(BTRIM(u.nombre)) ASC, u.id ASC LIMIT $2 OFFSET $3');
+    expect(query.mock.calls[1][1]).toEqual([rol, 15, 0]);
   });
 
   it('deriva estado de administradores/docentes de la cuenta y filtra estado sin exigir ciclo', async () => {

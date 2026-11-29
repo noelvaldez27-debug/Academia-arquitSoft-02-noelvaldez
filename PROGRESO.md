@@ -10,7 +10,7 @@
 | # | Módulo | Estado |
 | --- | --- | --- |
 | 0 | Base del proyecto (Dockerfile, docker-compose, .env.example, CI con Jest) | terminado |
-| 1 | Gestión de Usuarios | en curso (tareas 37–41 implementadas; Sprint 2 abierto) |
+| 1 | Gestión de Usuarios | en curso (tareas 37–46 implementadas; quedan 47–52; Sprint 2 abierto) |
 | 2 | Banco de Preguntas | terminado (12 de 12 tareas) |
 | 3 | Rendición de Examen | terminado (10 de 10 tareas) |
 | 4 | Procesamiento de Resultados | terminado (9 de 9 tareas) |
@@ -309,4 +309,6 @@ El catálogo vigente usa `cursos_banco`; la migración 005 no siembra los 17 cur
 
 Las adendas HU25–HU29/RF29–RF34, reglas, tareas 44–52 y F1.6–F1.9 se registraron en análisis y SDD relevantes, sin cambiar tareas completadas; commit documental `a207073`. Se añadió al `AGENTS.md` la metodología permanente de análisis → requisitos/SDD/tareas → implementación → pruebas → evidencias → commits, con push solo autorizado. La parte de tareas 42–43 conserva su evidencia previa. Task44 implementado: SQL y caso de uso separan el estado de cuenta de administradores/docentes del estado académico estudiantil; OpenAPI actualizado. Jest focalizado backend 32/32 en 2 suites y build backend aprobados. No se ejecutó PostgreSQL real por falta de servicio local; validación manual pendiente. Las demás tareas 45–52/F1.6–F1.9 siguen pendientes. No cerrar Sprint 2 ni iniciar Sprint 3.
 
-Task45 implementado: al cambiar el tipo de usuario se limpian mensajes, diálogo/valor de contraseña temporal, entrega temporal, historial, detalles y confirmaciones abiertos. El cierre normal sigue eliminando el secreto. Jest frontend focalizado `gestion.test.tsx` pasó 1/1 y compilación frontend pasó. No se ejecutó Playwright ni prueba manual. Task45 aún requiere commit local.
+Task45 implementado y confirmado en `965ad59`: al cambiar el tipo de usuario se limpian mensajes, diálogo/valor de contraseña temporal, entrega temporal, historial, detalles y confirmaciones abiertos. El cierre normal sigue eliminando el secreto. Jest frontend focalizado `gestion.test.tsx` pasó 1/1 y compilación frontend pasó. No se ejecutó Playwright ni prueba manual.
+
+Task46 implementado: el administrador general obtiene tabla de administradores ordenada por nombre/ID desde PostgreSQL, con 15 inicial, opciones 10/15/25/50/100, búsqueda y filtros de sede/estado. Sede y estado se muestran por fila. Alta y detalles se presentan en ventanas; la activación/desactivación queda en Detalles y solo se ofrece para cuentas de sede distintas de la cuenta general. La contraseña se gestiona desde Mi cuenta. Se actualizó el default de backend y OpenAPI; no se modificaron reglas de alcance. Pruebas focalizadas: backend 34/34 en 2 suites y frontend 3/3 en 1 suite; builds backend/frontend aprobados. La prueba sintética comprobó filtros para Hana, Urin y Central, además de alta y cambio de estado. No se ejecutaron E2E, PostgreSQL real ni pruebas manuales. Task46 completada; tarea siguiente 47. Los commits `a207073`, `4c1725d` y `965ad59` son locales no publicados; no se hizo push. Sprint 2 continúa abierto; Sprint 3 no iniciado.

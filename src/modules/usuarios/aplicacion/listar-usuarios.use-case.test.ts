@@ -232,12 +232,12 @@ describe('Caso de Uso: Listar Usuarios (RF23, CA-U10)', () => {
 
     await useCase.ejecutar({ rol: RolUsuario.Docente, estado: 'INACTIVO', ejecutor });
     expect(mockUsuarioRepository.listar).toHaveBeenLastCalledWith({
-      rol: RolUsuario.Docente, estado: 'INACTIVO', pagina: 1, limite: 20, sedeId: undefined,
+      rol: RolUsuario.Docente, estado: 'INACTIVO', pagina: 1, limite: 15, sedeId: undefined,
     });
 
     await useCase.ejecutar({ rol: RolUsuario.Administrador, estado: 'ACTIVO', ejecutor });
     expect(mockUsuarioRepository.listar).toHaveBeenLastCalledWith({
-      rol: RolUsuario.Administrador, estado: 'ACTIVO', pagina: 1, limite: 20, sedeId: undefined,
+      rol: RolUsuario.Administrador, estado: 'ACTIVO', pagina: 1, limite: 15, sedeId: undefined,
     });
   });
 

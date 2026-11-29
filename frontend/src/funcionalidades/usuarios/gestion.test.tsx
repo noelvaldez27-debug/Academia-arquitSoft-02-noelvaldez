@@ -96,3 +96,73 @@ it('consulta historial vacío y muestra una sola vez el secreto tras confirmar i
   expect(screen.queryByRole('dialog', { name: 'Contraseña temporal de Estudiante Sintético' })).not.toBeInTheDocument();
   expect(screen.queryByText('Contraseña temporal generada. Entrégala al estudiante en privado.')).not.toBeInTheDocument();
 });
+
+it('lista administradores con filtros, sede y acciones dentro de Detalles', async () => {
+  const usuario = userEvent.setup();
+  const administrador = { id: '22', nombre: 'Administradora Sintética', dni: null,
+    correo: 'admin.sintetica@sofia.edu', rol: 'ADMINISTRADOR', activo: true, sedeId: '3', carrera: null, estado: 'ACTIVO' };
+  jest.mocked(usarSesion).mockReturnValue({
+    solicitar, sesion: { id: '9', sedeId: null, perfil: 'general', nombre: 'Administración general sintética', token: 'token', cambioInicial: false, vence: Date.now() + 60_000 },
+    vencida: false, aviso: '', salir: jest.fn(), completarCambio: jest.fn(), ingresar: jest.fn(), configurarSalida: jest.fn(),
+  });
+  solicitar.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Hana' }, { id: '3', nombre: 'Urin' }, { id: '4', nombre: 'Central' }];
+    if (ruta === '/api/usuarios/ciclos') return [];
+    if (ruta.startsWith('/api/usuarios?')) return { usuarios: [administrador], total: 1, pagina: 1, limite: 15 };
+    return undefined;
+  });
+
+  render(<GestionUsuarios seccion="usuarios" />);
+  await screen.findByRole('region', { name: 'Listado de usuarios' });
+  await usuario.selectOptions(screen.getByLabelText('Tipo de usuario'), 'ADMINISTRADOR');
+  expect(await screen.findByText('Administradora Sintética')).toBeVisible();
+  expect(screen.getByRole('columnheader', { name: 'Sede' })).toBeVisible();
+  expect(screen.getByRole('cell', { name: 'Urin' })).toBeVisible();
+  const limite = screen.getByLabelText('Registros por página') as HTMLSelectElement;
+  expect(limite).toHaveValue('15');
+  expect(Array.from(limite.options, opcion => opcion.value)).toEqual(['10', '15', '25', '50', '100']);
+  for (const sedeId of ['2', '3', '4']) {
+    await usuario.selectOptions(screen.getByLabelText('Sede'), sedeId);
+    expect(solicitar).toHaveBeenCalledWith(expect.stringContaining('sedeId=' + sedeId), expect.anything());
+  }
+  await usuario.selectOptions(limite, '50');
+  expect(solicitar).toHaveBeenCalledWith(expect.stringContaining('limite=50'), expect.anything());
+  await usuario.selectOptions(screen.getByLabelText('Estado'), 'INACTIVO');
+  expect(solicitar).toHaveBeenCalledWith(expect.stringContaining('estado=INACTIVO'), expect.anything());
+
+  await usuario.click(screen.getByRole('button', { name: 'Detalles' }));
+  const detalle = screen.getByRole('dialog', { name: 'Detalles del administrador de sede' });
+  expect(within(detalle).getByText('Urin')).toBeVisible();
+  await usuario.click(within(detalle).getByRole('button', { name: 'Desactivar administrador' }));
+  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/22/desactivar', { method: 'PATCH' });
+  expect(within(detalle).getByText('Inactivo')).toBeVisible();
+  expect(within(detalle).getByRole('button', { name: 'Reactivar administrador' })).toBeVisible();
+});
+
+it('registra administradores de sede desde la ventana dedicada', async () => {
+  const usuario = userEvent.setup();
+  const datosAlta = { nombre: 'Administradora Sintética', correo: 'admin.nueva@sofia.edu', passwordInicial: 'Clave-Sintetica-123', sedeId: '4' };
+  jest.mocked(usarSesion).mockReturnValue({
+    solicitar, sesion: { id: '9', sedeId: null, perfil: 'general', nombre: 'Administración general sintética', token: 'token', cambioInicial: false, vence: Date.now() + 60_000 },
+    vencida: false, aviso: '', salir: jest.fn(), completarCambio: jest.fn(), ingresar: jest.fn(), configurarSalida: jest.fn(),
+  });
+  solicitar.mockImplementation(async (ruta: string, opciones?: { method?: string; datos?: unknown }) => {
+    if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Hana' }, { id: '3', nombre: 'Urin' }, { id: '4', nombre: 'Central' }];
+    if (ruta === '/api/usuarios/ciclos') return [];
+    if (ruta.startsWith('/api/usuarios?')) return { usuarios: [], total: 0, pagina: 1, limite: 15 };
+    if (ruta === '/api/usuarios/administradores-sede' && opciones?.method === 'POST') return { id: '23' };
+    return undefined;
+  });
+
+  render(<GestionUsuarios seccion="usuarios" />);
+  await usuario.selectOptions(await screen.findByLabelText('Tipo de usuario'), 'ADMINISTRADOR');
+  await usuario.click(await screen.findByRole('button', { name: 'Registrar administrador de sede' }));
+  const alta = screen.getByRole('dialog', { name: 'Registrar administrador de sede' });
+  await usuario.type(within(alta).getByLabelText('Nombre'), datosAlta.nombre);
+  await usuario.type(within(alta).getByLabelText('Correo'), datosAlta.correo);
+  await usuario.type(within(alta).getByLabelText('Contraseña inicial'), datosAlta.passwordInicial);
+  await usuario.selectOptions(within(alta).getByLabelText('Sede del usuario'), datosAlta.sedeId);
+  await usuario.click(within(alta).getByRole('button', { name: 'Guardar administrador' }));
+  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/administradores-sede', { method: 'POST', datos: datosAlta });
+  expect(screen.queryByRole('dialog', { name: 'Registrar administrador de sede' })).not.toBeInTheDocument();
+});

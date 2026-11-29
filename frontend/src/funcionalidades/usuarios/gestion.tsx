@@ -117,10 +117,10 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
     if (!controla || (estudiantes && !opcionesListas)) return;
     const control = new AbortController();
     cambiarDatos(undefined);
-    const query = new URLSearchParams({ rol, pagina: String(pagina), limite: String(estudiantes ? limite : 20), ...(sede && { sedeId: sede }),
+    const query = new URLSearchParams({ rol, pagina: String(pagina), limite: String(limite), ...(sede && { sedeId: sede }),
       ...(archivados && !estudiantes ? { archivados: 'true' } : {}), ...(termino && { q: termino }),
       ...(estudiantes && carreraFiltro && { carrera: carreraFiltro }), ...(estudiantes && cicloFiltro && { cicloId: cicloFiltro }),
-      ...(estudiantes && estadoFiltro && { estado: estadoFiltro }) });
+      ...((estudiantes || rol === 'ADMINISTRADOR') && estadoFiltro && { estado: estadoFiltro }) });
     const endpoint = api + '?' + query;
     void solicitar<Pagina>(endpoint, { signal: control.signal })
       .then(r => { if (!control.signal.aborted) {
@@ -165,6 +165,7 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
         existente: 'La cuenta ya estaba vinculada a este ciclo.',
       } as Record<string, string>)[creado.cicloResultado ?? ''] ?? textoResultado;
       cambiarRecuperacion(undefined);
+      if (controla && rol === 'ADMINISTRADOR') establecerAbrirRegistro(false);
       formulario.reset();
     }, () => textoResultado);
   }
@@ -182,6 +183,13 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
   function cambiarTipoUsuario(valor: string) {
     cambiarError('');
     cambiarExito('');
+    cambiarCarreraFiltro('');
+    cambiarCicloFiltro('');
+    cambiarEstadoFiltro('');
+    aplicarBusqueda('');
+    buscar('');
+    cambiarPagina(1);
+    seleccionar([]);
     mostrarPasswordTemporal(undefined);
     cambiarPasswordTemporalVisible(false);
     cambiarEntrega(undefined);
@@ -246,11 +254,14 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
           <Selector nombre="filtroCiclo" etiqueta="Ciclo académico" opciones={(opcionesEstudiantes?.ciclos ?? []).map(v => ({ valor: v.id, texto: v.nombre }))} vacio="Todos los ciclos" valor={cicloFiltro} onChange={v => actualizarFiltro(() => cambiarCicloFiltro(v))} />
           <Selector nombre="filtroEstado" etiqueta="Estado" opciones={[{ valor: 'ACTIVO', texto: 'Activo' }, { valor: 'ARCHIVADO', texto: 'Archivado' }, { valor: 'INACTIVO', texto: 'Inactivo' }]} vacio="Todos los estados" valor={estadoFiltro} onChange={v => actualizarFiltro(() => { cambiarEstadoFiltro(v); cambiarArchivados(v === 'ARCHIVADO'); })} />
           <label className="flex items-center gap-2"><input type="checkbox" checked={archivados} onChange={e => actualizarFiltro(() => { cambiarArchivados(e.currentTarget.checked); cambiarEstadoFiltro(e.currentTarget.checked ? 'ARCHIVADO' : ''); })} /> Solo archivados</label>
-          <Selector nombre="limite" etiqueta="Registros por página" opciones={[10, 15, 25, 50, 100].map(n => ({ valor: String(n), texto: String(n) }))} valor={String(limite)} onChange={v => actualizarFiltro(() => cambiarLimite(Number(v)))} />
           {!general && <p className="self-center text-sm text-slate-600">Sede asignada: {sedesVisibles[0]?.nombre ?? '—'}</p>}
         </>}
+        {rol === 'ADMINISTRADOR' && <Selector nombre="filtroEstado" etiqueta="Estado" opciones={[{ valor: 'ACTIVO', texto: 'Activo' }, { valor: 'INACTIVO', texto: 'Inactivo' }]} vacio="Todos los estados" valor={estadoFiltro} onChange={v => actualizarFiltro(() => cambiarEstadoFiltro(v))} />}
+        <Selector nombre="limite" etiqueta="Registros por página" opciones={[10, 15, 25, 50, 100].map(n => ({ valor: String(n), texto: String(n) }))} valor={String(limite)} onChange={v => actualizarFiltro(() => cambiarLimite(Number(v)))} />
       </div>
-      {estudiantes && <div className="flex flex-wrap gap-3"><Boton className="w-fit" onClick={() => { cambiarRecuperacion(undefined); establecerAbrirRegistro(true); }}>Registrar estudiante</Boton>
+      {(estudiantes || (general && rol === 'ADMINISTRADOR')) && <div className="flex flex-wrap gap-3">
+        {estudiantes && <Boton className="w-fit" onClick={() => { cambiarRecuperacion(undefined); establecerAbrirRegistro(true); }}>Registrar estudiante</Boton>}
+        {general && rol === 'ADMINISTRADOR' && <Boton className="w-fit" onClick={() => establecerAbrirRegistro(true)}>Registrar administrador de sede</Boton>}
         {datos && datos.usuarios.some(u => seleccion.includes(u.id)) && <Boton className="boton-secundario" disabled={ocupado} onClick={() => archivar(datos.usuarios.filter(u => seleccion.includes(u.id)).map(u => u.id))}>Archivar seleccionados ({datos.usuarios.filter(u => seleccion.includes(u.id)).length})</Boton>}
       </div>}
       <Campo id="filtrar-pagina" etiqueta="Buscar por nombre, DNI o correo" type="search" maxLength={160} value={busqueda} onChange={e => buscar(e.currentTarget.value)} />
@@ -259,15 +270,17 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
       {datos && datos.usuarios.length > 0 && <>
         <div className="max-h-[min(65vh,42rem)] overflow-auto rounded-xl border border-slate-200 bg-white" tabIndex={0} role="region" aria-label="Listado de usuarios">
           <table className="w-full min-w-[48rem] text-left text-sm">
-            <thead className="sticky top-0 z-10 bg-slate-100"><tr>{estudiantes && <th scope="col" className="p-3"><input type="checkbox" aria-label="Seleccionar estudiantes activos de esta página" checked={datos.usuarios.filter(u => u.activo).length > 0 && datos.usuarios.filter(u => u.activo).every(u => seleccion.includes(u.id))} onChange={e => seleccionarPagina(e.currentTarget.checked ? [...seleccion, ...datos.usuarios.filter(u => u.activo).map(u => u.id)] : seleccion.filter(id => !datos.usuarios.some(u => u.id === id)))} /></th>}<th scope="col" className="p-3">N.º</th><th scope="col" className="p-3">Nombre</th><th scope="col" className="p-3">Estado</th><th scope="col" className="p-3">Detalles</th></tr></thead>
+            <thead className="sticky top-0 z-10 bg-slate-100"><tr>{estudiantes && <th scope="col" className="p-3"><input type="checkbox" aria-label="Seleccionar estudiantes activos de esta página" checked={datos.usuarios.filter(u => u.activo).length > 0 && datos.usuarios.filter(u => u.activo).every(u => seleccion.includes(u.id))} onChange={e => seleccionarPagina(e.currentTarget.checked ? [...seleccion, ...datos.usuarios.filter(u => u.activo).map(u => u.id)] : seleccion.filter(id => !datos.usuarios.some(u => u.id === id)))} /></th>}<th scope="col" className="p-3">N.º</th><th scope="col" className="p-3">Nombre</th>{rol === 'ADMINISTRADOR' && <th scope="col" className="p-3">Sede</th>}<th scope="col" className="p-3">Estado</th><th scope="col" className="p-3">Detalles</th></tr></thead>
             <tbody>{datos.usuarios.map(u => <tr key={u.id} className="border-t border-slate-200">
               {estudiantes && <td className="p-3"><input type="checkbox" aria-label={'Seleccionar a ' + u.nombre} disabled={!u.activo} checked={seleccion.includes(u.id)} onChange={e => seleccionar(e.currentTarget.checked ? [...seleccion, u.id] : seleccion.filter(id => id !== u.id))} /></td>}
               <td className="p-3">{(datos.pagina - 1) * datos.limite + datos.usuarios.indexOf(u) + 1}</td>
               <td className="p-3"><strong>{u.nombre}</strong>{!estudiantes && <><div>{u.correo}</div>{u.dni && <div>DNI {u.dni}</div>}</>}</td>
+              {rol === 'ADMINISTRADOR' && <td className="p-3">{(sedes ?? []).find(s => String(s.id) === String(u.sedeId))?.nombre ?? '—'}</td>}
               <td className="p-3">{u.estado === 'ARCHIVADO' || (archivados && estudiantes) ? 'Archivado' : u.estado === 'INACTIVO' ? 'Inactivo' : u.activo ? 'Activo' : 'Inactivo'}</td>
               <td className="p-3"><div className="flex flex-wrap gap-2">
                 {estudiantes && <Boton className="boton-secundario" onClick={() => abrirDetalles(u)}>Detalles</Boton>}
-                {!estudiantes && u.id !== sesion?.id && !(u.rol === 'ADMINISTRADOR' && u.sedeId == null) && !archivados &&
+                {rol === 'ADMINISTRADOR' && <Boton className="boton-secundario" onClick={() => abrirDetalles(u)}>Detalles</Boton>}
+                {rol === 'DOCENTE' && !estudiantes && u.id !== sesion?.id && !archivados &&
                   <Boton className="boton-secundario" disabled={ocupado} onClick={() =>
                     void operar(async () => { await solicitar(api + '/' + u.id + '/' + (u.activo ? 'desactivar' : 'reactivar'), { method: 'PATCH' }); }, 'Estado actualizado.')
                   }>{u.activo ? 'Desactivar' : 'Reactivar'}</Boton>}
@@ -286,8 +299,18 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
         </div>
       </>}
     </>}
-    <Ventana abierta={Boolean(verDetalles)} titulo="Detalles del estudiante" cerrar={() => abrirDetalles(undefined)}>
-      {verDetalles && <div className="grid gap-3">
+    <Ventana abierta={Boolean(verDetalles)} titulo={verDetalles?.rol === 'ADMINISTRADOR' ? 'Detalles del administrador de sede' : 'Detalles del estudiante'} cerrar={() => abrirDetalles(undefined)}>
+      {verDetalles?.rol === 'ADMINISTRADOR' ? <div className="grid gap-3">
+        <dl className="grid gap-2 sm:grid-cols-2"><div><dt className="font-semibold">Nombre</dt><dd>{verDetalles.nombre}</dd></div><div><dt className="font-semibold">Correo</dt><dd>{verDetalles.correo}</dd></div><div><dt className="font-semibold">Sede</dt><dd>{(sedes ?? []).find(s => String(s.id) === String(verDetalles.sedeId))?.nombre ?? '—'}</dd></div><div><dt className="font-semibold">Estado</dt><dd>{verDetalles.activo ? 'Activo' : 'Inactivo'}</dd></div></dl>
+        {general && verDetalles.id !== sesion?.id && verDetalles.sedeId != null && <Boton className="boton-secundario" disabled={ocupado} onClick={() => {
+          const administrador = verDetalles;
+          void operar(async () => {
+            await solicitar(api + '/' + administrador.id + '/' + (administrador.activo ? 'desactivar' : 'reactivar'), { method: 'PATCH' });
+            abrirDetalles({ ...administrador, activo: !administrador.activo, estado: administrador.activo ? 'INACTIVO' : 'ACTIVO' });
+          }, 'Estado actualizado.');
+        }}>{verDetalles.activo ? 'Desactivar administrador' : 'Reactivar administrador'}</Boton>}
+        <p>El administrador gestiona su propia contraseña desde Mi cuenta.</p>
+      </div> : verDetalles && <div className="grid gap-3">
         <dl className="grid gap-2 sm:grid-cols-2"><div><dt className="font-semibold">Nombre</dt><dd>{verDetalles.nombre}</dd></div><div><dt className="font-semibold">DNI</dt><dd>{verDetalles.dni ?? '—'}</dd></div><div><dt className="font-semibold">Correo</dt><dd>{verDetalles.correo}</dd></div><div><dt className="font-semibold">Sede</dt><dd>{(sedes ?? []).find(s => String(s.id) === String(verDetalles.sedeId))?.nombre ?? '—'}</dd></div><div><dt className="font-semibold">Carrera</dt><dd>{verDetalles.carrera ?? '—'}</dd></div><div><dt className="font-semibold">Estado</dt><dd>{verDetalles.estado ?? (verDetalles.activo ? 'ACTIVO' : 'INACTIVO')}</dd></div></dl>
         <p>Condición académica: {verDetalles.condicion ?? 'Sin indicar'}</p><div><h3 className="font-semibold">Ciclos</h3>{verDetalles.ciclos?.length ? <ul className="list-disc pl-5">{verDetalles.ciclos.map(c => <li key={c.id}>{c.nombre} · {c.vinculado ? 'Vinculado' : 'Desvinculado'}</li>)}</ul> : <p>Sin ciclos registrados.</p>}</div>
         {verDetalles.activo && <form onSubmit={e => { e.preventDefault(); const condicion = new FormData(e.currentTarget).get('condicion'); establecerCambioCondicion({ usuario: verDetalles, condicion: String(condicion) }); }} className="flex items-end gap-2"><Selector nombre="condicion" etiqueta="Condición académica" opciones={condiciones} inicial={verDetalles.condicion ?? undefined} vacio="Sin indicar" /><Boton disabled={ocupado}>Guardar condición</Boton></form>}
@@ -308,7 +331,7 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
         }}>Recuperar por DNI</Boton>}
       </div>}
     </Ventana>
-    <Ventana abierta={abrirRegistro} titulo="Registrar o recuperar estudiante" cerrar={() => establecerAbrirRegistro(false)}>
+    <Ventana abierta={abrirRegistro && estudiantes} titulo="Registrar o recuperar estudiante" cerrar={() => establecerAbrirRegistro(false)}>
       <p>El alta requiere un ciclo académico abierto. Se mantienen las reglas de DNI, recuperación y sede.</p>
       <StudentRegistrationForm ciclos={ciclosOpciones} general={general} sedes={sedesOpciones} sedeAsignada={sesion?.sedeId}
         recuperar={recuperar} ocupado={ocupado} onSubmit={async valores => {
@@ -320,6 +343,15 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
             cambiarRecuperacion(undefined); establecerAbrirRegistro(false);
           }, () => textoResultado);
         }} />
+    </Ventana>
+    <Ventana abierta={abrirRegistro && general && rol === 'ADMINISTRADOR'} titulo="Registrar administrador de sede" cerrar={() => establecerAbrirRegistro(false)}>
+      <form onSubmit={enviar} className="grid gap-4">
+        <Campo id="admin-nombre" name="nombre" etiqueta="Nombre" maxLength={120} required />
+        <Campo id="admin-correo" name="correo" etiqueta="Correo" type="email" required />
+        <Campo id="admin-clave" name="passwordInicial" etiqueta="Contraseña inicial" type="password" minLength={8} autoComplete="new-password" required />
+        <Selector nombre="sedeId" etiqueta="Sede del usuario" opciones={sedesOpciones} vacio="Selecciona una sede" requerido />
+        <Boton type="submit" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar administrador'}</Boton>
+      </form>
     </Ventana>
     <Ventana abierta={Boolean(confirmarArchivo)} titulo="Confirmar archivado" cerrar={() => establecerConfirmarArchivo(undefined)}>
       <p>Se archivarán {confirmarArchivo?.length ?? 0} cuenta(s), se invalidarán sus sesiones y se conservará el historial académico. No se borrarán registros.</p>
@@ -366,7 +398,7 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
             void operar(async () => { await solicitar(api + '/ciclos/' + c.id + '/cierre', { method: 'POST' }); }, 'Ciclo cerrado.');
           }
         }}>Cerrar ciclo</Boton>}</li>)}</ul> : <Estado>No hay ciclos registrados.</Estado>)}
-    {(controla && !estudiantes || seccion === 'sedes' || seccion === 'ciclos') && sedes && ciclos && <form key={seccion + rol + (recuperar?.id ?? '')} onSubmit={enviar} className="grid max-w-xl gap-4 rounded-xl border border-slate-200 bg-white p-5">
+    {(controla && rol === 'DOCENTE' || seccion === 'sedes' || seccion === 'ciclos') && sedes && ciclos && <form key={seccion + rol + (recuperar?.id ?? '')} onSubmit={enviar} className="grid max-w-xl gap-4 rounded-xl border border-slate-200 bg-white p-5">
       <h2 className="text-lg font-bold">{controla ? estudiantes ? 'Registrar o recuperar estudiante' : rol === 'DOCENTE' ? 'Registrar docente' : 'Registrar administrador de sede' : seccion === 'ciclos' ? 'Nuevo ciclo' : 'Nueva sede'}</h2>
       <Campo id="gestion-nombre" name="nombre" etiqueta="Nombre" defaultValue={recuperar?.nombre} maxLength={120} required />
       {controla && rol !== 'ADMINISTRADOR' && <Campo id="gestion-dni" name="dni" etiqueta="DNI" defaultValue={recuperar?.dni ?? undefined} readOnly={Boolean(recuperar)} inputMode="numeric" pattern="[0-9]{8}" required />}
