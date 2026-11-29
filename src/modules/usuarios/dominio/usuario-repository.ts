@@ -9,10 +9,35 @@ export interface FiltrosListadoUsuarios {
   limite?: number;
   soloArchivados?: boolean;
   q?: string;
+  carrera?: string;
+  cicloId?: string;
+  estado?: EstadoListadoEstudiante;
+}
+
+export type EstadoListadoEstudiante = 'ACTIVO' | 'ARCHIVADO' | 'INACTIVO';
+
+export interface CicloListadoEstudiante {
+  id: string;
+  nombre: string;
+  vinculado: boolean;
+}
+
+export interface UsuarioListado {
+  id: string;
+  nombre: string;
+  dni: string | null;
+  correo: string;
+  rol: RolUsuario;
+  activo: boolean;
+  sedeId: string | null;
+  carrera: string | null;
+  condicion: 'MATRICULADO' | 'LIBRE' | null;
+  estado: EstadoListadoEstudiante;
+  ciclos: CicloListadoEstudiante[];
 }
 
 export interface ResultadoPaginadoUsuarios {
-  usuarios: Usuario[];
+  usuarios: UsuarioListado[];
   total: number;
   pagina: number;
   limite: number;

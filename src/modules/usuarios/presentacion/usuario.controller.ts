@@ -11,6 +11,7 @@ import { RegistrarAdministradorSedeUseCase } from '../aplicacion/registrar-admin
 import { ListarSedesUseCase } from '../aplicacion/listar-sedes.use-case';
 import { CrearSedeUseCase } from '../aplicacion/crear-sede.use-case';
 import {
+  RolUsuario,
   ErrorValidacion,
   ErrorConflicto,
   ErrorAccesoDenegado,
@@ -165,22 +166,56 @@ export class UsuarioController {
 
   public listarUsuarios = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { rol, sedeId, pagina, limite, archivados, q } = req.query;
+      const { rol, sedeId, pagina, limite, archivados, q, carrera, cicloId, estado } = req.query;
       if (q !== undefined && (typeof q !== 'string' || q.trim().length > 160)) {
         res.status(400).json({ error: 'La búsqueda debe tener hasta 160 caracteres.' });
+        return;
+      }
+      if (rol !== undefined && !Object.values(RolUsuario).includes(rol as RolUsuario)) {
+        res.status(400).json({ error: 'El rol solicitado no es válido.' });
+        return;
+      }
+      if (sedeId !== undefined && (typeof sedeId !== 'string' || !/^\d+$/.test(sedeId) ||
+          !Number.isSafeInteger(Number(sedeId)) || Number(sedeId) < 1)) {
+        res.status(400).json({ error: 'La sede solicitada no es válida.' });
+        return;
+      }
+      if (carrera !== undefined && (typeof carrera !== 'string' || carrera.trim().length > 100)) {
+        res.status(400).json({ error: 'La carrera debe tener hasta 100 caracteres.' });
+        return;
+      }
+      if (estado !== undefined && !['ACTIVO', 'ARCHIVADO', 'INACTIVO'].includes(String(estado))) {
+        res.status(400).json({ error: 'El estado del estudiante no es válido.' });
+        return;
+      }
+      if (cicloId !== undefined && (typeof cicloId !== 'string' ||
+          !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(cicloId))) {
+        res.status(400).json({ error: 'El ciclo académico no es válido.' });
         return;
       }
       if (archivados !== undefined && archivados !== 'true' && archivados !== 'false') {
         res.status(400).json({ error: 'archivados debe ser true o false.' });
         return;
       }
+      for (const [nombre, valor, minimo, maximo] of [
+        ['página', pagina, 1, Number.MAX_SAFE_INTEGER], ['límite', limite, 1, 100],
+      ] as const) {
+        if (valor !== undefined && (typeof valor !== 'string' || !/^\d+$/.test(valor) ||
+            Number(valor) < minimo || Number(valor) > maximo)) {
+          res.status(400).json({ error: `El ${nombre} solicitado no es válido.` });
+          return;
+        }
+      }
       const resultado = await this.listarUsuariosUseCase.ejecutar({
-        rol: rol as any,
+        rol: rol as RolUsuario | undefined,
         sedeId: sedeId ? String(sedeId) : undefined,
         pagina: pagina ? parseInt(String(pagina), 10) : undefined,
         limite: limite ? parseInt(String(limite), 10) : undefined,
         ...(archivados === 'true' && { soloArchivados: true }),
         ...(typeof q === 'string' && q.trim() && { q: q.trim() }),
+        ...(typeof carrera === 'string' && carrera.trim() && { carrera: carrera.trim() }),
+        ...(typeof cicloId === 'string' && { cicloId }),
+        ...(typeof estado === 'string' && { estado: estado as 'ACTIVO' | 'ARCHIVADO' | 'INACTIVO' }),
         ejecutor: req.usuario
           ? {
               id: req.usuario.id,

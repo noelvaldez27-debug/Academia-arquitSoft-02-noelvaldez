@@ -1,4 +1,7 @@
 import { CambiarCondicionUseCase } from './aplicacion/cambiar-condicion.use-case';
+import { ListarOpcionesEstudiantesUseCase } from './aplicacion/listar-opciones-estudiantes.use-case';
+import { PostgresOpcionesEstudiantes } from './infraestructura/postgres-opciones-estudiantes';
+import { crearRutasOpcionesEstudiantes } from './presentacion/opciones-estudiantes.routes';
 import { PostgresCargaMasivaRepository } from './infraestructura/postgres-carga-masiva-repository';
 import { ListarCargasMasivasUseCase } from './aplicacion/listar-cargas-masivas.use-case';
 import { ConsultarCargaMasivaUseCase } from './aplicacion/consultar-carga-masiva.use-case';
@@ -180,6 +183,8 @@ export class UsuariosModule {
     );
 
     this.router = crearRutasUsuario(this.controller, this.middlewareAutenticacion);
+    this.router.use(crearRutasOpcionesEstudiantes(this.middlewareAutenticacion,
+      new ListarOpcionesEstudiantesUseCase(new PostgresOpcionesEstudiantes(config.pool))));
     this.router.use(crearRutasRestablecerPassword(this.middlewareAutenticacion,
       new RestablecerPasswordUseCase(new PostgresRestablecerPassword(config.pool),
         new GeneradorPasswordTemporal(), hashAdapter)));

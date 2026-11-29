@@ -6,6 +6,7 @@ import {
   AlcanceAdministrador,
   ErrorAccesoDenegado,
   ResultadoPaginadoUsuarios,
+  UsuarioListado,
 } from '../dominio';
 
 describe('Caso de Uso: Listar Usuarios (RF23, CA-U10)', () => {
@@ -34,6 +35,13 @@ describe('Caso de Uso: Listar Usuarios (RF23, CA-U10)', () => {
     activo: true,
   });
 
+  const resumir = (usuario: Usuario): UsuarioListado => ({
+    id: usuario.id!, nombre: usuario.nombre, dni: usuario.dni ?? null, correo: usuario.correo,
+    rol: usuario.rol, activo: usuario.activo, sedeId: usuario.sedeId ?? null,
+    carrera: usuario.carrera ?? null, condicion: usuario.condicion ?? null,
+    estado: usuario.activo ? 'ACTIVO' : 'INACTIVO', ciclos: [],
+  });
+
   beforeEach(() => {
     mockUsuarioRepository = {
       guardar: jest.fn(),
@@ -50,7 +58,7 @@ describe('Caso de Uso: Listar Usuarios (RF23, CA-U10)', () => {
 
   it('debe permitir al administrador general listar usuarios sin filtros', async () => {
     const respuestaRepo: ResultadoPaginadoUsuarios = {
-      usuarios: [usuarioPostulanteHana, usuarioDocente],
+      usuarios: [resumir(usuarioPostulanteHana), resumir(usuarioDocente)],
       total: 2,
       pagina: 1,
       limite: 20,
@@ -76,14 +84,14 @@ describe('Caso de Uso: Listar Usuarios (RF23, CA-U10)', () => {
     expect(resultado.total).toBe(2);
     expect(resultado.usuarios).toHaveLength(2);
     // Verificar que no se expone el hash ni password (AC04)
-    expect((resultado.usuarios[0] as any).passwordHash).toBeUndefined();
-    expect((resultado.usuarios[0] as any).password).toBeUndefined();
+    expect(resultado.usuarios[0]).not.toHaveProperty('passwordHash');
+    expect(resultado.usuarios[0]).not.toHaveProperty('password');
     expect(resultado.usuarios[0].nombre).toBe('Juan Perez');
   });
 
   it('debe permitir al administrador general filtrar por rol y sede', async () => {
     mockUsuarioRepository.listar.mockResolvedValue({
-      usuarios: [usuarioPostulanteHana],
+      usuarios: [resumir(usuarioPostulanteHana)],
       total: 1,
       pagina: 1,
       limite: 10,
@@ -112,10 +120,10 @@ describe('Caso de Uso: Listar Usuarios (RF23, CA-U10)', () => {
 
   it('debe permitir al administrador de sede listar solo postulantes de su sede', async () => {
     mockUsuarioRepository.listar.mockResolvedValue({
-      usuarios: [usuarioPostulanteHana],
+      usuarios: [resumir(usuarioPostulanteHana)],
       total: 1,
       pagina: 1,
-      limite: 20,
+      limite: 25,
     });
 
     const resultado = await useCase.ejecutar({
@@ -131,7 +139,7 @@ describe('Caso de Uso: Listar Usuarios (RF23, CA-U10)', () => {
       rol: RolUsuario.Postulante,
       sedeId: '1',
       pagina: 1,
-      limite: 20,
+      limite: 25,
     });
     expect(resultado.usuarios[0].sedeId).toBe('1');
   });
@@ -198,6 +206,24 @@ describe('Caso de Uso: Listar Usuarios (RF23, CA-U10)', () => {
         limite: 20,
       })
     ).rejects.toThrow(ErrorAccesoDenegado);
+  });
+
+  it('debe denegar administradores sin alcance explícito o sin sede asignada', async () => {
+    await expect(useCase.ejecutar({ ejecutor: { id: '102', rol: RolUsuario.Administrador } }))
+      .rejects.toThrow(ErrorAccesoDenegado);
+    await expect(useCase.ejecutar({ ejecutor: {
+      id: '103', rol: RolUsuario.Administrador, alcanceAdministrador: AlcanceAdministrador.Sede,
+    } })).rejects.toThrow(ErrorAccesoDenegado);
+    expect(mockUsuarioRepository.listar).not.toHaveBeenCalled();
+  });
+
+  it('debe rechazar filtros académicos junto con roles ajenos a postulantes', async () => {
+    await expect(useCase.ejecutar({
+      rol: RolUsuario.Docente, carrera: 'MEDICINA', ejecutor: {
+        id: '100', rol: RolUsuario.Administrador, alcanceAdministrador: AlcanceAdministrador.General,
+      },
+    })).rejects.toThrow('Los filtros académicos solo se pueden aplicar a estudiantes.');
+    expect(mockUsuarioRepository.listar).not.toHaveBeenCalled();
   });
 
   it('debe limitar la paginación a un tope máximo de 100 y mínimo de 1', async () => {

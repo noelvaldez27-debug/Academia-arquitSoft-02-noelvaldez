@@ -6,6 +6,7 @@ import {
   UsuarioRepository,
   FiltrosListadoUsuarios,
   ResultadoPaginadoUsuarios,
+  UsuarioListado,
   RolUsuario,
   AlcanceAdministrador,
   ErrorConflicto,
@@ -231,38 +232,67 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
 
   public async listar(filtros?: FiltrosListadoUsuarios): Promise<ResultadoPaginadoUsuarios> {
     const pagina = Math.max(1, filtros?.pagina || 1);
-    const limite = Math.min(100, Math.max(1, filtros?.limite || 20));
-    const offset = (pagina - 1) * limite;
-
+    const limitePredeterminado = filtros?.rol === RolUsuario.Postulante ? 25 : 20;
+    const limite = Math.min(100, Math.max(1, filtros?.limite || limitePredeterminado));
+    const auditoria = `LEFT JOIN LATERAL (
+      SELECT operacion, creada_en FROM auditoria_postulantes ap
+      WHERE ap.postulante_id = u.id ORDER BY ap.id DESC LIMIT 1
+    ) ultima ON true`;
     let whereSql = ' WHERE 1=1';
     const params: any[] = [];
-    whereSql += filtros?.soloArchivados
-      ? " AND rol = 'POSTULANTE' AND NOT activo"
-      : " AND (rol <> 'POSTULANTE' OR activo)";
+    whereSql += filtros?.estado
+      ? " AND u.rol = 'POSTULANTE'"
+      : filtros?.soloArchivados
+      ? " AND u.rol = 'POSTULANTE' AND NOT u.activo"
+      : " AND (u.rol <> 'POSTULANTE' OR u.activo)";
+
+    const cicloActivo = `EXISTS (SELECT 1 FROM postulantes_ciclo pc_estado
+      WHERE pc_estado.postulante_id = u.id AND pc_estado.desvinculado_en IS NULL)`;
+    const archivadoActual = `ultima.operacion = 'ARCHIVADO' AND (ultima.creada_en IS NULL OR EXISTS (
+      SELECT 1 FROM postulantes_ciclo pc_archivado WHERE pc_archivado.postulante_id = u.id
+        AND pc_archivado.desvinculado_en IS NOT NULL AND pc_archivado.desvinculado_en >= ultima.creada_en))`;
+    if (filtros?.estado === 'ACTIVO') whereSql += ` AND u.activo AND ${cicloActivo}`;
+    if (filtros?.estado === 'ARCHIVADO') whereSql += ` AND NOT u.activo AND NOT ${cicloActivo} AND ${archivadoActual}`;
+    if (filtros?.estado === 'INACTIVO') whereSql += ` AND NOT u.activo AND NOT ${cicloActivo} AND NOT (${archivadoActual})`;
 
     if (filtros?.rol) {
       params.push(filtros.rol);
-      whereSql += ` AND rol = $${params.length}`;
+      whereSql += ` AND u.rol = $${params.length}`;
     }
 
     if (filtros?.sedeId) {
-      const sedeIdNumerico = parseInt(filtros.sedeId, 10);
-      if (!isNaN(sedeIdNumerico)) {
-        params.push(sedeIdNumerico);
-        whereSql += ` AND sede_id = $${params.length}`;
+      const sedeIdNumerico = Number(filtros.sedeId);
+      if (!Number.isSafeInteger(sedeIdNumerico) || sedeIdNumerico < 1) {
+        return { usuarios: [], total: 0, pagina: 1, limite };
       }
+      params.push(sedeIdNumerico);
+      whereSql += ` AND u.sede_id = $${params.length}`;
     }
 
     if (filtros?.q) {
       params.push(filtros.q);
       const termino = 'LOWER($' + params.length + '::text)';
-      whereSql += ` AND (strpos(LOWER(nombre), ${termino}) > 0
-        OR strpos(dni, ${termino}) > 0 OR strpos(LOWER(correo), ${termino}) > 0)`;
+      whereSql += ` AND (strpos(LOWER(u.nombre), ${termino}) > 0
+        OR strpos(u.dni, ${termino}) > 0 OR strpos(LOWER(u.correo), ${termino}) > 0)`;
     }
 
-    const countSql = `SELECT COUNT(*) AS total FROM usuarios${whereSql};`;
+    if (filtros?.carrera) {
+      params.push(filtros.carrera.trim().replace(/\s+/g, ' ').toLocaleUpperCase('es'));
+      whereSql += ` AND UPPER(u.carrera) = $${params.length}`;
+    }
+
+    if (filtros?.cicloId) {
+      params.push(filtros.cicloId);
+      whereSql += ` AND EXISTS (SELECT 1 FROM postulantes_ciclo pc
+        WHERE pc.postulante_id = u.id AND pc.ciclo_id = $${params.length}::uuid)`;
+    }
+
+    const countSql = `SELECT COUNT(*) AS total FROM usuarios u ${auditoria}${whereSql};`;
     const countRes = await this.pool.query<{ total: string }>(countSql, params);
     const total = parseInt(countRes.rows[0]?.total || '0', 10);
+    const ultimaPagina = Math.max(1, Math.ceil(total / limite));
+    const paginaEfectiva = Math.min(pagina, ultimaPagina);
+    const offset = (paginaEfectiva - 1) * limite;
 
     const queryParams = [...params];
     queryParams.push(limite);
@@ -270,16 +300,29 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
     queryParams.push(offset);
     const offsetIdx = queryParams.length;
 
-    const selectSql = `SELECT id, nombre, dni, correo, password_hash, rol, activo, sede_id, carrera, alcance_administrador, condicion, version_sesion, password_provisional_hasta, password_cambio_obligatorio, password_cambio_motivo
-               FROM usuarios${whereSql}
-               ORDER BY id ASC
-               LIMIT $${limitIdx} OFFSET $${offsetIdx};`;
+    const selectSql = `SELECT u.id, u.nombre, u.dni, u.correo, u.rol, u.activo, u.sede_id::text AS "sedeId",
+                 u.carrera, u.condicion, u.alcance_administrador,
+                 CASE WHEN u.activo AND ${cicloActivo} THEN 'ACTIVO'
+                      WHEN NOT u.activo AND NOT ${cicloActivo} AND ${archivadoActual} THEN 'ARCHIVADO'
+                      ELSE 'INACTIVO' END AS estado,
+                 COALESCE((SELECT json_agg(json_build_object(
+                   'id', ca.id::text, 'nombre', ca.nombre, 'vinculado', pc.desvinculado_en IS NULL
+                 ) ORDER BY ca.inicia_el DESC, ca.id)
+                   FROM postulantes_ciclo pc JOIN ciclos_academicos ca ON ca.id = pc.ciclo_id
+                   WHERE pc.postulante_id = u.id), '[]'::json) AS ciclos
+               FROM usuarios u ${auditoria}${whereSql}
+               ORDER BY u.id ASC LIMIT $${limitIdx} OFFSET $${offsetIdx};`;
 
-    const res = await this.pool.query<FilaUsuario>(selectSql, queryParams);
+    const res = await this.pool.query<UsuarioListado>(selectSql, queryParams);
     return {
-      usuarios: res.rows.map((fila) => this.mapearFilaAUsuario(fila)),
+      usuarios: res.rows.map(fila => ({
+        ...fila,
+        id: String(fila.id),
+        sedeId: fila.sedeId == null ? null : String(fila.sedeId),
+        ciclos: Array.isArray(fila.ciclos) ? fila.ciclos : [],
+      })),
       total,
-      pagina,
+      pagina: paginaEfectiva,
       limite,
     };
   }

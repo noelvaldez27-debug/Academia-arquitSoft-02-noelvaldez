@@ -297,11 +297,13 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
           nombre: 'Alumno Hana',
           dni: '11112222',
           correo: '11112222@sofia.edu',
-          password_hash: 'hash',
           rol: 'POSTULANTE',
           activo: true,
-          sede_id: 1,
+          sedeId: '1',
           carrera: 'HISTORIA',
+          condicion: 'MATRICULADO',
+          estado: 'ACTIVO',
+          ciclos: [],
           alcance_administrador: null,
         },
       ],
@@ -316,11 +318,6 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
     });
 
     expect(mockQuery).toHaveBeenNthCalledWith(
-      1,
-      expect.stringMatching(/SELECT COUNT\(\*\).*AND \(rol <> 'POSTULANTE' OR activo\).*AND rol = \$1 AND sede_id = \$2/),
-      [RolUsuario.Postulante, 1]
-    );
-    expect(mockQuery).toHaveBeenNthCalledWith(
       2,
       expect.stringContaining('LIMIT $3 OFFSET $4;'),
       [RolUsuario.Postulante, 1, 10, 0]
@@ -330,6 +327,48 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
     expect(resultado.limite).toBe(10);
     expect(resultado.usuarios).toHaveLength(1);
     expect(resultado.usuarios[0].sedeId).toBe('1');
+    expect(resultado.usuarios[0]).not.toHaveProperty('passwordHash');
+  });
+
+  it('filtra y cuenta antes de paginar, limita resultados y corrige páginas fuera de rango', async () => {
+    const query = jest.fn()
+      .mockResolvedValueOnce({ rows: [{ total: '2000' }] })
+      .mockResolvedValueOnce({ rows: Array.from({ length: 25 }, (_, i) => ({
+        id: 1976 + i, nombre: `Estudiante ficticio ${i}`, dni: String(10000000 + i),
+        correo: `ficticio${i}@sofia.edu`, rol: 'POSTULANTE', activo: true,
+        sedeId: '2', carrera: 'MEDICINA', condicion: 'MATRICULADO', estado: 'ACTIVO', ciclos: [],
+      })) });
+    const repo = new PostgresUsuarioRepository({ query });
+    const resultado = await repo.listar({ rol: RolUsuario.Postulante, sedeId: '2', carrera: 'medicina',
+      cicloId: '11111111-1111-4111-8111-111111111111', estado: 'ACTIVO', q: 'Ficticio', pagina: 99, limite: 25 });
+    expect(query.mock.calls[0][0]).toContain('SELECT COUNT(*)');
+    expect(query.mock.calls[0][0]).toContain('EXISTS (SELECT 1 FROM postulantes_ciclo');
+    expect(query.mock.calls[0][1]).toEqual(['POSTULANTE', 2, 'Ficticio', 'MEDICINA', '11111111-1111-4111-8111-111111111111']);
+    expect(query.mock.calls[1][0]).toContain('ORDER BY u.id ASC LIMIT $6 OFFSET $7');
+    expect(query.mock.calls[1][1]).toEqual(['POSTULANTE', 2, 'Ficticio', 'MEDICINA', '11111111-1111-4111-8111-111111111111', 25, 1975]);
+    expect(resultado).toMatchObject({ total: 2000, pagina: 80, limite: 25 });
+    expect(resultado.usuarios).toHaveLength(25);
+  });
+
+  it('clasifica estado con membresía vigente y no etiqueta una recuperación posterior como archivada', async () => {
+    const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '0' }] }).mockResolvedValueOnce({ rows: [] });
+    await new PostgresUsuarioRepository({ query }).listar({ rol: RolUsuario.Postulante, estado: 'ARCHIVADO' });
+    const sql = String(query.mock.calls[0][0]);
+    expect(sql).toContain("ultima.operacion = 'ARCHIVADO'");
+    expect(sql).toContain('ultima.creada_en');
+    expect(sql).toContain('pc_estado.desvinculado_en IS NULL');
+    expect(sql).toContain('pc_archivado.desvinculado_en >= ultima.creada_en');
+  });
+
+  it('limita archivados e inactivos a cuentas desactivadas', async () => {
+    const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '0' }] }).mockResolvedValueOnce({ rows: [] });
+    const repo = new PostgresUsuarioRepository({ query });
+    await repo.listar({ rol: RolUsuario.Postulante, estado: 'ARCHIVADO' });
+    expect(String(query.mock.calls[0][0])).toContain('AND NOT u.activo AND NOT EXISTS');
+    query.mockClear();
+    query.mockResolvedValueOnce({ rows: [{ total: '0' }] }).mockResolvedValueOnce({ rows: [] });
+    await repo.listar({ rol: RolUsuario.Postulante, estado: 'INACTIVO' });
+    expect(String(query.mock.calls[0][0])).toContain('AND NOT u.activo AND NOT EXISTS');
   });
 });
 
@@ -337,8 +376,8 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
     const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '1' }] }).mockResolvedValueOnce({ rows: [] });
     const repo = new PostgresUsuarioRepository({ query });
     await repo.listar({ q: "O'Connor%_", rol: RolUsuario.Postulante, sedeId: '2', soloArchivados: true, pagina: 2, limite: 10 });
-    expect(query).toHaveBeenNthCalledWith(1, expect.stringContaining('strpos(LOWER(nombre), LOWER($3::text))'), ['POSTULANTE', 2, "O'Connor%_"]);
-    expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining('LIMIT $4 OFFSET $5'), ['POSTULANTE', 2, "O'Connor%_", 10, 10]);
-    expect(query.mock.calls[1][0]).toContain("AND rol = 'POSTULANTE' AND NOT activo");
+    expect(query).toHaveBeenNthCalledWith(1, expect.stringContaining('strpos(LOWER(u.nombre), LOWER($3::text))'), ['POSTULANTE', 2, "O'Connor%_"]);
+    expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining('LIMIT $4 OFFSET $5'), ['POSTULANTE', 2, "O'Connor%_", 10, 0]);
+    expect(query.mock.calls[1][0]).toContain("AND u.rol = 'POSTULANTE' AND NOT u.activo");
     expect(query.mock.calls[1][0]).not.toContain("O'Connor");
   });

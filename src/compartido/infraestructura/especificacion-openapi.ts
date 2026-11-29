@@ -595,6 +595,12 @@ export const especificacionOpenApi = {
             description: 'Coincidencia literal parcial en nombre, DNI o correo dentro del alcance autorizado, antes de paginar.' },
           { name: 'archivados', in: 'query', schema: { type: 'boolean', default: false },
             description: 'true consulta solo postulantes archivados dentro del alcance autorizado.' },
+          { name: 'carrera', in: 'query', schema: { type: 'string', maxLength: 100 },
+            description: 'Filtra postulantes por carrera (coincidencia exacta sin distinguir mayúsculas).'},
+          { name: 'cicloId', in: 'query', schema: { type: 'string', format: 'uuid' },
+            description: 'Filtra postulantes vinculados al ciclo académico.'},
+          { name: 'estado', in: 'query', schema: { type: 'string', enum: ['ACTIVO', 'ARCHIVADO', 'INACTIVO'] },
+            description: 'Filtra el estado del estudiante.'},
           {
             name: 'rol',
             in: 'query',
@@ -620,8 +626,8 @@ export const especificacionOpenApi = {
             name: 'limite',
             in: 'query',
             required: false,
-            schema: { type: 'integer', default: 20, minimum: 1, maximum: 100 },
-            description: 'Cantidad de elementos por página (máximo 100)',
+            schema: { type: 'integer', default: 25, minimum: 1, maximum: 100 },
+            description: 'Cantidad de elementos por página (máximo 100; 25 para postulantes, 20 para otros roles)',
           },
         ],
         responses: {
@@ -646,6 +652,11 @@ export const especificacionOpenApi = {
                           activo: { type: 'boolean' },
                           sedeId: { type: 'string', nullable: true },
                           carrera: { type: 'string', nullable: true },
+                          condicion: { type: 'string', enum: ['MATRICULADO', 'LIBRE'], nullable: true },
+                          estado: { type: 'string', enum: ['ACTIVO', 'ARCHIVADO', 'INACTIVO'] },
+                          ciclos: { type: 'array', items: { type: 'object', properties: {
+                            id: { type: 'string', format: 'uuid' }, nombre: { type: 'string' }, vinculado: { type: 'boolean' },
+                          } } },
                         },
                       },
                     },
@@ -662,6 +673,25 @@ export const especificacionOpenApi = {
             description:
               'Acceso denegado (solo administradores, o admin de sede intentando ver otra sede o rol distinto de postulante)',
           },
+        },
+      },
+    },
+    '/api/usuarios/estudiantes/opciones': {
+      get: {
+        summary: 'Listar opciones de filtros de estudiantes autorizadas',
+        description: 'Devuelve carreras existentes y ciclos con estudiantes vinculados. El administrador de sede solo recibe opciones correspondientes a su sede; el administrador general consulta el alcance global.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Opciones obtenidas', content: { 'application/json': { schema: {
+            type: 'object', properties: {
+              carreras: { type: 'array', items: { type: 'string' } },
+              ciclos: { type: 'array', items: { type: 'object', properties: {
+                id: { type: 'string', format: 'uuid' }, nombre: { type: 'string' },
+              } } },
+            },
+          } } } },
+          '401': { description: 'Acceso no autorizado' },
+          '403': { description: 'Acceso denegado' },
         },
       },
     },

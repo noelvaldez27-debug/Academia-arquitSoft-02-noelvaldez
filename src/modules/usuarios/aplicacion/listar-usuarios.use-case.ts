@@ -3,6 +3,9 @@ import {
   RolUsuario,
   AlcanceAdministrador,
   ErrorAccesoDenegado,
+  ErrorValidacion,
+  EstadoListadoEstudiante,
+  UsuarioListado,
 } from '../dominio';
 
 export interface EjecutorListado {
@@ -19,22 +22,14 @@ export interface ListarUsuariosQuery {
   limite?: number;
   soloArchivados?: boolean;
   q?: string;
+  carrera?: string;
+  cicloId?: string;
+  estado?: EstadoListadoEstudiante;
   ejecutor?: EjecutorListado;
 }
 
-export interface UsuarioResumenDTO {
-  id: string;
-  nombre: string;
-  dni: string | null;
-  correo: string;
-  rol: RolUsuario;
-  activo: boolean;
-  sedeId: string | null;
-  carrera: string | null;
-}
-
 export interface ListarUsuariosResultado {
-  usuarios: UsuarioResumenDTO[];
+  usuarios: UsuarioListado[];
   total: number;
   pagina: number;
   limite: number;
@@ -59,10 +54,18 @@ export class ListarUsuariosUseCase {
       throw new ErrorAccesoDenegado('Acceso denegado: solo los administradores pueden consultar el listado de usuarios.');
     }
 
+    if (query.ejecutor.alcanceAdministrador !== AlcanceAdministrador.General &&
+        query.ejecutor.alcanceAdministrador !== AlcanceAdministrador.Sede) {
+      throw new ErrorAccesoDenegado('Acceso denegado: el administrador no tiene un alcance autorizado.');
+    }
+
     let rolFiltro = query.rol;
     let sedeIdFiltro = query.sedeId;
 
     if (query.ejecutor.alcanceAdministrador === AlcanceAdministrador.Sede) {
+      if (!query.ejecutor.sedeId) {
+        throw new ErrorAccesoDenegado('Acceso denegado: el administrador de sede no tiene una sede asignada.');
+      }
       if (rolFiltro && rolFiltro !== RolUsuario.Postulante) {
         throw new ErrorAccesoDenegado(
           'Acceso denegado: el administrador de sede solo puede listar postulantes.'
@@ -78,8 +81,17 @@ export class ListarUsuariosUseCase {
       sedeIdFiltro = query.ejecutor.sedeId ?? undefined;
     }
 
-    const pagina = Math.max(1, query.pagina || 1);
-    const limite = Math.min(100, Math.max(1, query.limite || 20));
+    if (query.estado && !['ACTIVO', 'ARCHIVADO', 'INACTIVO'].includes(query.estado)) {
+      throw new ErrorValidacion('El estado del estudiante no es válido.');
+    }
+    if ((query.estado || query.carrera || query.cicloId) && rolFiltro && rolFiltro !== RolUsuario.Postulante) {
+      throw new ErrorValidacion('Los filtros académicos solo se pueden aplicar a estudiantes.');
+    }
+    if (query.estado || query.carrera || query.cicloId) rolFiltro = RolUsuario.Postulante;
+
+    const pagina = Math.max(1, Math.floor(query.pagina || 1));
+    const limitePredeterminado = rolFiltro === RolUsuario.Postulante ? 25 : 20;
+    const limite = Math.min(100, Math.max(1, query.limite || limitePredeterminado));
 
     const resultado = await this.usuarioRepository.listar({
       rol: rolFiltro,
@@ -88,21 +100,13 @@ export class ListarUsuariosUseCase {
       limite,
       ...(query.q && { q: query.q }),
       ...(query.soloArchivados && { soloArchivados: true }),
+      ...(query.carrera && { carrera: query.carrera.trim() }),
+      ...(query.cicloId && { cicloId: query.cicloId }),
+      ...(query.estado && { estado: query.estado }),
     });
 
-    const usuarios: UsuarioResumenDTO[] = resultado.usuarios.map((u) => ({
-      id: u.id ?? '',
-      nombre: u.nombre,
-      dni: u.dni ?? null,
-      correo: u.correo,
-      rol: u.rol,
-      activo: u.activo,
-      sedeId: u.sedeId ?? null,
-      carrera: u.carrera ?? null,
-    }));
-
     return {
-      usuarios,
+      usuarios: resultado.usuarios,
       total: resultado.total,
       pagina: resultado.pagina,
       limite: resultado.limite,
