@@ -30,7 +30,7 @@ El administrador general comprueba los permisos sobre el contenido antes de auto
 
 ## Adenda HU28/HU29 · Catálogo compartido y docentes
 
-El catálogo oficial de 17 cursos es común al Banco y a todas las sedes. La identidad se normaliza para evitar duplicados por mayúsculas, tildes, espacios y alias aprobados; su inicialización/actualización es idempotente y conserva IDs y referencias de preguntas, temas, separatas y versiones. Solo AG lo gestiona; AS y docentes lo consultan. Debe verificarse la correspondencia persistida antes de canonicalizar filas existentes.
+El catálogo oficial de 17 cursos es común al Banco y a todas las sedes. La identidad se normaliza para evitar duplicados por mayúsculas, tildes, espacios y alias aprobados; su inicialización/actualización es idempotente y conserva IDs y referencias de preguntas, temas, separatas y versiones. Solo AG lo gestiona; AS y docentes lo consultan. Debe verificarse la correspondencia persistida antes de canonicalizar filas existentes. La migración reutiliza el ID de una fila que coincida inequívocamente por nombre normalizado; crea un ID determinista solo cuando no hay coincidencia ni colisión. Alias o referencias sin mapeo inequívoco abortan antes de modificar.
 
 Catálogo canónico en orden alfabético: Álgebra, Anatomía, Aritmética, Biología, Cívica, Economía, Física, Geografía, Geometría, Historia del Perú, Historia Universal, Lenguaje, Literatura, Química, Razonamiento Matemático, Razonamiento Verbal y Trigonometría. Las abreviaturas existentes se mapearán solo después de revisar `evalua_net_test`; no se inventarán equivalencias.
 

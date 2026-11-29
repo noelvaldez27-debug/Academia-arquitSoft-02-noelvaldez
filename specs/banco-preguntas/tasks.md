@@ -17,7 +17,7 @@
 
 ## Adenda aprobada de noviembre de 2026 · HU28/HU29
 
-- [ ] 13. Incorporar e inicializar idempotentemente el catálogo oficial de 17 cursos, cotejándolo con IDs y referencias existentes; normalizar alias sin perder preguntas, temas, separatas o snapshots. Exponer consulta a todos los perfiles autorizados y gestión solo AG. CA-BP07, RF32.
+- [ ] 13. Incorporar e inicializar idempotentemente el catálogo oficial de 17 cursos, cotejándolo con IDs y referencias existentes; normalizar nombres canónicos inequívocos y abortar ante alias/conflictos no resueltos sin perder preguntas, temas, separatas o snapshots. Exponer consulta a todos los perfiles autorizados y gestión solo AG. CA-BP07, RF32. Evidencia de solo lectura reportada por el usuario: `evalua_net` tiene catálogo/referencias vacíos; implementación sigue sin aplicar.
 - [ ] 14. Ajustar las asignaciones docentes para un solo curso principal y vínculos docentes-sede múltiples; permitir que AS administre únicamente su sede, y que AG gestione el curso y todos los vínculos. No resolver datos múltiples de forma arbitraria. CA-BP08, RF34.
 - [ ] 15. Aplicar autorización por curso/sede al Banco y sus lecturas/escrituras docentes, conservar el banco compartido y actualizar OpenAPI/tests de integración. CA-BP08, RF34, RC15.
 
