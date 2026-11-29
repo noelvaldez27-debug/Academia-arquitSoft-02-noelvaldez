@@ -1,4 +1,4 @@
-import { useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 
 export function Boton({ className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button className={`boton ${className}`} {...props} />;
@@ -36,4 +36,24 @@ export function CampoPassword({ etiqueta, id, ...props }: InputHTMLAttributes<HT
 
 export function Estado({ tipo = 'info', children }: { tipo?: 'info' | 'error' | 'carga'; children: ReactNode }) {
   return <p className={`estado estado-${tipo}`} role={tipo === 'error' ? 'alert' : 'status'}>{children}</p>;
+}
+
+export function Ventana({ abierta, titulo, cerrar, children, clase = '' }: {
+  abierta: boolean; titulo: string; cerrar: () => void; children: ReactNode; clase?: string;
+}) {
+  const dialogo = useRef<HTMLDialogElement>(null);
+  const cierre = useRef(cerrar);
+  cierre.current = cerrar;
+  useEffect(() => {
+    const elemento = dialogo.current;
+    if (!elemento) return;
+    if (abierta && !elemento.open) elemento.showModal();
+    if (!abierta && elemento.open) elemento.close();
+  }, [abierta]);
+  return <dialog ref={dialogo} aria-label={titulo} onCancel={evento => { evento.preventDefault(); cierre.current(); }}
+    onClose={() => { cierre.current(); }}
+    className={`m-auto max-h-[min(90dvh,48rem)] w-[min(96vw,48rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/50 ${clase}`}>
+    <div className="grid gap-4 p-5"><header className="flex items-start justify-between gap-4"><h2 className="text-lg font-bold">{titulo}</h2>
+      <button type="button" className="boton boton-secundario" onClick={() => cierre.current()} aria-label={`Cerrar ${titulo}`}>Cerrar</button></header>{children}</div>
+  </dialog>;
 }

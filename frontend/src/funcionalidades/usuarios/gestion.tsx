@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { usarSesion } from '../../app/sesion';
-import { Boton, Campo, Estado } from '../../compartido/controles';
+import { Boton, Campo, Estado, Ventana } from '../../compartido/controles';
 
 import { descargar } from '../../compartido/descargar';
 
 interface Sede { id: string; nombre: string }
 interface Ciclo { id: string; nombre: string; iniciaEl: string; terminaEl: string; cerradoEn: string | null }
-interface Usuario { id: string; nombre: string; dni: string | null; correo: string; rol: string; activo: boolean; sedeId: string | null; carrera: string | null }
+interface Usuario { id: string; nombre: string; dni: string | null; correo: string; rol: string; activo: boolean; sedeId: string | null; carrera: string | null; condicion?: 'MATRICULADO' | 'LIBRE' | null; estado?: 'ACTIVO' | 'ARCHIVADO' | 'INACTIVO'; ciclos?: { id: string; nombre: string; vinculado: boolean }[] }
 interface Pagina { usuarios: Usuario[]; total: number; pagina: number; limite: number }
+interface OpcionesEstudiantes { carreras: string[]; ciclos: { id: string; nombre: string }[] }
 interface HistorialCredenciales {
   estado: { cambioObligatorio: boolean; venceEn: string | null };
   eventos: { id: string; evento: string; creadoEn: string; actor: { id: string; nombre: string } }[];
@@ -18,6 +19,24 @@ const api = '/api/usuarios';
 const opciones = [{ valor: 'POSTULANTE', texto: 'Estudiantes' }, { valor: 'DOCENTE', texto: 'Docentes' }, { valor: 'ADMINISTRADOR', texto: 'Administradores' }];
 const condiciones = [{ valor: 'MATRICULADO', texto: 'Matriculado' }, { valor: 'LIBRE', texto: 'Libre' }];
 const mensaje = (error: unknown) => error instanceof Error ? error.message : 'No se pudo completar la operación.';
+
+function StudentRegistrationForm({ ciclos, general, sedes, sedeAsignada, recuperar, ocupado, onSubmit }:
+  { ciclos: { valor: string; texto: string }[]; general: boolean; sedes: { valor: string; texto: string }[];
+    sedeAsignada?: string | null; recuperar?: Usuario; ocupado: boolean;
+    onSubmit: (valores: Record<string, FormDataEntryValue>) => Promise<void> }) {
+  return <form onSubmit={e => { e.preventDefault(); const data = Object.fromEntries(new FormData(e.currentTarget));
+    void onSubmit(Object.fromEntries(Object.entries(data).filter(([, value]) => value !== ''))); }} className="grid gap-4">
+    <Campo id="gestion-nombre" name="nombre" etiqueta="Nombre" defaultValue={recuperar?.nombre} maxLength={120} required />
+    <Campo id="gestion-dni" name="dni" etiqueta="DNI" defaultValue={recuperar?.dni ?? undefined} readOnly={Boolean(recuperar)} inputMode="numeric" pattern="[0-9]{8}" required />
+    {general ? <Selector nombre="sedeId" etiqueta="Sede del usuario" opciones={sedes} vacio="Selecciona una sede" inicial={recuperar?.sedeId ?? undefined} requerido />
+      : <input type="hidden" name="sedeId" value={sedeAsignada ?? ''} />}
+    <Campo id="gestion-carrera" name="carrera" etiqueta="Carrera" defaultValue={recuperar?.carrera ?? undefined} maxLength={100} required />
+    <Selector nombre="condicion" etiqueta="Condición opcional" opciones={condiciones} vacio="Sin indicar" />
+    <Selector nombre="cicloId" etiqueta="Ciclo académico" opciones={ciclos} vacio="Selecciona un ciclo" requerido />
+    {recuperar && <p>La recuperación conserva la cuenta y requiere el DNI ya registrado.</p>}
+    <Boton type="submit" disabled={ocupado || ciclos.length === 0}>{ocupado ? 'Guardando…' : 'Guardar registro'}</Boton>
+  </form>;
+}
 
 export function Selector({ nombre, etiqueta, opciones, vacio, onChange, valor, requerido, inicial }:
   { nombre: string; etiqueta: string; opciones: { valor: string; texto: string }[]; vacio?: string;
@@ -39,9 +58,19 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
   const [busqueda, buscar] = useState('');
   const [termino, aplicarBusqueda] = useState('');
   const [pagina, cambiarPagina] = useState(1);
+  const [limite, cambiarLimite] = useState(25);
+  const [carreraFiltro, cambiarCarreraFiltro] = useState('');
+  const [cicloFiltro, cambiarCicloFiltro] = useState('');
+  const [estadoFiltro, cambiarEstadoFiltro] = useState('');
   const [datos, cambiarDatos] = useState<Pagina>();
+  const [opcionesListas, cargarOpcionesListas] = useState(false);
   const [sedes, cambiarSedes] = useState<Sede[]>();
   const [ciclos, cambiarCiclos] = useState<Ciclo[]>();
+  const [opcionesEstudiantes, cambiarOpcionesEstudiantes] = useState<OpcionesEstudiantes>();
+  const [verDetalles, abrirDetalles] = useState<Usuario>();
+  const [abrirRegistro, establecerAbrirRegistro] = useState(false);
+  const [confirmarArchivo, establecerConfirmarArchivo] = useState<string[]>();
+  const [confirmarCambioCondicion, establecerCambioCondicion] = useState<{ usuario: Usuario; condicion: string }>();
   const [seleccion, seleccionar] = useState<string[]>([]);
   const [error, cambiarError] = useState('');
   const [exito, cambiarExito] = useState('');
@@ -49,6 +78,7 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
   const [ocupado, ocupar] = useState(false);
   const [recuperar, cambiarRecuperacion] = useState<Usuario>();
   const [entrega, cambiarEntrega] = useState<string>();
+  const [cargarEntrega, cambiarCargarEntrega] = useState(false);
   const [credencialesDe, seleccionarCredenciales] = useState<Usuario>();
   const [historial, cambiarHistorial] = useState<HistorialCredenciales>();
   const [cargandoHistorial, ocuparHistorial] = useState(false);
@@ -56,6 +86,7 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
   const [restablecerPara, prepararRestablecimiento] = useState<Usuario>();
   const [identidadVerificada, confirmarIdentidad] = useState(false);
   const [passwordTemporal, mostrarPasswordTemporal] = useState<PasswordTemporal>();
+  const [passwordTemporalVisible, cambiarPasswordTemporalVisible] = useState(false);
   const mutacion = useRef(false);
   const controla = seccion === 'usuarios' || seccion === 'estudiantes';
   const estudiantes = rol === 'POSTULANTE';
@@ -64,35 +95,34 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
     void Promise.all([
       solicitar<Sede[]>(api + '/sedes', { signal: control.signal }),
       solicitar<Ciclo[]>(api + '/ciclos', { signal: control.signal }),
-    ]).then(([s, c]) => { cambiarSedes(s); cambiarCiclos(c); })
+      solicitar<OpcionesEstudiantes>(api + '/estudiantes/opciones', { signal: control.signal }),
+    ]).then(([s, c, oe]) => { cambiarSedes(s); cambiarCiclos(c); cambiarOpcionesEstudiantes(oe); cargarOpcionesListas(true); })
       .catch(e => { if (!control.signal.aborted) cambiarError(mensaje(e)); });
     return () => control.abort();
   }, [solicitar, version]);
   useEffect(() => {
     const normalizada = busqueda.trim();
     if (normalizada === termino) return;
-    const reloj = setTimeout(() => {
-      aplicarBusqueda(normalizada);
-      cambiarPagina(1);
-      seleccionar([]);
-      cambiarError('');
-    }, 300);
+    const reloj = setTimeout(() => { aplicarBusqueda(normalizada); cambiarPagina(1); seleccionar([]); cambiarError(''); }, 300);
     return () => clearTimeout(reloj);
   }, [busqueda, termino]);
   useEffect(() => {
-    if (!controla) return;
+    if (!controla || (estudiantes && !opcionesListas)) return;
     const control = new AbortController();
     cambiarDatos(undefined);
-    const query = new URLSearchParams({ rol, pagina: String(pagina), ...(sede && { sedeId: sede }),
-      ...(archivados && { archivados: 'true' }), ...(termino && { q: termino }) });
-    void solicitar<Pagina>(api + '?' + query, { signal: control.signal })
+    const query = new URLSearchParams({ rol, pagina: String(pagina), limite: String(estudiantes ? limite : 20), ...(sede && { sedeId: sede }),
+      ...(archivados && !estudiantes ? { archivados: 'true' } : {}), ...(termino && { q: termino }),
+      ...(estudiantes && carreraFiltro && { carrera: carreraFiltro }), ...(estudiantes && cicloFiltro && { cicloId: cicloFiltro }),
+      ...(estudiantes && estadoFiltro && { estado: estadoFiltro }) });
+    const endpoint = api + '?' + query;
+    void solicitar<Pagina>(endpoint, { signal: control.signal })
       .then(r => { if (!control.signal.aborted) {
-        if (r.usuarios.length === 0 && pagina > 1) cambiarPagina(p => p - 1);
-        else cambiarDatos(r);
+        cambiarDatos(r);
+        if (r.pagina !== pagina) cambiarPagina(r.pagina);
       } })
       .catch(e => { if (!control.signal.aborted) cambiarError(mensaje(e)); });
     return () => control.abort();
-  }, [controla, solicitar, rol, sede, pagina, archivados, termino, version]);
+  }, [controla, opcionesListas, solicitar, rol, sede, pagina, limite, estudiantes, archivados, termino, carreraFiltro, cicloFiltro, estadoFiltro, version]);
 
   async function operar(accion: () => Promise<void>, texto: string | (() => string)) {
     if (mutacion.current) return;
@@ -120,7 +150,7 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
     void operar(async () => {
       cambiarEntrega(undefined);
       const creado = await solicitar<{ id: string; credencialesDisponibles?: boolean; cicloResultado?: string }>(api + '/' + recurso, { method: 'POST', datos: valores });
-      if (recurso === 'estudiantes' && creado.credencialesDisponibles) cambiarEntrega(creado.id);
+      if (recurso === 'estudiantes' && creado.credencialesDisponibles) { cambiarEntrega(creado.id); cambiarCargarEntrega(false); }
       if (recurso === 'estudiantes') textoResultado = ({
         creada: 'Estudiante registrado en el ciclo.',
         recuperada: 'Cuenta archivada recuperada para el ciclo.',
@@ -135,12 +165,12 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
   const sedesVisibles = (sedes ?? []).filter(s => general || String(s.id) === String(sesion?.sedeId));
   const sedesOpciones = sedesVisibles.map(s => ({ valor: s.id, texto: s.nombre }));
   const ciclosOpciones = (ciclos ?? []).filter(c => !c.cerradoEn).map(c => ({ valor: c.id, texto: c.nombre }));
-  const actualizarFiltro = (accion: () => void) => { accion(); cambiarPagina(1); seleccionar([]); cambiarError(''); };
-  const archivar = (ids: string[]) => {
-    if (window.confirm('Se archivarán las cuentas seleccionadas y se invalidarán sus sesiones. Se conservará el historial académico. ¿Continuar?')) {
-      void operar(async () => { await solicitar(api + '/estudiantes/archivar', { method: 'POST', datos: { ids } }); }, 'Archivo completado.');
-    }
-  };
+  const actualizarFiltro = (accion: () => void) => { accion(); cambiarPagina(1); seleccionar([]); cambiarDatos(undefined); cambiarError(''); };
+  function seleccionarPagina(ids: string[]) {
+    seleccionar(actuales => [...new Set([...actuales.filter(id => !datos?.usuarios.some(u => u.id === id)), ...ids])]);
+  }
+  function cambiarPaginaLista(nueva: number) { seleccionar([]); cambiarPagina(nueva); }
+  const archivar = (ids: string[]) => establecerConfirmarArchivo(ids);
 
   async function consultarHistorial(usuario: Usuario, paginaSolicitada = 1) {
     seleccionarCredenciales(usuario);
@@ -161,17 +191,18 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
     cambiarError('');
     cambiarExito('');
     mostrarPasswordTemporal(undefined);
+      cambiarPasswordTemporalVisible(false);
     try {
       const temporal = await solicitar<{ passwordTemporal: string; venceEn: string }>(
         api + '/estudiantes/' + restablecerPara.id + '/password/restablecer',
         { method: 'POST', datos: { identidadVerificada: true } },
       );
       mostrarPasswordTemporal({ ...temporal, nombre: restablecerPara.nombre });
+      cambiarPasswordTemporalVisible(false);
       cambiarExito('Contraseña temporal generada. Entrégala al estudiante en privado.');
       prepararRestablecimiento(undefined);
       confirmarIdentidad(false);
       refrescar(n => n + 1);
-      if (credencialesDe?.id === restablecerPara.id) void consultarHistorial(restablecerPara, paginaHistorial);
     } catch (e) { cambiarError(mensaje(e)); }
     finally { ocupar(false); }
   }
@@ -185,80 +216,96 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
       <div className="grid gap-4 sm:grid-cols-3">
         {general && <Selector nombre="rol" etiqueta="Tipo de usuario" opciones={opciones} valor={rol} onChange={v => actualizarFiltro(() => { cambiarRol(v); cambiarArchivados(false); cambiarRecuperacion(undefined); })} />}
         {general && <Selector nombre="filtroSede" etiqueta="Sede" opciones={sedesOpciones} vacio="Todas las sedes" valor={sede} onChange={v => actualizarFiltro(() => cambiarSede(v))} />}
-        {estudiantes && <label className="flex items-center gap-2"><input type="checkbox" checked={archivados} onChange={e => actualizarFiltro(() => cambiarArchivados(e.currentTarget.checked))} /> Solo archivados</label>}
+        {estudiantes && <>
+          <Selector nombre="filtroCarrera" etiqueta="Carrera" opciones={(opcionesEstudiantes?.carreras ?? []).map(v => ({ valor: v, texto: v }))} vacio="Todas las carreras" valor={carreraFiltro} onChange={v => actualizarFiltro(() => cambiarCarreraFiltro(v))} />
+          <Selector nombre="filtroCiclo" etiqueta="Ciclo académico" opciones={(opcionesEstudiantes?.ciclos ?? []).map(v => ({ valor: v.id, texto: v.nombre }))} vacio="Todos los ciclos" valor={cicloFiltro} onChange={v => actualizarFiltro(() => cambiarCicloFiltro(v))} />
+          <Selector nombre="filtroEstado" etiqueta="Estado" opciones={[{ valor: 'ACTIVO', texto: 'Activo' }, { valor: 'ARCHIVADO', texto: 'Archivado' }, { valor: 'INACTIVO', texto: 'Inactivo' }]} vacio="Todos los estados" valor={estadoFiltro} onChange={v => actualizarFiltro(() => { cambiarEstadoFiltro(v); cambiarArchivados(v === 'ARCHIVADO'); })} />
+          <label className="flex items-center gap-2"><input type="checkbox" checked={archivados} onChange={e => actualizarFiltro(() => { cambiarArchivados(e.currentTarget.checked); cambiarEstadoFiltro(e.currentTarget.checked ? 'ARCHIVADO' : ''); })} /> Solo archivados</label>
+          <Selector nombre="limite" etiqueta="Registros por página" opciones={[10, 25, 50, 100].map(n => ({ valor: String(n), texto: String(n) }))} valor={String(limite)} onChange={v => actualizarFiltro(() => cambiarLimite(Number(v)))} />
+          {!general && <p className="self-center text-sm text-slate-600">Sede asignada: {sedesVisibles[0]?.nombre ?? '—'}</p>}
+        </>}
       </div>
+      {estudiantes && <div className="flex flex-wrap gap-3"><Boton className="w-fit" onClick={() => { cambiarRecuperacion(undefined); establecerAbrirRegistro(true); }}>Registrar estudiante</Boton>
+        {datos && datos.usuarios.some(u => seleccion.includes(u.id)) && <Boton className="boton-secundario" disabled={ocupado} onClick={() => archivar(datos.usuarios.filter(u => seleccion.includes(u.id)).map(u => u.id))}>Archivar seleccionados ({datos.usuarios.filter(u => seleccion.includes(u.id)).length})</Boton>}
+      </div>}
       <Campo id="filtrar-pagina" etiqueta="Buscar por nombre, DNI o correo" type="search" maxLength={160} value={busqueda} onChange={e => buscar(e.currentTarget.value)} />
       {!datos && !error && <Estado tipo="carga">Cargando usuarios…</Estado>}
       {datos && datos.usuarios.length === 0 && <Estado>No hay usuarios para estos filtros.</Estado>}
       {datos && datos.usuarios.length > 0 && <>
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white" tabIndex={0} role="region" aria-label="Listado de usuarios">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-100"><tr><th scope="col" className="p-3">Usuario</th><th scope="col" className="p-3">Sede / carrera</th><th scope="col" className="p-3">Estado</th><th scope="col" className="p-3">Acciones</th></tr></thead>
+            <thead className="sticky top-0 bg-slate-100"><tr>{estudiantes && <th scope="col" className="p-3"><input type="checkbox" aria-label="Seleccionar estudiantes activos de esta página" checked={datos.usuarios.filter(u => u.activo).length > 0 && datos.usuarios.filter(u => u.activo).every(u => seleccion.includes(u.id))} onChange={e => seleccionarPagina(e.currentTarget.checked ? [...seleccion, ...datos.usuarios.filter(u => u.activo).map(u => u.id)] : seleccion.filter(id => !datos.usuarios.some(u => u.id === id)))} /></th>}<th scope="col" className="p-3">N.º</th><th scope="col" className="p-3">Nombre</th><th scope="col" className="p-3">Estado</th><th scope="col" className="p-3">Detalles</th></tr></thead>
             <tbody>{datos.usuarios.map(u => <tr key={u.id} className="border-t border-slate-200">
-              <td className="p-3"><strong>{u.nombre}</strong><div>{u.correo}</div>{u.dni && <div>DNI {u.dni}</div>}</td>
-              <td className="p-3">{(sedes ?? []).find(s => String(s.id) === String(u.sedeId))?.nombre ?? '—'}<div>{u.carrera}</div></td>
-              <td className="p-3">{archivados && estudiantes ? 'Archivado' : u.activo ? 'Activo' : 'Inactivo'}</td>
+              {estudiantes && <td className="p-3"><input type="checkbox" aria-label={'Seleccionar a ' + u.nombre} disabled={!u.activo} checked={seleccion.includes(u.id)} onChange={e => seleccionar(e.currentTarget.checked ? [...seleccion, u.id] : seleccion.filter(id => id !== u.id))} /></td>}
+              <td className="p-3">{(datos.pagina - 1) * datos.limite + datos.usuarios.indexOf(u) + 1}</td>
+              <td className="p-3"><strong>{u.nombre}</strong>{!estudiantes && <><div>{u.correo}</div>{u.dni && <div>DNI {u.dni}</div>}</>}</td>
+              <td className="p-3">{u.estado === 'ARCHIVADO' || (archivados && estudiantes) ? 'Archivado' : u.estado === 'INACTIVO' ? 'Inactivo' : u.activo ? 'Activo' : 'Inactivo'}</td>
               <td className="p-3"><div className="flex flex-wrap gap-2">
-                {estudiantes && u.activo && <label className="flex items-center gap-2"><input type="checkbox" aria-label={'Seleccionar a ' + u.nombre} checked={seleccion.includes(u.id)} onChange={e => seleccionar(e.currentTarget.checked ? [...seleccion, u.id] : seleccion.filter(id => id !== u.id))} /> Seleccionar</label>}
-                {estudiantes && u.activo && <Boton className="boton-secundario" disabled={ocupado} onClick={() => archivar([u.id])}>Archivar</Boton>}
-                {estudiantes && <Boton className="boton-secundario" disabled={ocupado} onClick={() => {
-                  mostrarPasswordTemporal(undefined);
-                  void consultarHistorial(u);
-                }}>Ver credenciales</Boton>}
-                {estudiantes && u.activo && <Boton className="boton-secundario" disabled={ocupado} onClick={() => {
-                  mostrarPasswordTemporal(undefined);
-                  confirmarIdentidad(false);
-                  prepararRestablecimiento(u);
-                }}>Restablecer contraseña</Boton>}
-                {estudiantes && archivados && <Boton className="boton-secundario" disabled={ocupado} onClick={() => {
-                  cambiarRecuperacion(u);
-                  requestAnimationFrame(() => document.getElementById('gestion-nombre')?.focus());
-                }}>Recuperar por DNI</Boton>}
-                {u.id !== sesion?.id && !(u.rol === 'ADMINISTRADOR' && u.sedeId == null) && (!estudiantes || !u.activo) && !archivados &&
+                {estudiantes && <Boton className="boton-secundario" onClick={() => abrirDetalles(u)}>Detalles</Boton>}
+                {!estudiantes && u.id !== sesion?.id && !(u.rol === 'ADMINISTRADOR' && u.sedeId == null) && !archivados &&
                   <Boton className="boton-secundario" disabled={ocupado} onClick={() =>
                     void operar(async () => { await solicitar(api + '/' + u.id + '/' + (u.activo ? 'desactivar' : 'reactivar'), { method: 'PATCH' }); }, 'Estado actualizado.')
                   }>{u.activo ? 'Desactivar' : 'Reactivar'}</Boton>}
-                {estudiantes && u.activo && <form onSubmit={e => {
-                  e.preventDefault();
-                  const condicion = new FormData(e.currentTarget).get('condicion');
-                  void operar(async () => { await solicitar(api + '/estudiantes/' + u.id + '/condicion', { method: 'PATCH', datos: { condicion } }); }, 'Condición actualizada.');
-                }} className="flex items-end gap-2">
-                  <Selector nombre="condicion" etiqueta="Nueva condición" opciones={condiciones} />
-                  <Boton className="boton-secundario" disabled={ocupado}>Guardar</Boton>
-                </form>}
               </div></td>
             </tr>)}</tbody>
           </table>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Boton className="boton-secundario" disabled={pagina <= 1} onClick={() => { seleccionar([]); cambiarPagina(p => p - 1); }}>Anterior</Boton>
-          <span>Página {datos.pagina} · {datos.total} registros</span>
-          <Boton className="boton-secundario" disabled={datos.pagina * datos.limite >= datos.total} onClick={() => { seleccionar([]); cambiarPagina(p => p + 1); }}>Siguiente</Boton>
-          {seleccion.length > 0 && <Boton disabled={ocupado} onClick={() => archivar(seleccion)}>Archivar seleccionados ({seleccion.length})</Boton>}
+          <span role="status">Mostrando {datos.total ? (datos.pagina - 1) * datos.limite + 1 : 0}–{Math.min(datos.pagina * datos.limite, datos.total)} de {datos.total} registros</span>
+          <Boton className="boton-secundario" disabled={datos.pagina <= 1} onClick={() => cambiarPaginaLista(1)}>Primera</Boton>
+          <Boton className="boton-secundario" disabled={datos.pagina <= 1} onClick={() => cambiarPaginaLista(datos.pagina - 1)}>Anterior</Boton>
+          {Array.from({ length: Math.min(5, Math.ceil(datos.total / datos.limite)) }, (_, i) => Math.max(1, Math.min(datos.pagina - 2, Math.ceil(datos.total / datos.limite) - 4)) + i).map(n => <Boton key={n} className={n === datos.pagina ? '' : 'boton-secundario'} aria-current={n === datos.pagina ? 'page' : undefined} onClick={() => cambiarPaginaLista(n)}>{n}</Boton>)}
+          <Boton className="boton-secundario" disabled={datos.pagina * datos.limite >= datos.total} onClick={() => cambiarPaginaLista(datos.pagina + 1)}>Siguiente</Boton>
+          <Boton className="boton-secundario" disabled={datos.pagina * datos.limite >= datos.total} onClick={() => cambiarPaginaLista(Math.max(1, Math.ceil(datos.total / datos.limite)))}>Última</Boton>
+          <label className="flex items-center gap-2">Ir a página <input aria-label="Ir a página" type="number" min={1} max={Math.max(1, Math.ceil(datos.total / datos.limite))} className="campo w-20" onKeyDown={e => { if (e.key === 'Enter') { const n = Number(e.currentTarget.value); if (n > 0) cambiarPaginaLista(Math.min(n, Math.ceil(datos.total / datos.limite))); } }} /></label>
         </div>
       </>}
     </>}
-    {cargandoHistorial && <Estado tipo="carga">Consultando credenciales…</Estado>}
-    {credencialesDe && historial && <section className="grid gap-3 rounded-xl border border-slate-200 bg-white p-5" aria-label="Historial de credenciales">
-      <h2 className="text-lg font-bold">Credenciales de {credencialesDe.nombre}</h2>
-      <p>Estado: {historial.estado.cambioObligatorio ? 'Cambio obligatorio pendiente' : 'Sin cambio obligatorio'}
-        {historial.estado.venceEn && <> · Vence {new Date(historial.estado.venceEn).toLocaleString()}</>}</p>
-      {historial.eventos.length === 0 ? <Estado>Sin registro disponible.</Estado> : <ul className="grid gap-2">
-        {historial.eventos.map(evento => <li key={evento.id} className="border-t border-slate-200 pt-2">
-          <strong>{evento.evento.replaceAll('_', ' ')}</strong> · {new Date(evento.creadoEn).toLocaleString()} · Responsable: {evento.actor.nombre}
-        </li>)}
-      </ul>}
-      <div className="flex flex-wrap items-center gap-3">
-        <Boton className="boton-secundario" disabled={paginaHistorial <= 1 || cargandoHistorial}
-          onClick={() => void consultarHistorial(credencialesDe, paginaHistorial - 1)}>Eventos más recientes</Boton>
-        <span>Página {historial.paginacion.pagina} · {historial.paginacion.total} eventos</span>
-        <Boton className="boton-secundario" disabled={paginaHistorial * historial.paginacion.limite >= historial.paginacion.total || cargandoHistorial}
-          onClick={() => void consultarHistorial(credencialesDe, paginaHistorial + 1)}>Eventos anteriores</Boton>
-        <Boton className="boton-secundario" onClick={() => { seleccionarCredenciales(undefined); cambiarHistorial(undefined); }}>Cerrar historial</Boton>
-      </div>
-    </section>}
-    {restablecerPara && <section role="dialog" aria-modal="true" aria-label="Confirmar restablecimiento de contraseña" className="grid gap-4 rounded-xl border border-amber-300 bg-amber-50 p-5">
-      <h2 className="text-lg font-bold">Restablecer contraseña de {restablecerPara.nombre}</h2>
+    {cargandoHistorial && <Ventana abierta titulo="Historial de credenciales" cerrar={() => { seleccionarCredenciales(undefined); cambiarHistorial(undefined); }}><Estado tipo="carga">Consultando credenciales…</Estado></Ventana>}
+    <Ventana abierta={Boolean(verDetalles)} titulo="Detalles del estudiante" cerrar={() => abrirDetalles(undefined)}>
+      {verDetalles && <div className="grid gap-3">
+        <dl className="grid gap-2 sm:grid-cols-2"><div><dt className="font-semibold">Nombre</dt><dd>{verDetalles.nombre}</dd></div><div><dt className="font-semibold">DNI</dt><dd>{verDetalles.dni ?? '—'}</dd></div><div><dt className="font-semibold">Correo</dt><dd>{verDetalles.correo}</dd></div><div><dt className="font-semibold">Sede</dt><dd>{(sedes ?? []).find(s => String(s.id) === String(verDetalles.sedeId))?.nombre ?? '—'}</dd></div><div><dt className="font-semibold">Carrera</dt><dd>{verDetalles.carrera ?? '—'}</dd></div><div><dt className="font-semibold">Estado</dt><dd>{verDetalles.estado ?? (verDetalles.activo ? 'ACTIVO' : 'INACTIVO')}</dd></div></dl>
+        <p>Condición académica: {verDetalles.condicion ?? 'Sin indicar'}</p><div><h3 className="font-semibold">Ciclos</h3>{verDetalles.ciclos?.length ? <ul className="list-disc pl-5">{verDetalles.ciclos.map(c => <li key={c.id}>{c.nombre} · {c.vinculado ? 'Vinculado' : 'Desvinculado'}</li>)}</ul> : <p>Sin ciclos registrados.</p>}</div>
+        {verDetalles.activo && <form onSubmit={e => { e.preventDefault(); const condicion = new FormData(e.currentTarget).get('condicion'); establecerCambioCondicion({ usuario: verDetalles, condicion: String(condicion) }); }} className="flex items-end gap-2"><Selector nombre="condicion" etiqueta="Condición académica" opciones={condiciones} valor={verDetalles.condicion ?? ''} vacio="Sin indicar" /><Boton disabled={ocupado}>Guardar condición</Boton></form>}
+        {verDetalles.activo && <Boton className="boton-secundario" disabled={ocupado} onClick={() => archivar([verDetalles.id])}>Archivar estudiante</Boton>}
+        {verDetalles.activo && <>
+          <Boton className="boton-secundario" disabled={ocupado} onClick={() => {
+            mostrarPasswordTemporal(undefined);
+            confirmarIdentidad(false);
+            prepararRestablecimiento(verDetalles);
+          }}>Restablecer contraseña</Boton>
+          <Boton className="boton-secundario" disabled={ocupado} onClick={() => {
+            mostrarPasswordTemporal(undefined); cambiarPasswordTemporalVisible(false);
+            void consultarHistorial(verDetalles);
+          }}>Historial de credenciales</Boton>
+        </>}
+        {!verDetalles.activo && verDetalles.estado === 'ARCHIVADO' && <Boton className="boton-secundario" onClick={() => {
+          cambiarRecuperacion(verDetalles); establecerAbrirRegistro(true); abrirDetalles(undefined);
+        }}>Recuperar por DNI</Boton>}
+      </div>}
+    </Ventana>
+    <Ventana abierta={abrirRegistro} titulo="Registrar o recuperar estudiante" cerrar={() => establecerAbrirRegistro(false)}>
+      <p>El alta requiere un ciclo académico abierto. Se mantienen las reglas de DNI, recuperación y sede.</p>
+      <StudentRegistrationForm ciclos={ciclosOpciones} general={general} sedes={sedesOpciones} sedeAsignada={sesion?.sedeId}
+        recuperar={recuperar} ocupado={ocupado} onSubmit={async valores => {
+          let textoResultado = 'Estudiante registrado.';
+          await operar(async () => {
+            const creado = await solicitar<{ id: string; credencialesDisponibles?: boolean; cicloResultado?: string }>(api + '/estudiantes', { method: 'POST', datos: { ...valores, ...(!general ? { sedeId: sesion?.sedeId ?? '' } : {}) } });
+            if (creado.credencialesDisponibles) { cambiarEntrega(creado.id); cambiarCargarEntrega(false); }
+            textoResultado = ({ creada: 'Estudiante registrado en el ciclo.', recuperada: 'Cuenta archivada recuperada para el ciclo.', vinculada: 'Cuenta activa vinculada al ciclo sin cambiar sus credenciales.', existente: 'La cuenta ya estaba vinculada a este ciclo.' } as Record<string, string>)[creado.cicloResultado ?? ''] ?? textoResultado;
+            cambiarRecuperacion(undefined); establecerAbrirRegistro(false);
+          }, () => textoResultado);
+        }} />
+    </Ventana>
+    <Ventana abierta={Boolean(confirmarArchivo)} titulo="Confirmar archivado" cerrar={() => establecerConfirmarArchivo(undefined)}>
+      <p>Se archivarán {confirmarArchivo?.length ?? 0} cuenta(s), se invalidarán sus sesiones y se conservará el historial académico. No se borrarán registros.</p>
+      <div className="flex flex-wrap gap-2"><Boton disabled={ocupado} onClick={() => { const ids = confirmarArchivo ?? []; void operar(async () => { await solicitar(api + '/estudiantes/archivar', { method: 'POST', datos: { ids } }); establecerConfirmarArchivo(undefined); abrirDetalles(undefined); }, 'Archivo completado.'); }}>Confirmar archivado</Boton><Boton className="boton-secundario" disabled={ocupado} onClick={() => establecerConfirmarArchivo(undefined)}>Cancelar</Boton></div>
+    </Ventana>
+    <Ventana abierta={Boolean(confirmarCambioCondicion)} titulo="Confirmar cambio de condición" cerrar={() => establecerCambioCondicion(undefined)}>
+      <p>Se actualizará la condición académica de {confirmarCambioCondicion?.usuario.nombre}.</p>
+      <div className="flex gap-2"><Boton disabled={ocupado} onClick={() => { const cambio = confirmarCambioCondicion; if (!cambio) return; void operar(async () => { await solicitar(api + '/estudiantes/' + cambio.usuario.id + '/condicion', { method: 'PATCH', datos: { condicion: cambio.condicion } }); establecerCambioCondicion(undefined); abrirDetalles({ ...cambio.usuario, condicion: cambio.condicion as 'MATRICULADO' | 'LIBRE' }); }, 'Condición actualizada.'); }}>Confirmar cambio</Boton><Boton className="boton-secundario" onClick={() => establecerCambioCondicion(undefined)}>Cancelar</Boton></div>
+    </Ventana>
+    <Ventana abierta={Boolean(restablecerPara)} titulo={`Restablecer contraseña${restablecerPara ? ' de ' + restablecerPara.nombre : ''}`} cerrar={() => { prepararRestablecimiento(undefined); confirmarIdentidad(false); }}>
       <p>El estudiante deberá cambiar esta contraseña temporal al iniciar sesión. Se mostrará una sola vez.</p>
       <label className="flex items-start gap-2"><input type="checkbox" checked={identidadVerificada}
         onChange={e => confirmarIdentidad(e.currentTarget.checked)} /> Confirmo que verifiqué la identidad del estudiante y le entregaré la clave en privado.</label>
@@ -268,13 +315,23 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
         </Boton>
         <Boton className="boton-secundario" disabled={ocupado} onClick={() => prepararRestablecimiento(undefined)}>Cancelar</Boton>
       </div>
-    </section>}
-    {passwordTemporal && <section aria-label="Contraseña temporal de un solo uso" aria-live="polite" className="grid gap-3 rounded-xl border border-emerald-300 bg-emerald-50 p-5">
-      <h2 className="text-lg font-bold">Contraseña temporal de {passwordTemporal.nombre}</h2>
+    </Ventana>
+    <Ventana abierta={Boolean(credencialesDe && historial)} titulo={`Historial de credenciales${credencialesDe ? ' de ' + credencialesDe.nombre : ''}`} cerrar={() => { seleccionarCredenciales(undefined); cambiarHistorial(undefined); }}>
+      {credencialesDe && historial && <>
+        <p>Estado: {historial.estado.cambioObligatorio ? 'Cambio obligatorio pendiente' : 'Sin cambio obligatorio'}{historial.estado.venceEn && <> · Vence {new Date(historial.estado.venceEn).toLocaleString()}</>}</p>
+        {historial.eventos.length === 0 ? <Estado>Sin registro disponible.</Estado> : <ul className="grid gap-2">{historial.eventos.map(evento => <li key={evento.id} className="border-t border-slate-200 pt-2"><strong>{evento.evento.replaceAll('_', ' ')}</strong> · {new Date(evento.creadoEn).toLocaleString()} · Responsable: {evento.actor.nombre}</li>)}</ul>}
+        <div className="flex flex-wrap items-center gap-3"><Boton className="boton-secundario" disabled={paginaHistorial <= 1 || cargandoHistorial} onClick={() => void consultarHistorial(credencialesDe, paginaHistorial - 1)}>Eventos más recientes</Boton><span>Página {historial.paginacion.pagina} · {historial.paginacion.total} eventos</span><Boton className="boton-secundario" disabled={paginaHistorial * historial.paginacion.limite >= historial.paginacion.total || cargandoHistorial} onClick={() => void consultarHistorial(credencialesDe, paginaHistorial + 1)}>Eventos anteriores</Boton></div>
+      </>}
+    </Ventana>
+    <Ventana abierta={Boolean(passwordTemporal)} titulo={`Contraseña temporal${passwordTemporal ? ' de ' + passwordTemporal.nombre : ''}`} cerrar={() => { mostrarPasswordTemporal(undefined); cambiarPasswordTemporalVisible(false); }}>
+      {passwordTemporal && <>
       <p>Vence {new Date(passwordTemporal.venceEn).toLocaleString()}. Entrégala al estudiante en privado. No volverá a mostrarse.</p>
-      <output className="select-all break-all rounded bg-white p-3 font-mono" aria-label="Contraseña temporal">{passwordTemporal.passwordTemporal}</output>
-      <Boton className="boton-secundario w-fit" onClick={() => mostrarPasswordTemporal(undefined)}>Ocultar contraseña temporal</Boton>
-    </section>}
+      <output className="select-all break-all rounded bg-white p-3 font-mono" aria-label="Contraseña temporal">{passwordTemporalVisible ? passwordTemporal.passwordTemporal : '••••••••'}</output>
+      <div className="flex flex-wrap gap-2"><Boton className="boton-secundario" aria-pressed={passwordTemporalVisible} onClick={() => cambiarPasswordTemporalVisible(v => !v)}>{passwordTemporalVisible ? 'Ocultar contraseña temporal' : 'Mostrar contraseña temporal'}</Boton>
+        <Boton className="boton-secundario" onClick={() => void navigator.clipboard?.writeText(passwordTemporal.passwordTemporal)}>Copiar</Boton>
+        <Boton className="boton-secundario" onClick={() => { mostrarPasswordTemporal(undefined); cambiarPasswordTemporalVisible(false); }}>Cerrar y borrar</Boton></div>
+      </>}
+    </Ventana>
     {seccion === 'sedes' && sedes && <ul className="grid gap-2">{sedesVisibles.map(s => <li className="panel-acceso" key={s.id}>{s.nombre}</li>)}</ul>}
     {seccion === 'ciclos' && ciclos && (ciclos.length ? <ul className="grid gap-2">{ciclos.map(c =>
       <li className="panel-acceso flex-wrap" key={c.id}><div>{c.nombre}<div className="text-sm">{c.iniciaEl} a {c.terminaEl} · {c.cerradoEn ? 'Cerrado' : 'Abierto'}</div></div>
@@ -283,7 +340,7 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
             void operar(async () => { await solicitar(api + '/ciclos/' + c.id + '/cierre', { method: 'POST' }); }, 'Ciclo cerrado.');
           }
         }}>Cerrar ciclo</Boton>}</li>)}</ul> : <Estado>No hay ciclos registrados.</Estado>)}
-    {(controla || general) && sedes && ciclos && <form key={seccion + rol + (recuperar?.id ?? '')} onSubmit={enviar} className="grid max-w-xl gap-4 rounded-xl border border-slate-200 bg-white p-5">
+    {(controla && !estudiantes || seccion === 'sedes' || seccion === 'ciclos') && sedes && ciclos && <form key={seccion + rol + (recuperar?.id ?? '')} onSubmit={enviar} className="grid max-w-xl gap-4 rounded-xl border border-slate-200 bg-white p-5">
       <h2 className="text-lg font-bold">{controla ? estudiantes ? 'Registrar o recuperar estudiante' : rol === 'DOCENTE' ? 'Registrar docente' : 'Registrar administrador de sede' : seccion === 'ciclos' ? 'Nuevo ciclo' : 'Nueva sede'}</h2>
       <Campo id="gestion-nombre" name="nombre" etiqueta="Nombre" defaultValue={recuperar?.nombre} maxLength={120} required />
       {controla && rol !== 'ADMINISTRADOR' && <Campo id="gestion-dni" name="dni" etiqueta="DNI" defaultValue={recuperar?.dni ?? undefined} readOnly={Boolean(recuperar)} inputMode="numeric" pattern="[0-9]{8}" required />}
@@ -306,10 +363,15 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
       {recuperar && <Boton type="button" className="boton-secundario" onClick={() => cambiarRecuperacion(undefined)}>Cancelar recuperación</Boton>}
       <Boton type="submit" disabled={ocupado || (estudiantes && ciclosOpciones.length === 0)}>{ocupado ? 'Guardando…' : 'Guardar registro'}</Boton>
     </form>}
-    {entrega && <Boton disabled={ocupado} onClick={() => void operar(async () => {
-      const archivo = await solicitar<Blob>(api + '/estudiantes/' + entrega + '/credenciales', { method: 'POST', formato: 'archivo' });
-      descargar(archivo, 'credenciales-provisionales.xlsx');
-      cambiarEntrega(undefined);
-    }, 'Archivo de credenciales descargado.')}>Descargar credenciales de un solo uso</Boton>}
+    <Ventana abierta={Boolean(entrega && cargarEntrega)} titulo="Entrega temporal de credenciales" cerrar={() => { cambiarEntrega(undefined); cambiarCargarEntrega(false); }}>
+      <p>La descarga de credenciales está limitada al administrador responsable y a un solo uso.</p>
+      <p>El registro se completó. Esta descarga aparece una sola vez.</p>
+      <Boton disabled={ocupado} onClick={() => void operar(async () => {
+        const archivo = await solicitar<Blob>(api + '/estudiantes/' + entrega + '/credenciales', { method: 'POST', formato: 'archivo' });
+        descargar(archivo, 'credenciales-provisionales.xlsx');
+        cambiarEntrega(undefined); cambiarCargarEntrega(false);
+      }, 'Archivo de credenciales descargado.')}>Descargar credenciales de un solo uso</Boton>
+      <Boton className="boton-secundario" onClick={() => { cambiarEntrega(undefined); cambiarCargarEntrega(false); }}>Cerrar</Boton>
+    </Ventana>
   </div>;
 }

@@ -19,7 +19,8 @@ beforeEach(() => {
   solicitar.mockImplementation(async (ruta: string, opciones?: { method?: string }) => {
     if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Sede sintética' }];
     if (ruta === '/api/usuarios/ciclos') return [];
-    if (ruta === '/api/usuarios?rol=POSTULANTE&pagina=1') return { usuarios: [estudiante], total: 1, pagina: 1, limite: 20 };
+    if (ruta.startsWith('/api/usuarios/estudiantes/opciones')) return { carreras: ['MEDICINA'], ciclos: [] };
+    if (ruta.startsWith('/api/usuarios?')) return { usuarios: [{ ...estudiante, condicion: 'MATRICULADO', estado: 'ACTIVO', ciclos: [] }], total: 1, pagina: 1, limite: 25 };
     if (ruta.startsWith('/api/usuarios/estudiantes/21/credenciales/historial')) return {
       estado: { cambioObligatorio: false, venceEn: null }, eventos: [], paginacion: { pagina: 1, limite: 20, total: 0 },
     };
@@ -33,22 +34,27 @@ beforeEach(() => {
 it('consulta historial vacío y muestra una sola vez el secreto tras confirmar identidad', async () => {
   const usuario = userEvent.setup();
   render(<GestionUsuarios seccion="estudiantes" />);
-  await usuario.click(await screen.findByRole('button', { name: 'Ver credenciales' }));
-  expect(await screen.findByText('Sin registro disponible.')).toBeVisible();
-  expect(screen.getByText(/Sin cambio obligatorio/)).toBeVisible();
+  await usuario.click(await screen.findByRole('button', { name: 'Detalles' }));
+  const detalle = screen.getByRole('dialog', { name: 'Detalles del estudiante' });
+  await usuario.click(within(detalle).getByRole('button', { name: 'Historial de credenciales' }));
+  const historial = await screen.findByRole('dialog', { name: 'Historial de credenciales de Estudiante Sintético' });
+  expect(within(historial).getByText('Sin registro disponible.')).toBeVisible();
+  expect(within(historial).getByText(/Sin cambio obligatorio/)).toBeVisible();
 
-  await usuario.click(screen.getByRole('button', { name: 'Restablecer contraseña' }));
-  const dialogo = screen.getByRole('dialog', { name: 'Confirmar restablecimiento de contraseña' });
+  await usuario.click(within(detalle).getByRole('button', { name: 'Restablecer contraseña' }));
+  const dialogo = screen.getByRole('dialog', { name: 'Restablecer contraseña de Estudiante Sintético' });
   const confirmar = within(dialogo).getByRole('checkbox');
   expect(within(dialogo).getByRole('button', { name: 'Restablecer y mostrar clave temporal' })).toBeDisabled();
   await usuario.click(confirmar);
   await usuario.click(within(dialogo).getByRole('button', { name: 'Restablecer y mostrar clave temporal' }));
 
-  const secreto = await screen.findByRole('region', { name: 'Contraseña temporal de un solo uso' });
+  const secreto = await screen.findByRole('dialog', { name: 'Contraseña temporal de Estudiante Sintético' });
+  expect(within(secreto).getByLabelText('Contraseña temporal')).toHaveTextContent('••••••••');
+  await usuario.click(within(secreto).getByRole('button', { name: 'Mostrar contraseña temporal' }));
   expect(within(secreto).getByLabelText('Contraseña temporal')).toHaveTextContent('temporal-sintetica-una-vez');
   expect(solicitar).toHaveBeenCalledWith('/api/usuarios/estudiantes/21/password/restablecer', {
     method: 'POST', datos: { identidadVerificada: true },
   });
-  await usuario.click(within(secreto).getByRole('button', { name: 'Ocultar contraseña temporal' }));
+  await usuario.click(within(secreto).getByRole('button', { name: 'Cerrar y borrar' }));
   expect(screen.queryByText('temporal-sintetica-una-vez')).not.toBeInTheDocument();
 });
