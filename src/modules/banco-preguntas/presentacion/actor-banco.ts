@@ -7,6 +7,9 @@ export function actorBanco(req: Request): ActorBanco {
   if (usuario?.rol === RolUsuario.Administrador && usuario.alcanceAdministrador === AlcanceAdministrador.General) {
     return { id: usuario.id, permiso: 'general' };
   }
+  if (usuario?.rol === RolUsuario.Administrador && usuario.alcanceAdministrador === AlcanceAdministrador.Sede) {
+    return { id: usuario.id, permiso: 'sede' };
+  }
   if (usuario?.rol === RolUsuario.Docente) return { id: usuario.id, permiso: 'docente' };
   return { id: usuario?.id ?? '', permiso: 'ninguno' };
 }

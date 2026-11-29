@@ -135,7 +135,7 @@ export const rutasOpenApiBanco = {
     },
   },
   '/api/banco-preguntas/cursos': {
-    get: listadoBanco('Listar cursos para el administrador general y docentes', { id: texto, nombre: texto }, [], true),
+    get: listadoBanco('Listar el catálogo oficial de 17 cursos para administrador general, administrador de sede y docentes', { id: texto, nombre: texto }, [], true),
     post: operacionBanco('Crear curso', 201, [], curso, { ...curso, properties: { ...curso.properties, id: texto } }),
   },
   '/api/banco-preguntas/cursos/{cursoId}/preguntas': {

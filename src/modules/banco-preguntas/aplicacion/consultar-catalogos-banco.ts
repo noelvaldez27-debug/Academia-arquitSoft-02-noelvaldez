@@ -14,7 +14,7 @@ export class ConsultarCatalogosBanco {
   }) {}
 
   cursos(actor: ActorBanco, opciones: OpcionesPagina) {
-    if (actor.permiso === 'ninguno') throw new ErrorBancoPreguntas('acceso', 'Se requiere un administrador general o docente.');
+    if (actor.permiso === 'ninguno') throw new ErrorBancoPreguntas('acceso', 'Se requiere un administrador o docente.');
     return this.pagina(this.consultas.cursos(opciones), opciones);
   }
 
@@ -29,7 +29,7 @@ export class ConsultarCatalogosBanco {
   }
 
   separatas(actor: ActorBanco, cursoId: string, estado: string, opciones: OpcionesPagina) {
-    if (actor.permiso === 'ninguno') throw new ErrorBancoPreguntas('acceso', 'No puedes consultar separatas.');
+    if (actor.permiso === 'ninguno' || actor.permiso === 'sede') throw new ErrorBancoPreguntas('acceso', 'No puedes consultar separatas.');
     return this.pagina(this.consultas.separatas(actor.permiso === 'docente' ? actor.id : null, cursoId, estado, opciones), opciones);
   }
 

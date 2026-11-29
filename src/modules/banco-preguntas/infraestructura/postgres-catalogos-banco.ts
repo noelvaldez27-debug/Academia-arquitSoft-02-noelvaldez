@@ -25,8 +25,10 @@ export function crearCatalogosBanco(bd: Pick<Pool, 'query'>, cache?: CacheConsul
         ttl: 300,
         validarFila: fila => typeof fila.id === 'string',
       }, async () => (await bd.query<Curso>(
-        `SELECT id, nombre FROM cursos_banco WHERE $1 = '' OR strpos(lower(nombre), lower($1)) > 0
-        ORDER BY lower(nombre), id LIMIT $2 OFFSET $3`, args,
+        `SELECT c.id, oficial.nombre FROM catalogo_oficial_cursos_banco oficial
+        JOIN cursos_banco c ON c.id = oficial.curso_id
+        WHERE $1 = '' OR strpos(lower(oficial.nombre), lower($1)) > 0
+        ORDER BY oficial.orden, c.id LIMIT $2 OFFSET $3`, args,
       )).rows);
     },
     async simulacros(opciones: OpcionesPagina) {

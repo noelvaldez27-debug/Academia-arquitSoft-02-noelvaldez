@@ -22,6 +22,17 @@ it('autoriza catálogo docente y reserva asignaciones y configuraciones al admin
   expect(consultas.docentes).toHaveBeenCalledWith('curso', opciones);
 });
 
+it('permite al administrador de sede consultar solo el catálogo compartido, sin ampliar otros recursos', async () => {
+  const cursos = jest.fn().mockResolvedValue([{ id: 'algebra', nombre: 'Álgebra' }]);
+  const separatas = jest.fn().mockResolvedValue([]);
+  const caso = new ConsultarCatalogosBanco({ cursos, separatas, simulacros: jest.fn(), docentes: jest.fn() });
+  const actor = { id: 'sede-1', permiso: 'sede' as const };
+  await expect(caso.cursos(actor, { pagina: 1, limite: 20, q: '' }))
+    .resolves.toMatchObject({ datos: [{ id: 'algebra', nombre: 'Álgebra' }] });
+  expect(() => caso.separatas(actor, '', '', { pagina: 1, limite: 20, q: '' })).toThrow();
+  expect(separatas).not.toHaveBeenCalled();
+});
+
 it('acota la consulta de separatas al docente autenticado y permite la revisión general', async () => {
   const separatas = jest.fn().mockResolvedValue([]);
   const caso = new ConsultarCatalogosBanco({ separatas, cursos: jest.fn(), simulacros: jest.fn(), docentes: jest.fn() });
