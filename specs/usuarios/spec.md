@@ -175,17 +175,17 @@ La implementación actual no cuenta con limitación de intentos de login y las e
 
 ## Ampliación aprobada: padrón y gestión accesible de estudiantes
 
-Trazabilidad aditiva: HU23/HU24 → RF27/RF28 y AC09 → CA-U15–CA-U18 → tareas 36–41 en este SDD y F1.4/F1.5 en el SDD frontend. No se cambian HU/RF originales ni tareas completadas.
+Trazabilidad aditiva: HU23/HU24 → RF27/RF28 y AC09 → CA-U15–CA-U18 → tareas 36–43 en este SDD y F1.4/F1.5/F1.4a en el SDD frontend. Las tareas 42–43 son adendas posteriores; no reescriben los requisitos ni tareas originales completadas.
 
 ### CA-U15 Padrón paginado y filtros (HU23, RF20, RF23, RF27, RC15, AC09)
-- El GET paginado de usuarios aplica en PostgreSQL q (nombre, DNI o correo), sede, carrera, ciclo y estado antes de contar y paginar; el orden por identificador es estable. La respuesta no excede el límite solicitado e informa página, límite, total exacto y datos solamente del alcance autenticado.
-- La interfaz ofrece 10, 25, 50 y 100, con 25 por defecto para estudiantes, navegación primera/anterior/números cercanos/siguiente/última y salto a página. Muestra rango visible y total; filtros o tamaño modificados vuelven a página 1, limpian selección y no disparan consultas redundantes. Si baja el total, la página se corrige a la última válida.
+- El GET paginado de usuarios aplica en PostgreSQL q (nombre, DNI o correo), sede, carrera, ciclo y estado antes de contar y paginar; para estudiantes ordena A–Z por el nombre completo registrado y usa el ID como criterio secundario estable. La respuesta no excede el límite solicitado e informa página, límite, total exacto y datos solamente del alcance autenticado.
+- La interfaz ofrece 10, 15, 25, 50 y 100, con 15 por defecto para estudiantes, navegación primera/anterior/números cercanos/siguiente/última y salto a página. Muestra rango visible y total; filtros o tamaño modificados vuelven a página 1, limpian selección y no disparan consultas redundantes. Si baja el total, la página se corrige a la última válida.
 - El Administrador general puede filtrar sede; el Administrador de sede no recibe selector de sede, ve su sede asignada y el servidor impone su sede autenticada en resultados, conteos, búsqueda, opciones y cualquier parámetro manipulado.
 - Estado se deriva de la cuenta, membresías y auditoría existentes: ACTIVO cuando la cuenta está activa y tiene una membresía vigente; ARCHIVADO cuando está desactivada y su última operación pertinente es ARCHIVADO, sin recuperación o vínculo posterior; INACTIVO para los demás casos sin membresía vigente. Carrera y ciclo proceden de registros existentes. La búsqueda y filtros son combinables y limpiables.
 - En una prueba funcional con 2,000 estudiantes sintéticos, consultas paginadas devuelven solo la página pedida y conteos correctos por filtros y alcance. Esto no es una prueba de carga ni una afirmación de concurrencia.
 
 ### CA-U16 Tabla compacta y detalle (HU24, RF27/RF28, RC15, AC09)
-- La tabla muestra selección, correlativo, nombre completo, estado y acción Detalles; no incrusta formularios ni acciones secundarias. Encabezado fijo, diseño adaptable y estados de carga/error/vacío conservan identidad visual.
+- La tabla muestra selección, correlativo, nombre completo, estado y acción Detalles; no incrusta formularios ni acciones secundarias. Su altura está limitada con desplazamiento interno, cabecera fija y paginación visible debajo; aprovecha el ancho disponible y conserva el diseño adaptable y los estados de carga/error/vacío.
 - Detalles presenta nombre, DNI, correo, sede, carrera, todos los ciclos vinculados, estado y condición. Los datos provienen del servicio autorizado y nunca incluyen contraseñas/hash. Solo condición conserva edición porque es la única edición de perfil existente; no se añade edición de identidad.
 - Las ventanas son accesibles por teclado, mantienen/restauran foco, permiten Escape, gestionan foco visible y admiten desplazamiento interno en móvil.
 
@@ -200,7 +200,10 @@ Trazabilidad aditiva: HU23/HU24 → RF27/RF28 y AC09 → CA-U15–CA-U18 → tar
 
 ### Resultado de implementación de tareas 37–41 y F1.4/F1.5
 - El alcance de Administrador de sede se deriva solo del principal autenticado; falta de alcance o sede asignada se deniega. Administrador general conserva la consulta global. Búsqueda, total, conteo y opciones comparten el ámbito de sede en PostgreSQL central.
-- La pantalla del padrón ofrece selección, correlativo, nombre, estado y Detalles; tamaños 10/25/50/100, 25 por defecto, filtros y navegación. Acciones sensibles se alojan en ventanas accesibles desde el detalle o su confirmación.
+- Registro histórico de implementación inicial (antes de la adenda de tarea 43): la pantalla ofrecía selección, correlativo, nombre, estado y Detalles; tamaños 10/25/50/100, 25 por defecto, filtros y navegación. La adenda vigente CA-U15/U16 especifica 15 por defecto, tamaños 10/15/25/50/100, orden alfabético en PostgreSQL y tabla de altura limitada.
 - Datos de prueba son sintéticos; la prueba de 2,000 filas es un fixture funcional de repositorio, no una carga. Las verificaciones HTTP/OpenAPI que necesitan abrir socket no fueron ejecutables en el entorno local por EACCES.
 
 El diseño conserva la base central PostgreSQL y las restricciones del backend autenticado. Las opciones dinámicas se derivan del catálogo/estudiantes existentes; no se introduce catálogo de carreras ni una edición nueva de datos personales.
+
+### Validación de la adenda del padrón
+La adenda HU23/RF27/AC09/CA-U15/U16 quedó implementada y validada con Jest focalizado de backend 28/28 y frontend 17/17, y compilaciones de ambos proyectos aprobadas. El usuario confirmó por separado la validación PostgreSQL real y manual de la tarea 42 (22 estudiantes); no se repitió en esta adenda.

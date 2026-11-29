@@ -24,5 +24,5 @@
 | HU20 | Como usuario del sistema, quiero iniciar sesión con mi correo y contraseña, para acceder solo a las funciones que corresponden a mi rol. |
 | HU21 | Como usuario del sistema, quiero cambiar mi propia contraseña cuando lo desee, para proteger mi cuenta. |
 | HU22 | Como administrador, quiero cambiar mi propio correo, para mantener actualizados mis datos de acceso. |
-| HU23 | Como administrador general o de sede, quiero buscar, filtrar y recorrer el padrón estudiantil desde el servidor, para gestionar muchos registros sin cargar datos fuera de mi alcance. |
+| HU23 | Como administrador general o de sede, quiero buscar, filtrar y recorrer alfabéticamente el padrón estudiantil desde el servidor, con tamaños de página configurables, para gestionar muchos registros sin cargar datos fuera de mi alcance. |
 | HU24 | Como administrador general o de sede, quiero consultar los detalles y acciones permitidas de un estudiante en ventanas accesibles, para gestionarlo sin recorrer formularios largos. |

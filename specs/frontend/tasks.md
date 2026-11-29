@@ -19,6 +19,8 @@
 - [x] F1.4. Compactar y paginar el padrón de estudiantes desde PostgreSQL con filtros combinables y alcance de sede; 25 por defecto y tamaños 10/25/50/100. Trazabilidad: HU23, RF27, CA-U15/16.
 - [x] F1.5. Usar diálogos accesibles para detalles, registro, restablecimiento, historial y archivo; conservar el conjunto actual de acciones y reglas. Trazabilidad: HU24, RF28, CA-U16–U18.
 
+- [x] F1.4a. Adenda al padrón: página inicial 15, tamaños 10/15/25/50/100, orden PostgreSQL A–Z por nombre completo con ID secundario; tabla de altura limitada con scroll interno, cabecera fija, paginación debajo y uso amplio/responsivo del ancho. Conservar filtros y acciones aprobados. Trazabilidad: HU23, RF27, AC09, CA-U15/U16.
+
 Regresión posterior de F1.4/F1.5: Jest frontend completo 50/50 en 12 suites y compilación aprobada en esta sesión. Las pruebas de Playwright contienen simulaciones/selectores actualizados para opciones autorizadas, parámetros de paginación y diálogos; no se ejecutaron.
 
 Seguimiento E2E: el usuario informó 28/32 pruebas Playwright, con cuatro fallos (dos recorridos en escritorio y móvil). Se corrigieron los recorridos de credenciales e inscripción para cerrar la ventana modal de historial, verificar foco, abrir y limitar selectores al diálogo de alta y completar el ciclo requerido. La ejecución focalizada en esta sesión no emitió reporte tras iniciar el servidor de vista previa y se interrumpió; la validación E2E sigue pendiente, no aprobada.
@@ -65,3 +67,7 @@ Validación posterior a la corrección del ciclo de vida: Jest frontend completo
 Seguimiento de aceptación informado: Playwright focalizado 0/4. Se corrigió el localizador ambiguo del valor temporal, manteniendo su estado inicial oculto, y se cubrieron mostrar/ocultar, borrado y solicitud única. Se corrigió la regresión de condición causada por `Selector` controlado sin `onChange`; el valor elegido ahora se conserva y se prueba el cuerpo exacto tras confirmar. Jest focalizado de gestión/controles 3/3, Jest frontend 51/51 y build aprobados. E2E sigue pendiente; no se ejecutó en esta revisión.
 
 Validación E2E final confirmada por el usuario desde PowerShell con Chrome: focalizada 4/4 (12.1 s), completa 32/32 (39.1 s), escritorio 16/16 y móvil 16/16. El subconjunto focalizado está contenido en las 32 pruebas. La pendiente E2E para F1.4/F1.5 queda resuelta. Las pruebas automatizadas usan fixture sintético y API simulada; no son pruebas manuales del sistema real. AC06 y AC03 siguen pendientes. El historial de corridas fallidas y sus correcciones se conserva arriba.
+
+Nota de integración UI/API: `gestion.tsx` solicita sedes, ciclos y `/estudiantes/opciones` en `Promise.all`; el 500 de esta última impide completar la carga de opciones y el cliente compartido muestra el mensaje genérico. La causa se corrigió en SQL backend. No se cambió la interfaz. El flujo frontend se debe verificar manualmente después de validar PostgreSQL; esa validación aún está pendiente.
+
+Validación de F1.4a: Jest focalizado 17/17 en 2 suites y compilación TypeScript/Vite aprobada. Se verifican tamaño inicial y opciones, altura/scroll/cabecera fija y paginación fuera del contenedor desplazable. No se ejecutó Playwright para esta adenda.
