@@ -27,3 +27,14 @@ PostgreSQL conserva las preguntas, separatas, propuestas y su estado mediante mi
 Solo puede enviarse a Gemini contenido académico cuya transferencia esté autorizada. La regla cubre el texto extraído, las imágenes y los PDF escaneados. Se excluyen datos personales, credenciales e información confidencial. Las pruebas y CI usan el proveedor simulado.
 
 El administrador general comprueba los permisos sobre el contenido antes de autorizar el procesamiento externo. La autorización registra identificador de separata, identificador del autorizador, fecha, estado y alcance. El worker comprueba que la autorización vigente cubre el material que va a transferir. Las pruebas usan contenido sintético y proveedores simulados. Una llamada real requiere autorización específica.
+
+## Adenda HU28/HU29 · Catálogo compartido y docentes
+
+El catálogo oficial de 17 cursos es común al Banco y a todas las sedes. La identidad se normaliza para evitar duplicados por mayúsculas, tildes, espacios y alias aprobados; su inicialización/actualización es idempotente y conserva IDs y referencias de preguntas, temas, separatas y versiones. Solo AG lo gestiona; AS y docentes lo consultan. Debe verificarse la correspondencia persistida antes de canonicalizar filas existentes.
+
+Catálogo canónico en orden alfabético: Álgebra, Anatomía, Aritmética, Biología, Cívica, Economía, Física, Geografía, Geometría, Historia del Perú, Historia Universal, Lenguaje, Literatura, Química, Razonamiento Matemático, Razonamiento Verbal y Trigonometría. Las abreviaturas existentes se mapearán solo después de revisar `evalua_net_test`; no se inventarán equivalencias.
+
+Cada docente posee una cuenta y un curso principal único. La relación con sedes es separada y admite una o más; el curso es el mismo en todas. AS gestiona solo sus vínculos; AG puede administrar todos y modificar curso principal. La migración preserva identificadores e historial y aborta sin modificar si encuentra cursos múltiples no resolubles de forma inequívoca. Operaciones de Banco respetan el curso, y consultas académicas la sede autorizada.
+
+- **CA-BP07:** catálogo compartido, con 17 cursos oficiales ordenados alfabéticamente, sin duplicar identidades normalizadas; su seed es idempotente y gestión restringida a AG.
+- **CA-BP08:** curso principal único por docente y asignaciones de sede independientes. Las rutas de gestión de catálogo/asignaciones comprueban rol en backend. Docente opera únicamente en el curso asignado y ámbitos de sede permitidos; banco y referencias históricos no se duplican ni eliminan.

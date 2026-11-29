@@ -29,3 +29,23 @@ Para las nuevas cuentas de postulantes, la contraseña inicial aleatoria es vál
 ### Aclaración de alcance por sede y persistencia
 
 Las sedes Hana, Urin y Central utilizan la instancia centralizada compartida de PostgreSQL del sistema. El aislamiento es lógico y obligatorio en API/consultas mediante la identidad autenticada: el Administrador general tiene alcance global y cada Administrador de sede tiene exclusivamente su sede. El nombre «Central» no concede privilegios adicionales. Esta aclaración conserva RC07 y RC15; no crea una base por sede.
+
+## Reglas de negocio aprobadas para gestión y matrícula (HU25–HU29)
+
+- Para administradores generales, administradores de sede y docentes, ACTIVO/INACTIVO refleja `usuarios.activo`; no depende de ciclos. Para estudiantes se conserva el estado derivado de cuenta, membresía e historial. Hana, Urin y Central conceden los mismos privilegios de administrador de sede.
+- Solo AG crea/cierra ciclos. AS consulta ciclos y agregados dentro de su sede y registra estudiantes solo en ciclos abiertos mediante las operaciones autorizadas. El cierre conserva verificaciones de simulacros/intentos e historial.
+- En detalles de ciclo: total matriculado = membresías únicas del ciclo, incluidas las desvinculadas; activo = cuentas actualmente activas entre esas membresías; archivado = evento de archivo atribuible al vínculo; carreras = carreras distintas presentes y su distribución por membresías únicas. AS se limita por la sede del actor autenticado.
+- La membresía válida a ciclo abierto implica MATRICULADO en nuevas altas, recuperaciones y vínculos. Valores explícitos históricos como LIBRE no se sobrescriben. Se distinguen estado de cuenta, condición y ciclo; intentos/reportes conservan instantáneas.
+- El catálogo de cursos es común. Los 17 cursos aprobados se normalizan para evitar duplicados por mayúsculas, tildes, espacios y alias conocidos. No se borran cursos, preguntas, temas, separatas ni snapshots.
+- Un docente mantiene cuenta/DNI únicos, un curso principal y vínculos a varias sedes. AS no modifica curso, credenciales, estado global ni vínculos ajenos. Sin sede vinculada, no tiene permisos académicos de sede.
+- Las migraciones verifican cardinalidades y referencias antes de normalizar relaciones. Ante múltiples cursos por docente o mapeos de catálogo ambiguos, se detienen antes de mutar datos y requieren resolución con evidencia; no eligen/eliminan datos arbitrariamente.
+
+## Reglas de negocio aprobadas para gestión y matrícula (HU25–HU29)
+
+- Para administradores generales, administradores de sede y docentes, ACTIVO/INACTIVO refleja `usuarios.activo`; no depende de ciclos. Para estudiantes se conserva el estado académico derivado de membresía e historial. Una sede Central tiene los mismos permisos locales que Hana o Urin.
+- Solo el administrador general crea/cierra ciclos. Administradores de sede consultan ciclos y agregados dentro de su sede, y solo inscriben estudiantes en ciclos abiertos mediante las operaciones ya autorizadas. El cierre conserva las verificaciones de simulacros e intentos y el historial.
+- En detalles de ciclo: total matriculado = membresías únicas del ciclo, incluidas las desvinculadas; activo = cuentas actualmente activas entre esas membresías; archivado del ciclo = cierres/archivados registrados para esa membresía, sin asumir el estado actual como estado histórico; carreras = carreras distintas presentes, con distribución por membresías únicas. Los datos se filtran por `sede_id` del actor autenticado.
+- La membresía válida en un ciclo abierto implica MATRICULADO para nuevas altas, recuperaciones y vínculos. `LIBRE` u otros valores históricos explícitos no se sobrescriben; ciclo, estado de cuenta y condición se presentan por separado. Intentos y reportes conservan sus instantáneas históricas.
+- El catálogo de cursos oficial es compartido. Los 17 nombres aprobados se comparan normalizando mayúsculas, tildes, espacios y abreviaturas conocidas. No se eliminan cursos, preguntas, temas, separatas ni snapshots.
+- Un docente mantiene cuenta y DNI únicos, un curso principal y vínculos a múltiples sedes. Los administradores de sede no cambian curso, credenciales, estado global ni vínculos ajenos. Al quedar sin sedes, no obtiene permisos académicos hasta vincularse de nuevo y se conserva el historial.
+- Toda migración de relaciones docente-curso/sede verifica previamente cardinalidades y conserva claves y referencias. Ante asignaciones múltiples de cursos incompatibles o duplicados de catálogo cuyo mapeo no sea inequívoco, falla antes de modificar datos y requiere resolver el conflicto con evidencia; nunca elige/elimina datos arbitrariamente.

@@ -26,6 +26,10 @@ Se reutilizan la nota de 0 a 1000, los conteos congelados y la regla de cero pun
 
 ## Reglas aprobadas
 
+### Revisión de autorización docente por sede
+
+Las consultas docentes se limitan al curso único asignado y a sedes actualmente vinculadas, con alcance validado por el backend. Desvincular una sede corta su acceso futuro sin borrar estadísticas ni modificar intentos históricos. Las consultas del administrador de sede siguen restringidas a la sede autenticada. Implementación y pruebas se registran en tarea aditiva 9.
+
 1. **Historial.** Una observación por simulacro válido y calificado, ordenada por cierre del intento. Incluye simulacro, fecha, nota definitiva de 0 a 1000 y conteos de respuestas. Sin calificaciones, la lista queda vacía. La primera versión ofrece evolución por simulacro.
 2. **Desempeño.** Calcular correctas sobre correctas más incorrectas más omitidas. Sumar los conteos de cada curso antes de dividir para dar igual peso a cada pregunta. Mostrar dos decimales con mitad hacia arriba. Omitir cursos sin evaluaciones y conservar el cero de los cursos evaluados sin aciertos. Las estadísticas se basan en resultados y cursos congelados.
 3. **Prioridades.** Seleccionar hasta tres cursos con al menos cinco evaluaciones y menos del 60 % de aciertos. Comparar fracciones exactas antes de redondear, ordenar por porcentaje ascendente, mayor número de evaluaciones e ID estable. Distinguir evidencia insuficiente de ausencia de prioridades. La selección no modifica la nota ni define aprobación, fortalezas o probabilidad de ingreso.

@@ -1,21 +1,21 @@
 # Especificación — Módulo Gestión de Usuarios
 
-> Historias: HU01, HU02, HU14 a HU22 | Requisitos: RF01, RF02, RF19 a RF26 | Restricciones: RC09, RC15, RC16 | Atributos: AC04, AC05 | Decisiones: ADR-007, ADR-008, ADR-015, ADR-016
+> Historias: HU01, HU02, HU14 a HU29 | Requisitos: RF01, RF02, RF19 a RF34 | Restricciones: RC09, RC15, RC16 | Atributos: AC04, AC05, AC06 | Decisiones: ADR-007, ADR-008, ADR-015, ADR-016
 > Las tareas técnicas de este módulo están en `specs/usuarios/tasks.md`.
 > Cuando este documento fija un valor que `docs/` no define (duraciones, largos, límites), es una propuesta del equipo y figura en «Pendiente de confirmar».
 
 ## Alcance
-El módulo registra usuarios (postulantes, docentes y administradores), genera sus credenciales, autentica con JWT y controla el acceso por rol y por sede. No hay autoregistro de ningún usuario (RC09). Los postulantes se registran de uno en uno o con una carga masiva desde Excel; los docentes los registra el administrador general. Cada postulante pertenece a una sede y a una carrera, y cada sede tiene sus propios estudiantes.
+El módulo registra y administra usuarios (postulantes, docentes y administradores), emite credenciales, autentica con JWT y controla el acceso por rol, sede y curso. No hay autoregistro de ningún usuario (RC09). Los postulantes se registran individualmente o desde Excel con ciclo destino. Docentes tienen una cuenta, un curso principal y membresías en una o varias sedes. Las cuentas, ciclos, catálogo y acciones administrativas conservan límites por rol y sede.
 
 ## Roles
 - **Postulante.**
 - **Docente.**
-- **Administrador general:** uno solo, con alcance sobre todas las sedes. Registra docentes, crea las cuentas de administrador de sede, registra estudiantes de cualquier sede (de uno en uno o con Excel), lista usuarios, desactiva y reactiva usuarios, crea sedes, y cambia su propio correo y contraseña.
-- **Administrador de sede:** varios por sede, con alcance solo sobre su sede. Registra estudiantes de su sede (de uno en uno o con Excel), lista los estudiantes de su sede, desactiva y reactiva estudiantes de su sede, y cambia su propio correo y contraseña. No ve ni modifica a nadie de otra sede, ni registra docentes, ni crea cuentas de administrador.
+- **Administrador general:** uno solo, con alcance sobre todas las sedes. Gestiona administradores/docentes, cursos, ciclos, sedes, estudiantes, consultas y cambios de cuenta autorizados, y su propio correo y contraseña.
+- **Administrador de sede:** varios por sede, con alcance solo sobre su sede. Gestiona estudiantes y vínculos de docentes de su sede; consulta ciclos e información académica propia; no crea/cierra ciclos ni administra catálogo, curso principal o cuentas globales. Hana, Urin y Central tienen los mismos privilegios locales; Central no es administrador general.
 
 ## Datos del usuario
 - Postulantes: nombre, DNI (8 dígitos numéricos), sede y carrera. El correo se genera a partir del DNI. La política vigente de contraseña inicial se especifica en la ampliación de credenciales de estudiantes.
-- Docentes: nombre y DNI. El correo y la contraseña inicial se generan a partir del DNI. No pertenecen a una sede.
+- Docentes: apellidos y nombres, DNI único, curso principal y una o varias sedes autorizadas. Correo/credencial inicial siguen la política vigente de docentes. No se crea una cuenta por sede.
 - Administradores: nombre, correo y contraseña inicial definidos por quien crea la cuenta. El administrador de sede tiene además una sede; el administrador general no tiene sede.
 - Carrera: texto que el sistema normaliza (sin espacios sobrantes y en mayúsculas), para que «Medicina» y «medicina» sean la misma carrera.
 - Sede: Hana, Urin y Central, guardadas en una tabla y no escritas en el código.
@@ -133,11 +133,33 @@ Formato: Dado / Cuando / Entonces.
 
 ## Pendiente de confirmar
 - Carrera como texto normalizado (lo asumido) o como lista cerrada de carreras mantenida por el administrador general.
-- Si los docentes pertenecen a una sede (hoy no).
+- (Resuelto y sustituido por HU29/RF34) Si los docentes pertenecen a una sede; una cuenta puede vincularse a varias sedes.
 - Si el administrador de sede puede desactivar y reactivar postulantes de su sede (hoy sí).
 - Si el nombre se guarda como un solo campo o separado en nombres y apellidos.
 - Tiempo de vida del JWT (propuesta: 8 horas, configurable) y largo mínimo de la contraseña (propuesta: 8 caracteres).
 - Si el administrador podrá restablecer la contraseña de un usuario que la olvidó (no incluido por ahora).
+
+## Revisión aprobada de Gestión de Usuarios · HU25–HU29
+
+Esta revisión posterior sustituye explícitamente propuestas anteriores que indicaban que los docentes no pertenecen a sedes, que solo AG los registra, que una cuenta puede tener varios cursos y que la condición se selecciona manualmente en cada alta. Se conserva la historia de decisiones originales.
+
+- **Estado y administración:** AG, AS y docentes muestran el estado de cuenta (`usuarios.activo`), independiente de ciclos. La membresía de ciclo solo determina estado académico del estudiante. AG administra cuentas de sede globalmente; Central no concede alcance general. Tabla compacta por nombre normalizado e ID en PostgreSQL, 15 inicial y límites 10/15/25/50/100; sede, detalles y acciones autorizadas. Avisos/errores se limpian al cambiar de contexto; secretos temporales se eliminan al cerrar y nunca se persisten.
+- **Ciclos:** AG crea/cierra; AG y AS consultan. Total = membresías únicas históricas; activo = cuenta actualmente activa entre esas membresías; archivado = evento de archivo asociado al vínculo; carreras = conteo por membresía única. AS consulta solo su sede tomada del actor autenticado. Detalle enlaza al padrón con ciclo/sede. El cierre existente conserva las protecciones de simulacros e intentos.
+- **Matrícula:** toda alta, recuperación o vinculación a ciclo abierto produce MATRICULADO. No se solicita condición al crear. Una membresía en el mismo ciclo no se duplica. Se conservan valores explícitos históricos como LIBRE; un dato nulo solo se presenta como MATRICULADO cuando una membresía demuestra la inscripción. No se inventan ciclos.
+- **Docentes/cursos:** cuenta y DNI únicos; un curso principal común a todas sus sedes; múltiples vínculos de sede sin duplicar usuario/credencial. AS registra/vincula y desvincula solo en su sede, sin cambiar curso o estado global; AG administra globalmente. Sin sede vinculada no hay permiso académico de sede. Catálogo oficial compartido de 17 cursos con inicialización idempotente.
+- **Migraciones:** primero se inspecciona `evalua_net_test`. La migración aborta sin cambios si hay varios cursos por docente o alias cuyo mapeo no sea determinista. No se escogen o borran datos a ciegas ni se aplica nada sobre la base operativa.
+- Trazabilidad agregada: CA-U19–CA-U26 y tareas 44–52; compatibilidad de rendición, ranking/analítica y Banco se especifica en cada SDD afectada.
+
+### Criterios de aceptación de HU25–HU29
+
+- **CA-U19 Estado por rol:** docentes y administradores activos se listan ACTIVO aunque no pertenezcan a ciclos; sus cuentas desactivadas se listan INACTIVO cuando el actor tiene permiso. Estudiante conserva clasificación académica actual.
+- **CA-U20 Cambio de contexto:** cambiar rol o salir de una sección no muestra mensajes de una operación anterior; cerrar/cambiar contexto borra del estado en memoria la contraseña temporal revelada. No aparece en almacenamiento persistente ni logs.
+- **CA-U21 Gestión administrativa:** AG busca, filtra por sede/estado, pagina y ordena en PostgreSQL; AS solo ve información de su sede. Alta y Detalles son ventanas. Datos incluyen sede y estado. Acciones respetan self-protection, rol y sede; Central y cualquier sede local tienen mismos permisos.
+- **CA-U22 Gobierno de ciclos:** AG crea y cierra, con protección actual del cierre. AS obtiene 403 para mutaciones; ambas clases de administrador pueden consultar ciclo.
+- **CA-U23 Detalle de ciclo:** AG ve consolidado o una sede; AS solo su sede. Fechas y cierre son reales. Total cuenta membresías únicas; activo usa `usuarios.activo` al consultar; archivado usa la auditoría de ese vínculo/ciclo y no infiere con estado actual; carreras cuentan membresías distintas. Sin duplicar por joins. Navegar a estudiantes abre padrón filtrado y autorización revalidada.
+- **CA-U24 Matrícula derivada:** alta individual, Excel, recuperación elegible o vínculo a ciclo abierto produce matrícula; DNI repetido en ese ciclo no duplica. El formulario no acepta condición manual. Campo histórico explícito se conserva; NULL no se presenta MATRICULADO sin una membresía válida demostrable. Rendición congela condición conforme a membresía y no reescribe snapshots existentes.
+- **CA-U25 Catálogo:** existen los 17 cursos listados en RF32; consulta es compartida, gestión solo AG, inicialización idempotente. Normalización/alias no crea duplicados ni pierde referencias.
+- **CA-U26 Docentes:** un DNI corresponde a una cuenta, una cuenta tiene un curso principal y puede tener varias sedes. Registro AS asigna su sede automáticamente; vínculo/desvínculo AS afecta solo su sede. AG administra todas las sedes, el curso principal y la desactivación global. Diferencia de curso al reusar DNI se rechaza. Sin sedes no hay acceso de sede. Relaciones históricas sobreviven; una migración ambigua aborta antes de mutar.
 
 ## Ampliación aprobada para ciclos
 

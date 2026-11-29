@@ -56,6 +56,21 @@ src/modules/<modulo>/
 9. Todo debe arrancar con `docker compose up` y sin configuración manual, para que el despliegue del Sprint 3 sea reproducible.
 10. En las pruebas automatizadas y de carga usa el adaptador simulado de `ServicioIA`, nunca la IA real, para no gastar la cuota gratuita.
 
+### Trazabilidad obligatoria para cambios nuevos
+
+Para toda incidencia, mejora o funcionalidad nueva, aunque sea pequeña:
+1. Identificar y documentar el problema y su causa conocida o pendiente.
+2. Revisar y actualizar solo las partes afectadas del análisis (HU, RF, reglas/restricciones, atributos y CA cuando correspondan).
+3. Actualizar las SDD y tareas técnicas de cada módulo realmente afectado, sin borrar ni reescribir el historial de tareas completadas.
+4. Registrar las tareas y la evidencia real de código, pruebas y validaciones manuales por separado.
+5. Implementar según Clean Architecture y actualizar contratos/OpenAPI cuando cambien.
+6. Ejecutar solo pruebas focalizadas y compilaciones necesarias; ampliar la regresión solo si el cambio compartido lo justifica.
+7. Actualizar `PROGRESO.md` y `docs/sprint-2.md` con resultados observados, limitaciones y siguiente paso.
+8. Hacer commits locales descriptivos por tarea o grupo estrechamente relacionado cuando estén implementados y validados. Push requiere autorización explícita.
+9. No afirmar validaciones no ejecutadas. Mantener identificadas las pruebas manuales pendientes.
+
+No es necesario editar cada documento para todo cambio: conservar la trazabilidad con la mínima actualización documental necesaria. Revisar los componentes y módulos relacionados directamente, sin auditorías generales. No modificar datos operativos, secretos ni contenedores sin autorización.
+
 
 ## Skills (procedimientos reutilizables)
 Están en la carpeta `skills/`. Léelos cuando la tarea coincida; no los reinventes:

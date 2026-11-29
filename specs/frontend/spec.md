@@ -168,3 +168,13 @@ Política vigente para estudiantes: la nueva contraseña inicial permite acceso 
 HU23/HU24, RF27/RF28, AC09 y CA-U15–U18 definen esta ampliación aditiva. La tabla de estudiantes contiene selección, correlativo, nombre, estado y Detalles, con cabecera fija dentro de un área desplazable de altura limitada y paginación visible debajo. La búsqueda y filtros de sede/carrera/ciclo/estado se aplican en PostgreSQL sobre todo el alcance; el orden A–Z por el nombre completo registrado y desempate por ID también se aplican en PostgreSQL antes de paginar. Se ofrecen páginas 10/15/25/50/100, 15 por defecto, navegación directa y rango/total autorizado. El Administrador de sede ve su sede asignada sin selector y el servidor impone ese alcance. Carrera y ciclos se obtienen de datos reales.
 
 Detalles y registro individual usan ventanas accesibles. El detalle muestra ciclos vinculados, condición y datos disponibles; permanece editable solo la condición existente. Desde el detalle se accede al restablecimiento, historial, recuperación por DNI y archivado individual; el archivado masivo se confirma en una ventana aparte. Las acciones no aparecen como controles secundarios por fila. La selección masiva abarca la página visible y no borra filas. La contraseña temporal solo existe en memoria tras respuesta exitosa y se elimina al cerrar; se puede revelar, ocultar y copiar. No se añade edición de datos personales ni se cambian políticas de autenticación.
+
+## Adenda de UX administrativa HU25–HU29
+
+Administradores usan tabla compacta con búsqueda, sede/estado, orden PostgreSQL por nombre e ID y paginación común (15 inicial; 10/15/25/50/100). Registro y detalles usan ventanas accesibles. La tabla identifica sede y estado real y expone solo Detalles; las acciones dentro del diálogo dependen del rol. Avisos anteriores se limpian al cambiar de rol/sección; credenciales temporales se eliminan al cerrar o cambiar de contexto.
+
+La vista de ciclos muestra detalle con fechas, estado, métricas definidas y distribución real por carrera. El botón de ciclo navega al padrón con ciclo y alcance autorizados. Solo AG ve crear/cerrar; AS consulta ciclos y cifras de su propia sede.
+
+La sección Docentes está disponible a AG y AS. Tiene búsqueda de nombre/DNI, filtro por curso, estado y sede (sede solo AG), con curso único de un catálogo oficial ordenado de 17 cursos. AS gestiona exclusivamente el vínculo propio y no obtiene datos de otras sedes. Registro y detalles se presentan en modales sin acciones incrustadas por fila.
+
+El alta o vínculo de estudiante ya no ofrece selector de condición: el ciclo abierto obligatorio establece la matrícula. La interfaz distingue estado de cuenta, condición y ciclo, conserva valores históricos explícitos y no inventa datos.

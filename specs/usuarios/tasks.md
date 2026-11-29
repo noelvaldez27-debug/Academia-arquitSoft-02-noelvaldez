@@ -94,3 +94,15 @@ Validación E2E final confirmada: 4/4 focalizadas en 12.1 s; Playwright completo
 
 - [x] 43. Ajustar la consulta y presentación del padrón conforme a la adenda aprobada HU23/RF27/AC09/CA-U15/U16: página inicial 15, límites 10/15/25/50/100, orden A–Z por nombre completo con ID estable desde PostgreSQL, tabla desplazable de altura limitada, cabecera fija y paginación inferior siempre visible; mantener filtros, selección, permisos, modales y responsividad. Añadir pruebas focalizadas.
   - [x] Validación focalizada: backend 28/28 pruebas (2 suites), frontend 17/17 (2 suites), compilaciones backend y frontend aprobadas; sin E2E, carga ni validación PostgreSQL en esta adenda.
+
+## Adenda aprobada de noviembre de 2026 · HU25–HU29
+
+- [ ] 44. Corregir la representación/filtrado del estado de cuenta de administradores y docentes, desacoplándolo de ciclos de estudiantes; conservar los estados académicos existentes de postulantes. CA-U19, RF29.
+- [ ] 45. Limpiar errores, éxitos y credenciales temporales cuando cambia rol/contexto de sección; probar ciclo de vida y privacidad. CA-U20, RF30.
+- [ ] 46. Completar tabla compacta de administradores: orden/paginación en PostgreSQL, 15 inicial, tamaños 10/15/25/50/100, búsqueda/estado, sede visible, alta modal, detalles y acciones autorizadas; validar paridad Central/Hana/Urin. CA-U21, RF30, RC15.
+- [ ] 47. Completar autorización de ciclos: AG como único actor mutador; AS puede consultar pero no crear, editar ni cerrar. Implementar endpoint de detalles y agregados por ciclo, sede/curso, métricas históricas sin duplicar, distribución y pruebas PostgreSQL aisladas. CA-U22/U23, RF31.
+- [ ] 48. Presentar detalle de ciclo accesible con definiciones de métricas y navegación al padrón filtrado; ocultar operaciones mutativas a AS y conservar diálogos responsivos. CA-U23, RF31, AC06.
+- [ ] 49. Derivar matrícula de la membresía: altas individual/Excel, recuperación y vínculos a ciclo abierto; remover condición manual de altas; mostrar MATRICULADO solo con evidencia, preservar LIBRE histórico, snapshot de Rendición y dimensiones de Ranking/Analítica. CA-U24, RF33.
+- [ ] 50. Integrar el catálogo común idempotente de cursos en el módulo Usuarios (consulta/selección) y validar sus nombres/alias con Banco antes de normalizar datos persistidos. CA-U25, RF32.
+- [ ] 51. Cambiar el modelo docente a una cuenta, un curso y múltiples sedes; migración conserva IDs, credenciales, contenido e historia y se aborta sin mutar ante docentes con múltiples cursos o mappings ambiguos. Precondición: auditar `evalua_net_test` read-only. CA-U26, RF34.
+- [ ] 52. Implementar alta/vinculación/desvinculación de docentes por permisos, consulta por sede, estado global solo AG y consulta/actualización de curso principal solo AG; proteger Banco, Rendición/Resultados, Ranking y Analítica. OpenAPI y regresión focalizada de cada módulo. CA-U26, RF34.

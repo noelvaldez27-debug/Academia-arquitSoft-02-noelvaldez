@@ -8,3 +8,4 @@
 - [x] 6. Implementar las rutas autorizadas y sus esquemas OpenAPI (CA-AE04).
 - [x] 7. Resolver RF12 en el módulo aprobado y verificar los alcances docentes (CA-AE05).
 - [x] 8. Validar con Jest, cobertura, regresión y Docker Compose. Registrar evidencias y cerrar el módulo (CA-AE06). [CI de la implementación](https://github.com/noelvaldez27-debug/Academia-arquitSoft-02-noelvaldez/actions/runs/45702048073)
+- [ ] 9. Limitar agregados docentes al curso principal único y sedes actualmente vinculadas; bloquear consultas tras desvinculación, mantener datos históricos y respetar el alcance de administrador de sede. Añadir casos de autorización/API. RF34, RC15.

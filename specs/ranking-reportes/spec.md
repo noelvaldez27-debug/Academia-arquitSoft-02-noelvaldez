@@ -44,6 +44,10 @@ El cálculo corre en segundo plano mediante RabbitMQ (RC06 y ADR-004). El worker
 
 ## Evidencia local
 
+### Revisión de docentes con múltiples sedes
+
+El docente conserva un curso principal único. Acceder a agregados requiere ese curso y una sede actualmente vinculada; la autorización se valida en el backend. La desvinculación elimina el acceso futuro a esa sede sin borrar estadísticas ni cambiar snapshots históricos. Detalle y pruebas quedan en tarea aditiva 10.
+
 - TypeScript y Jest aprobaron 413 pruebas en 77 suites. Cobertura de Ranking y Reportes: 91,86 % de líneas (271/295) y 78,74 % de ramas (137/174). Cobertura global: 89,19 % de líneas y 83,22 % de ramas.
 - El recorrido de Docker Compose aislado con PostgreSQL, Redis y RabbitMQ verificó ranking provisional y definitivo, duplicados, empates, filtro combinado, datos históricos tras cambios y desactivación, asignación y retiro de cursos, reportes y Excel. La carrera concurrente produjo HTTP 200 en un recorrido y 409 en otro. Ambos resultados respetaron la inscripción de intentos bajo el bloqueo de cierre.
 - En el recorrido final, el primer sondeo exitoso de la nota ocurrió a 1,054 s y el del puesto a 2,902 s desde el cierre del intento. Son mediciones de un flujo local. La regresión de Resultados en Compose confirmó su nota y contrato.

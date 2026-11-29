@@ -26,3 +26,8 @@
 | HU22 | Como administrador, quiero cambiar mi propio correo, para mantener actualizados mis datos de acceso. |
 | HU23 | Como administrador general o de sede, quiero buscar, filtrar y recorrer alfabéticamente el padrón estudiantil desde el servidor, con tamaños de página configurables, para gestionar muchos registros sin cargar datos fuera de mi alcance. |
 | HU24 | Como administrador general o de sede, quiero consultar los detalles y acciones permitidas de un estudiante en ventanas accesibles, para gestionarlo sin recorrer formularios largos. |
+| HU25 | Como administrador, quiero gestionar las cuentas permitidas desde un padrón compacto y ver su sede y estado reales, para administrar accesos sin confundir el alcance Central con el general. |
+| HU26 | Como administrador general, quiero crear y cerrar ciclos y revisar su matrícula histórica consolidada o por sede; como administrador de sede, quiero consultar solo los ciclos y cifras de mi sede. |
+| HU27 | Como administrador, quiero que la vinculación válida a un ciclo establezca la matrícula, para evitar contradicciones entre la condición y la inscripción. |
+| HU28 | Como administrador general, quiero mantener un catálogo único de los 17 cursos oficiales; como administrador de sede y docente, quiero consultarlo sin modificarlo. |
+| HU29 | Como administrador, quiero gestionar docentes con una cuenta, un curso principal y vínculos a sedes autorizadas, para evitar duplicados y limitar el acceso académico por sede. |

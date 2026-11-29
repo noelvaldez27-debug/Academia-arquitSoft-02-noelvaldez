@@ -32,6 +32,12 @@
 | RF26 | El sistema debe permitir a todo usuario cambiar su propia contraseña de forma opcional, y al administrador cambiar su propio correo. |
 | RF27 | El sistema debe ofrecer el padrón de estudiantes con paginación desde PostgreSQL, tamaño configurable de 10, 15, 25, 50 o 100 registros (15 por defecto), orden alfabético ascendente por el nombre completo registrado y desempate estable por ID; la búsqueda por nombre, DNI y correo y los filtros combinables por sede, carrera, ciclo y estado, el conteo, las opciones y cada página deben respetar el alcance autenticado. |
 | RF28 | El sistema debe permitir a administradores autorizados consultar los datos disponibles y ciclos vinculados de un estudiante y ejecutar solo las acciones existentes permitidas, sin exponer contraseñas ni hashes. |
+| RF29 | El listado debe informar el estado real de cuenta de administradores y docentes, sin depender de membresías académicas; para estudiantes mantiene el estado derivado de cuenta, ciclo e historial. |
+| RF30 | La gestión de cuentas debe filtrar, paginar y ordenar por nombre ascendente e ID en PostgreSQL, mostrar sede y detalles con acciones autorizadas, y limpiar avisos y secretos temporales al cambiar de contexto. |
+| RF31 | Solo el administrador general puede crear y cerrar ciclos. Administradores de sede pueden consultarlos, pero solo obtener cifras y estudiantes de su sede. Los ciclos exponen fechas, estado, matrícula única histórica, cuentas actualmente activas, archivados del ciclo y distribución de carreras sin duplicar membresías. |
+| RF32 | El sistema debe compartir un catálogo idempotente de Álgebra, Anatomía, Aritmética, Biología, Cívica, Economía, Física, Geografía, Geometría, Historia del Perú, Historia Universal, Lenguaje, Literatura, Química, Razonamiento Matemático, Razonamiento Verbal y Trigonometría; solo el administrador general puede gestionarlo. |
+| RF33 | Una vinculación válida de estudiante a ciclo abierto establece la matrícula. Los registros individual y Excel, recuperaciones y vínculos existentes usan esta regla; nuevos registros no aceptan condición manual. Valores históricos explícitos se conservan y no se infieren en ciclos sin evidencia. |
+| RF34 | Un docente tiene una cuenta/DNI y exactamente un curso principal común a todas sus sedes vinculadas. Un administrador de sede gestiona solo el vínculo de su sede; el general puede administrar todos los vínculos, curso principal y desactivación global. La separación de sede no borra historial ni credenciales. |
 
 ## Relación entre historias de usuario y requisitos funcionales
 
@@ -61,6 +67,13 @@
 | HU22 Cambiar el correo del administrador | RF26 |
 | HU23 Gestionar un padrón estudiantil amplio | RF20, RF23, RF27 |
 | HU24 Consultar y gestionar un estudiante | RF20, RF24, RF28 |
+| HU25 Gestionar cuentas administrativas | RF20, RF23, RF24, RF29, RF30 |
+| HU26 Gestionar ciclos académicos | RF20, RF31 |
+| HU27 Derivar matrícula desde ciclo | RF01, RF21, RF22, RF33 |
+| HU28 Gestionar catálogo oficial | RF03, RF32 |
+| HU29 Gestionar docentes por sede y curso | RF19, RF20, RF23, RF24, RF34 |
+
+Las historias y requisitos HU25–HU29 / RF29–RF34 son adendas aprobadas en noviembre de 2026. Mantienen las decisiones previas como historial, pero sustituyen las reglas incompatibles de alcance docente, propiedad de ciclos y matrícula manual.
 ## Revisiones aprobadas para la etapa de validación del Sprint 2
 
 - RF02 y RF26. Las nuevas emisiones de credenciales para postulantes mantienen el usuario por DNI, generan una contraseña provisional aleatoria y exigen su cambio tras el primer ingreso. El texto anterior conserva la decisión original y el cambio posterior sigue disponible para todos.
