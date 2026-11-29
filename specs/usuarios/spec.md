@@ -171,6 +171,8 @@ La carga masiva reconoce estos encabezados equivalentes, con independencia de ma
 
 El DNI se acepta como texto o número únicamente si representa exactamente ocho dígitos; nunca se completan ceros ni se inventan dígitos. Los nombres personales no se corrigen automáticamente. Se recortan y compactan espacios en valores; la sede se consulta en el catálogo existente sin distinguir mayúsculas/minúsculas. El administrador general requiere columna Sede. El administrador de sede puede omitirla y se asigna exclusivamente su sede autenticada; si especifica otra, se rechaza la fila. Se conservan permisos, duplicados, ciclos, límites y procesamiento asíncrono.
 
+Una columna opcional Condición puede permanecer en archivos heredados; sus valores no se importan. Si una fila especifica condición, se rechaza con motivo por fila porque la matrícula se deriva del ciclo.
+
 Ante errores HTTP de validación al subir Excel, la interfaz puede presentar el mensaje seguro de validación enviado por el servidor. No se muestran detalles internos, secretos, credenciales ni trazas, y no cambia el manejo de errores de otras funciones REST.
 
 ## Ampliación aprobada: importación automática por ciclo

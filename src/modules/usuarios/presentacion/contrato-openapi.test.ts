@@ -54,6 +54,13 @@ describe('Contrato HTTP publicado en OpenAPI (ADR-008, CA-U07)', () => {
     expect(detalle?.responses).toHaveProperty('404');
   });
 
+  it('documenta que la condición de alta se deriva del ciclo y no es entrada manual', () => {
+    const alta = especificacionOpenApi.paths['/api/usuarios/estudiantes']?.post;
+    const schema = alta?.requestBody?.content?.['application/json']?.schema;
+    expect(schema?.properties).not.toHaveProperty('condicion');
+    expect(alta?.responses?.['400']?.description).toContain('condición se deriva del ciclo');
+  });
+
   it.each(operaciones)('$metodo $ruta devuelve la respuesta de autenticación documentada', async ({ metodo, ruta, operacion }) => {
     const rutaReal = ruta.replace(/\{id\}/, '12345678-1234-1234-1234-123456789012');
     const peticion: Test = request(app)[metodo](rutaReal);

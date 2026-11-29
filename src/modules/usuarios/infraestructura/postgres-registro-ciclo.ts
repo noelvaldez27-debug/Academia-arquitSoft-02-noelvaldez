@@ -101,11 +101,15 @@ export class PostgresRegistroCiclo {
         `SELECT ciclo_id::text AS "cicloId" FROM postulantes_ciclo
          WHERE postulante_id = $1 AND desvinculado_en IS NULL FOR UPDATE`, [actual.id],
       );
-      if (membresia?.cicloId === cicloId) return { usuario: await usuarioRequerido(usuarios, actual.id), resultado: 'existente' as const };
+      if (membresia?.cicloId === cicloId) {
+        await this.derivarMatriculaSiIndeterminada(actual.id);
+        return { usuario: await usuarioRequerido(usuarios, actual.id), resultado: 'existente' as const };
+      }
       if (membresia) throw new ErrorValidacion('El postulante pertenece a otro ciclo activo.');
       if (actual.sedeId !== datos.sedeId) throw new ErrorValidacion('La sede no coincide con la cuenta existente.');
       if (actual.activo) {
         await this.bd.query('INSERT INTO postulantes_ciclo (postulante_id,ciclo_id) VALUES ($1,$2)', [actual.id, cicloId]);
+        await this.derivarMatriculaSiIndeterminada(actual.id);
         await this.bd.query(`INSERT INTO auditoria_postulantes (postulante_id,administrador_id,operacion)
           VALUES ($1,$2,'VINCULADO')`, [actual.id, actor.id]);
         return { usuario: await usuarioRequerido(usuarios, actual.id), resultado: 'vinculada' as const };
@@ -117,7 +121,8 @@ export class PostgresRegistroCiclo {
       );
       if (actual.alcance || !elegible?.elegible) throw new ErrorConflicto('La cuenta inactiva no es elegible para recuperación académica.');
       await this.bd.query(`WITH recuperado AS (
-          UPDATE usuarios SET activo = true, version_sesion = version_sesion + 1, actualizado_en = now()
+          UPDATE usuarios SET activo = true, condicion = COALESCE(condicion, 'MATRICULADO'),
+            version_sesion = version_sesion + 1, actualizado_en = now()
           WHERE id = $1 RETURNING id
         ) INSERT INTO auditoria_postulantes (postulante_id,administrador_id,operacion)
           SELECT id,$2,'RECUPERADO' FROM recuperado`, [actual.id, actor.id]);
@@ -127,11 +132,18 @@ export class PostgresRegistroCiclo {
     const emision = await emitirCredenciales('INICIAL');
     const postulante = Usuario.crearPostulante({
       nombre: datos.nombre, dni: datos.dni, correo: `${datos.dni}@sofia.edu`,
-      passwordHash: emision.passwordHash, sedeId: datos.sedeId, carrera: datos.carrera, condicion: datos.condicion,
+      passwordHash: emision.passwordHash, sedeId: datos.sedeId, carrera: datos.carrera, condicion: 'MATRICULADO',
     });
     const nuevo = await usuarios.guardar(postulante, emision);
     await this.bd.query('INSERT INTO postulantes_ciclo (postulante_id,ciclo_id) VALUES ($1,$2)', [nuevo.id, cicloId]);
     return { usuario: nuevo, resultado: 'creada' as const };
+  }
+
+  private async derivarMatriculaSiIndeterminada(postulanteId: string) {
+    await this.bd.query(
+      `UPDATE usuarios SET condicion = 'MATRICULADO', actualizado_en = now()
+       WHERE id = $1 AND rol = 'POSTULANTE' AND condicion IS NULL`, [postulanteId],
+    );
   }
 }
 

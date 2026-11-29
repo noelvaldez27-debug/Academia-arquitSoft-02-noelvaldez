@@ -28,7 +28,7 @@ test('CA-VS02 una carga que encuentra cerrado el ciclo rechaza la fila antes de 
 });
 
 test('la importación automática vincula un activo sin cambiar su cuenta o credenciales', async () => {
-  const query = jest.fn(async (sql: string) => {
+  const query = jest.fn(async (sql: string, _params?: unknown[]) => {
     if (sql.includes('SELECT cerrado_en')) return { rows: [{ cerrado: false }] };
     if (sql.includes('SELECT alcance_administrador')) return { rows: [{ alcance: 'SEDE', sedeId: '1' }] };
     if (sql.includes('SELECT id::text, nombre, sede_id')) return { rows: [{ id: '10', nombre: 'Postulante sintético', sedeId: '1', activo: true, rol: 'POSTULANTE', alcance: null }] };
@@ -48,7 +48,9 @@ test('la importación automática vincula un activo sin cambiar su cuenta o cred
   }, actor, emitir);
   expect(resultado.resultado).toBe('vinculada');
   expect(emitir).not.toHaveBeenCalled();
-  expect(query.mock.calls.some(([sql]) => String(sql).includes('UPDATE usuarios'))).toBe(false);
+  const matricula = query.mock.calls.find(([sql]) => String(sql).includes("SET condicion = 'MATRICULADO'"));
+  expect(matricula?.[0]).toContain('condicion IS NULL');
+  expect(matricula?.[1]).toEqual(['10']);
   expect(query.mock.calls.some(([sql]) => String(sql).includes("'VINCULADO'"))).toBe(true);
 });
 
@@ -68,7 +70,7 @@ test('la importación automática rechaza una discrepancia de identidad antes de
 });
 
 test('la recuperación automática conserva credencial y estado, revoca sesiones y crea membresía', async () => {
-  const query = jest.fn(async (sql: string) => {
+  const query = jest.fn(async (sql: string, _params?: unknown[]) => {
     if (sql.includes('SELECT cerrado_en')) return { rows: [{ cerrado: false }] };
     if (sql.includes('SELECT alcance_administrador')) return { rows: [{ alcance: 'GENERAL', sedeId: null }] };
     if (sql.includes('SELECT id::text, nombre, sede_id')) return { rows: [{ id: '10', nombre: 'Postulante sintético', sedeId: '1', activo: false, rol: 'POSTULANTE', alcance: null }] };
@@ -93,12 +95,13 @@ test('la recuperación automática conserva credencial y estado, revoca sesiones
   const recuperacion = query.mock.calls.find(([sql]) => String(sql).includes('UPDATE usuarios SET activo = true'));
   expect(recuperacion?.[0]).not.toContain('password_hash');
   expect(recuperacion?.[0]).not.toContain('password_provisional_hasta');
+  expect(recuperacion?.[0]).toContain("condicion = COALESCE(condicion, 'MATRICULADO')");
   expect(recuperacion?.[0]).toContain('version_sesion = version_sesion + 1');
   expect(query.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO postulantes_ciclo'))).toBe(true);
 });
 
 test('una cuenta nueva obtiene credencial provisional y membresía dentro de la transacción', async () => {
-  const query = jest.fn(async (sql: string) => {
+  const query = jest.fn(async (sql: string, _params?: unknown[]) => {
     if (sql.includes('SELECT cerrado_en')) return { rows: [{ cerrado: false }] };
     if (sql.includes('SELECT alcance_administrador')) return { rows: [{ alcance: 'GENERAL', sedeId: null }] };
     if (sql.includes('SELECT id::text, nombre, sede_id')) return { rows: [] };
@@ -118,7 +121,32 @@ test('una cuenta nueva obtiene credencial provisional y membresía dentro de la 
   expect(resultado.resultado).toBe('creada');
   expect(resultado.usuario.passwordHash).toBe('hash-temporal');
   expect(emitir).toHaveBeenCalledTimes(1);
+  const alta = query.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO usuarios'));
+  expect(alta?.[1]?.[9]).toBe('MATRICULADO');
   expect(query.mock.calls.some(([sql]) => String(sql).includes('INSERT INTO postulantes_ciclo'))).toBe(true);
+});
+
+test('una cuenta ya vinculada deriva solo la condición indeterminada y conserva valores históricos', async () => {
+  const query = jest.fn(async (sql: string, _params?: unknown[]) => {
+    if (sql.includes('SELECT cerrado_en')) return { rows: [{ cerrado: false }] };
+    if (sql.includes('SELECT alcance_administrador')) return { rows: [{ alcance: 'GENERAL', sedeId: null }] };
+    if (sql.includes('SELECT id::text, nombre, sede_id')) return { rows: [{ id: '10', nombre: 'Postulante sintético', sedeId: '1', activo: true, rol: 'POSTULANTE', alcance: null }] };
+    if (sql.includes('SELECT ciclo_id::text')) return { rows: [{ cicloId: 'ciclo' }] };
+    if (sql.includes('SELECT id, nombre, dni')) return { rows: [{
+      id: 10, nombre: 'Postulante sintético', dni: '12345678', correo: '12345678@sofia.edu',
+      password_hash: 'hash-anterior', rol: 'POSTULANTE', activo: true, version_sesion: 1,
+      password_provisional_hasta: null, sede_id: 1, carrera: 'Medicina', condicion: 'LIBRE',
+      alcance_administrador: null,
+    }] };
+    return { rows: [] };
+  });
+  const registro = new PostgresRegistroCiclo({ query } as never);
+  const resultado = await registro.ejecutarAutomaticoDesdeDatos('ciclo', {
+    nombre: 'Postulante sintético', dni: '12345678', sedeId: '1', carrera: 'Medicina', condicion: null,
+  }, { ...actor, alcanceAdministrador: AlcanceAdministrador.General }, jest.fn());
+  expect(resultado.resultado).toBe('existente');
+  expect(query.mock.calls.some(([sql]) => String(sql).includes('condicion IS NULL'))).toBe(true);
+  expect(query.mock.calls.some(([sql]) => String(sql).includes("SET condicion = 'LIBRE'"))).toBe(false);
 });
 
 test('la importación automática vuelve a comprobar que el ciclo siga abierto', async () => {

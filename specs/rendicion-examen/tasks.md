@@ -10,4 +10,4 @@
 - [x] 8. Integrar rutas autenticadas, composición y OpenAPI (CA-RE01–CA-RE06).
 - [x] 9. Validar recorridos y fallas con Docker Compose y ejecutar Jest con cobertura (CA-RE06).
 - [x] 10. Cerrar el módulo con evidencias y registrar el estado de CI según autorización de push.
-- [ ] 11. Derivar condición MATRICULADO al congelar padrón cuando la membresía al ciclo abierto la prueba y el campo histórico es nulo; mantener valores explícitos y snapshots existentes. Validar alta, recuperación, vínculos, autorización por sede y cierre de ciclo. CA-RE07, RF33.
+- [x] 11. Derivar condición MATRICULADO al congelar padrón cuando la membresía al ciclo abierto la prueba y el campo histórico es nulo; mantener valores explícitos y snapshots existentes. Validar alta, recuperación, vínculos, autorización por sede y cierre de ciclo. CA-RE07, RF33. Jest de ciclo/Usuarios 38/38 en cinco suites y Rendición `iniciar-examen.use-case.test.ts` 4/4; no se reescriben intentos existentes. PostgreSQL real queda pendiente por limitación de entorno.

@@ -42,14 +42,17 @@ export class UsuarioController {
 
   public registrarEstudiante = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { nombre, dni, sedeId, carrera, condicion, cicloId } = req.body ?? {};
+      const cuerpo = req.body ?? {};
+      if (Object.prototype.hasOwnProperty.call(cuerpo, 'condicion')) {
+        throw new ErrorValidacion('La condición académica se deriva del ciclo y no se ingresa manualmente.');
+      }
+      const { nombre, dni, sedeId, carrera, cicloId } = cuerpo;
       let resultadoCiclo: 'creada' | 'recuperada' | 'vinculada' | 'existente' | undefined;
       const estudiante = await this.registrarEstudianteUseCase.ejecutar({
         nombre,
         dni,
         sedeId,
         carrera,
-        condicion,
         cicloId,
         modoAutomatico: true,
         ejecutor: req.usuario

@@ -424,7 +424,6 @@ export const especificacionOpenApi = {
                   carrera: { type: 'string', example: 'Medicina Humana' },
                   cicloId: { type: 'string', format: 'uuid',
                     description: 'Ciclo académico abierto donde se vinculará o registrará al estudiante.' },
-                  condicion: { type: 'string', enum: ['MATRICULADO', 'LIBRE'] },
                 },
               },
             },
@@ -455,7 +454,7 @@ export const especificacionOpenApi = {
               },
             },
           },
-          '400': { description: 'Campos requeridos, formato DNI, sede o ciclo abierto inválidos' },
+          '400': { description: 'Campos requeridos, formato DNI, sede o ciclo abierto inválidos; la condición se deriva del ciclo y no se acepta en la solicitud' },
           '401': {
             description: 'Acceso no autorizado (token no proporcionado o expirado)',
           },

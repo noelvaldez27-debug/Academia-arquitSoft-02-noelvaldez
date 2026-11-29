@@ -203,6 +203,17 @@ describe('leerYValidarExcel (CA-U13)', () => {
       const resultado = await leerYValidarExcel(buffer, { sedeAdminNombre: 'Hana' });
       expect(resultado.filasValidas[0].sede).toBe('Hana');
     });
+
+  it('rechaza una condición académica explícita porque se deriva del ciclo', async () => {
+    const buffer = await crearBufferXlsx([
+      { Nombre: 'Estudiante Ficticio', DNI: '12345678', Sede: 'Hana', Carrera: 'MEDICINA', Condición: 'LIBRE' },
+    ], ['Nombre', 'DNI', 'Sede', 'Carrera', 'Condición']);
+    const resultado = await leerYValidarExcel(buffer, { sedeAdminNombre: null, exigirColumnaSede: true });
+    expect(resultado.filasValidas).toHaveLength(0);
+    expect(resultado.filaRechazadas).toEqual([{
+      fila: 2, motivo: 'La condición académica se determina con el ciclo y no debe indicarse en el archivo.',
+    }]);
+  });
   });
 
   describe('alcance por sede del administrador', () => {

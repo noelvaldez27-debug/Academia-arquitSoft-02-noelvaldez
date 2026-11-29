@@ -1,6 +1,5 @@
 import ExcelJS from 'exceljs';
 import { ErrorValidacion } from '../dominio/errores';
-import { esCondicionPostulante } from '../dominio/usuario';
 import type { FilaExcelValidada, LectorExcel } from '../aplicacion/lector-excel.port';
 
 /** Límite de tamaño descomprimido en bytes para proteger contra zip bombs */
@@ -157,9 +156,9 @@ export const leerYValidarExcel: LectorExcel = async (buffer, opciones) => {
     const dniRaw = normalizarDni(row.getCell(colDni).value);
     const carrera = normalizarTextoCelda(row.getCell(colCarrera).value);
     const sedeRaw = colSede ? normalizarTextoCelda(row.getCell(colSede).value) : '';
-    const condicion = colCondicion ? normalizarCabecera(row.getCell(colCondicion).value) : undefined;
-    if (colCondicion && !esCondicionPostulante(condicion)) {
-      filaRechazadas.push({ fila: rowNum, motivo: 'La condición debe ser MATRICULADO o LIBRE.' });
+    const condicion = colCondicion ? normalizarTextoCelda(row.getCell(colCondicion).value) : '';
+    if (condicion) {
+      filaRechazadas.push({ fila: rowNum, motivo: 'La condición académica se determina con el ciclo y no debe indicarse en el archivo.' });
       continue;
     }
 
@@ -217,7 +216,6 @@ export const leerYValidarExcel: LectorExcel = async (buffer, opciones) => {
       dni: dniRaw,
       sede: sedeFinal,
       carrera: carrera.toUpperCase(),
-      ...(esCondicionPostulante(condicion) ? { condicion } : {}),
     });
   }
 

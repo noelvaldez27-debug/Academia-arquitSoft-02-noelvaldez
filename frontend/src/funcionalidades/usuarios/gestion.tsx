@@ -37,7 +37,6 @@ function StudentRegistrationForm({ ciclos, general, sedes, sedeAsignada, recuper
     {general ? <Selector nombre="sedeId" etiqueta="Sede del usuario" opciones={sedes} vacio="Selecciona una sede" inicial={recuperar?.sedeId ?? undefined} requerido />
       : <input type="hidden" name="sedeId" value={sedeAsignada ?? ''} />}
     <Campo id="gestion-carrera" name="carrera" etiqueta="Carrera" defaultValue={recuperar?.carrera ?? undefined} maxLength={100} required />
-    <Selector nombre="condicion" etiqueta="Condición opcional" opciones={condiciones} vacio="Sin indicar" />
     <Selector nombre="cicloId" etiqueta="Ciclo académico" opciones={ciclos} vacio="Selecciona un ciclo" requerido />
     {recuperar && <p>La recuperación conserva la cuenta y requiere el DNI ya registrado.</p>}
     <Boton type="submit" disabled={ocupado || ciclos.length === 0}>{ocupado ? 'Guardando…' : 'Guardar registro'}</Boton>
@@ -360,7 +359,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
         <p>El administrador gestiona su propia contraseña desde Mi cuenta.</p>
       </div> : verDetalles && <div className="grid gap-3">
         <dl className="grid gap-2 sm:grid-cols-2"><div><dt className="font-semibold">Nombre</dt><dd>{verDetalles.nombre}</dd></div><div><dt className="font-semibold">DNI</dt><dd>{verDetalles.dni ?? '—'}</dd></div><div><dt className="font-semibold">Correo</dt><dd>{verDetalles.correo}</dd></div><div><dt className="font-semibold">Sede</dt><dd>{(sedes ?? []).find(s => String(s.id) === String(verDetalles.sedeId))?.nombre ?? '—'}</dd></div><div><dt className="font-semibold">Carrera</dt><dd>{verDetalles.carrera ?? '—'}</dd></div><div><dt className="font-semibold">Estado</dt><dd>{verDetalles.estado ?? (verDetalles.activo ? 'ACTIVO' : 'INACTIVO')}</dd></div></dl>
-        <p>Condición académica: {verDetalles.condicion ?? 'Sin indicar'}</p><div><h3 className="font-semibold">Ciclos</h3>{verDetalles.ciclos?.length ? <ul className="list-disc pl-5">{verDetalles.ciclos.map(c => <li key={c.id}>{c.nombre} · {c.vinculado ? 'Vinculado' : 'Desvinculado'}</li>)}</ul> : <p>Sin ciclos registrados.</p>}</div>
+        <p>Condición académica: {verDetalles.condicion ?? (verDetalles.ciclos?.some(c => c.vinculado) ? 'MATRICULADO' : 'Sin indicar')}</p><div><h3 className="font-semibold">Ciclos</h3>{verDetalles.ciclos?.length ? <ul className="list-disc pl-5">{verDetalles.ciclos.map(c => <li key={c.id}>{c.nombre} · {c.vinculado ? 'Vinculado' : 'Desvinculado'}</li>)}</ul> : <p>Sin ciclos registrados.</p>}</div>
         {verDetalles.activo && <form onSubmit={e => { e.preventDefault(); const condicion = new FormData(e.currentTarget).get('condicion'); establecerCambioCondicion({ usuario: verDetalles, condicion: String(condicion) }); }} className="flex items-end gap-2"><Selector nombre="condicion" etiqueta="Condición académica" opciones={condiciones} inicial={verDetalles.condicion ?? undefined} vacio="Sin indicar" /><Boton disabled={ocupado}>Guardar condición</Boton></form>}
         {verDetalles.activo && <Boton className="boton-secundario" disabled={ocupado} onClick={() => archivar([verDetalles.id])}>Archivar estudiante</Boton>}
         {verDetalles.activo && <>
@@ -504,7 +503,6 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
       {controla && general && rol !== 'DOCENTE' && <Selector nombre="sedeId" etiqueta="Sede del usuario" opciones={sedesOpciones} vacio="Selecciona una sede" inicial={recuperar?.sedeId ?? undefined} requerido />}
       {controla && estudiantes && <>
         <Campo id="gestion-carrera" name="carrera" etiqueta="Carrera" defaultValue={recuperar?.carrera ?? undefined} maxLength={100} required />
-        <Selector nombre="condicion" etiqueta="Condición opcional" opciones={condiciones} vacio="Sin indicar" />
         <Selector nombre="cicloId" etiqueta="Ciclo académico" opciones={ciclosOpciones}
           vacio={ciclosOpciones.length === 1 ? undefined : 'Selecciona un ciclo'}
           inicial={ciclosOpciones.length === 1 ? ciclosOpciones[0].valor : undefined} requerido />

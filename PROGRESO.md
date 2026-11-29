@@ -10,7 +10,7 @@
 | # | Módulo | Estado |
 | --- | --- | --- |
 | 0 | Base del proyecto (Dockerfile, docker-compose, .env.example, CI con Jest) | terminado |
-| 1 | Gestión de Usuarios | en curso (tareas 37–47 implementadas; quedan 48–52; Sprint 2 abierto) |
+| 1 | Gestión de Usuarios | en curso (tareas 37–49 implementadas; quedan 50–52; Sprint 2 abierto) |
 | 2 | Banco de Preguntas | terminado (12 de 12 tareas) |
 | 3 | Rendición de Examen | terminado (10 de 10 tareas) |
 | 4 | Procesamiento de Resultados | terminado (9 de 9 tareas) |
@@ -317,9 +317,10 @@ Task47 implementa `GET /api/usuarios/ciclos/{id}/detalle`, agregado global o por
 
 ## Traspaso actual
 
-- Últimas tareas completadas: SDD 47 (implementación `d8187da`, evidencia PostgreSQL confirmada por el usuario) y SDD 48/F1.7 (este avance local).
-- SDD 48 presenta el detalle del ciclo en ventana accesible y adaptable; explica las métricas, permite a AG filtrar por sede, limita AS a su sede autenticada y navega al padrón preservando ciclo y sede autorizada. Crear/cerrar ciclo permanece exclusivo de AG. La decisión aprobada mantiene distribución por carrera según RF31/CA-U23.
-- Validación ejecutada en esta sesión: Jest focalizado `gestion.test.tsx` y `aplicacion.test.tsx`, 2 suites/21 pruebas aprobadas; `npm run build` de frontend (TypeScript y Vite) aprobado. No se ejecutaron Playwright ni pruebas manuales. La integración PostgreSQL de task47 no se repitió.
-- Siguiente paso exacto: inspeccionar task49 y sus SDD dependientes antes de implementar el cambio de condición/matrícula derivada entre módulos, sin alterar las tareas completadas salvo que task49 requiera expresamente un ajuste.
+- Últimas tareas completadas: SDD 47 (implementación `d8187da`, evidencia PostgreSQL confirmada por el usuario), SDD 48/F1.7 (`a4eddcf`) y SDD 49/RF33 con Rendición 11/F1.9 (avance local).
+- SDD 48 presenta el detalle del ciclo en ventana accesible y adaptable; explica métricas, permite a AG filtrar por sede, limita AS a su sede autenticada y navega al padrón preservando ciclo/sede autorizada. Crear/cerrar permanece AG-only; distribución por carrera según RF31/CA-U23.
+- Task49 deriva MATRICULADO de membresía; bloquea condición manual nueva en UI/REST/XLSX; recuperación y vínculos preservan valores explícitos como LIBRE, y la interfaz solo deriva cuando evidencia membresía. Rendición congela la derivación en padrones nuevos sin tocar intentos previos. Ranking/Analítica siguen consumiendo snapshots.
+- Validación de esta sesión: backend 38/38 en cinco suites; OpenAPI estático 1/1; Rendición 4/4; frontend 6/6; builds backend/frontend aprobados. Supertest no pudo enlazar loopback (`connect EACCES 127.0.0.1`); no se ejecutó PostgreSQL real, Docker, E2E ni validación manual. No se repitió PG de task47.
+- Siguiente paso exacto: revisar RF32/CA-U25 y el contrato/catálogo de cursos de Banco para SDD50; validar alias antes de cualquier normalización y no alterar datos hasta contar con evidencia determinista.
 - Decisión confirmada por el usuario: distribución por carrera según RF31/CA-U23, sin agregar métricas de cursos de otros módulos.
 - Limitación de validación conservada: la suite HTTP de Supertest no pudo enlazar `127.0.0.1` (`connect EACCES`); pruebas directas de ruta y contrato/inventario OpenAPI sí aprobaron. La integración PostgreSQL real ya fue ejecutada por el usuario y no debe repetirse.

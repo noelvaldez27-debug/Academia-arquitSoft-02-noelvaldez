@@ -220,7 +220,7 @@ describe('Rutas de Usuario (ADR-008, CA-U01, CA-U03, CA-U05, CA-U06)', () => {
           nombre: 'Carlos Estudiante',
           dni: '71234567',
           sedeId: 'Hana',
-          carrera: 'Medicina', condicion: 'LIBRE',
+          carrera: 'Medicina',
           cicloId: '12345678-1234-1234-1234-123456789012',
         });
 
@@ -234,6 +234,25 @@ describe('Rutas de Usuario (ADR-008, CA-U01, CA-U03, CA-U05, CA-U06)', () => {
       expect(mockEstudianteUseCase.ejecutar).toHaveBeenCalledWith(expect.objectContaining({
         modoAutomatico: true, cicloId: '12345678-1234-1234-1234-123456789012',
       }), undefined, expect.any(Function));
+    });
+
+    it('rechaza condición académica manual en un alta nueva', async () => {
+      (mockServicioToken.verificarToken as jest.Mock).mockResolvedValueOnce({
+        id: 'admin-1', rol: RolUsuario.Administrador, sedeId: null,
+      });
+      (mockUsuarioRepo.buscarPorId as jest.Mock).mockResolvedValueOnce(Usuario.crearAdministradorGeneral({
+        id: 'admin-1', nombre: 'Admin General', correo: 'admin@sofia.edu', passwordHash: 'hash', activo: true,
+      }));
+
+      const res = await request(app)
+        .post('/api/usuarios/estudiantes')
+        .set('Authorization', 'Bearer token_admin')
+        .send({ nombre: 'Estudiante Sintético', dni: '71234567', sedeId: 'Hana', carrera: 'Medicina',
+          cicloId: '12345678-1234-1234-1234-123456789012', condicion: 'LIBRE' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('La condición académica se deriva del ciclo y no se ingresa manualmente.');
+      expect(mockEstudianteUseCase.ejecutar).not.toHaveBeenCalled();
     });
 
     it('(CA-U01) debe responder 400 si faltan datos de validación', async () => {
@@ -258,10 +277,27 @@ describe('Rutas de Usuario (ADR-008, CA-U01, CA-U03, CA-U05, CA-U06)', () => {
       const res = await request(app)
         .post('/api/usuarios/estudiantes')
         .set('Authorization', 'Bearer token_admin')
-        .send({ nombre: 'Carlos', dni: '123', sedeId: 'Hana', carrera: 'Medicina', condicion: 'LIBRE' });
+        .send({ nombre: 'Carlos', dni: '123', sedeId: 'Hana', carrera: 'Medicina' });
 
       expect(res.status).toBe(400);
       expect(res.body.error).toContain('8 digitos numericos');
+    });
+
+    it('rechaza condición académica manual en un alta nueva', async () => {
+      (mockServicioToken.verificarToken as jest.Mock).mockResolvedValueOnce({
+        id: 'admin-1', rol: RolUsuario.Administrador, sedeId: null,
+      });
+      (mockUsuarioRepo.buscarPorId as jest.Mock).mockResolvedValueOnce(Usuario.crearAdministradorGeneral({
+        id: 'admin-1', nombre: 'Admin General', correo: 'admin@sofia.edu', passwordHash: 'hash', activo: true,
+      }));
+      const res = await request(app)
+        .post('/api/usuarios/estudiantes')
+        .set('Authorization', 'Bearer token_admin')
+        .send({ nombre: 'Estudiante Sintético', dni: '71234567', sedeId: 'Hana', carrera: 'Medicina',
+          cicloId: '12345678-1234-1234-1234-123456789012', condicion: 'LIBRE' });
+      expect(res.status).toBe(400);
+      expect(res.body.error).toBe('La condición académica se deriva del ciclo y no se ingresa manualmente.');
+      expect(mockEstudianteUseCase.ejecutar).not.toHaveBeenCalled();
     });
 
     it('(CA-U01) debe responder 409 si el DNI ya está registrado', async () => {
@@ -286,7 +322,7 @@ describe('Rutas de Usuario (ADR-008, CA-U01, CA-U03, CA-U05, CA-U06)', () => {
       const res = await request(app)
         .post('/api/usuarios/estudiantes')
         .set('Authorization', 'Bearer token_admin')
-        .send({ nombre: 'Carlos', dni: '71234567', sedeId: 'Hana', carrera: 'Medicina', condicion: 'LIBRE' });
+        .send({ nombre: 'Carlos', dni: '71234567', sedeId: 'Hana', carrera: 'Medicina' });
 
       expect(res.status).toBe(409);
       expect(res.body.error).toContain('DNI ya se encuentra registrado');

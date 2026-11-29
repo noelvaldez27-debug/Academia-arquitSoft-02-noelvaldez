@@ -97,6 +97,26 @@ it('consulta historial vacío y muestra una sola vez el secreto tras confirmar i
   expect(screen.queryByText('Contraseña temporal generada. Entrégala al estudiante en privado.')).not.toBeInTheDocument();
 });
 
+it('deriva MATRICULADO al mostrar una membresía y no ofrece condición al registrar', async () => {
+  const usuario = userEvent.setup();
+  solicitar.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Sede sintética' }];
+    if (ruta === '/api/usuarios/ciclos') return [{ id: 'ciclo-sintetico', nombre: 'Ciclo sintético', iniciaEl: '2026-01-01', terminaEl: '2026-12-31', cerradoEn: null }];
+    if (ruta.startsWith('/api/usuarios/estudiantes/opciones')) return { carreras: ['MEDICINA'], ciclos: [{ id: 'ciclo-sintetico', nombre: 'Ciclo sintético' }] };
+    if (ruta.startsWith('/api/usuarios?')) return { usuarios: [{ ...estudiante, condicion: null, estado: 'ACTIVO', ciclos: [{ id: 'ciclo-sintetico', nombre: 'Ciclo sintético', vinculado: true }] }], total: 1, pagina: 1, limite: 15 };
+    return undefined;
+  });
+  render(<GestionUsuarios seccion="estudiantes" />);
+  await usuario.click(await screen.findByRole('button', { name: 'Detalles' }));
+  const detalle = screen.getByRole('dialog', { name: 'Detalles del estudiante' });
+  expect(within(detalle).getByText('Condición académica: MATRICULADO')).toBeVisible();
+  await usuario.click(within(detalle).getByRole('button', { name: 'Cerrar Detalles del estudiante' }));
+  await usuario.click(await screen.findByRole('button', { name: 'Registrar estudiante' }));
+  const registro = screen.getByRole('dialog', { name: 'Registrar o recuperar estudiante' });
+  expect(within(registro).queryByLabelText('Condición opcional')).not.toBeInTheDocument();
+  expect(within(registro).getByLabelText('Ciclo académico')).toBeRequired();
+});
+
 it('lista administradores con filtros, sede y acciones dentro de Detalles', async () => {
   const usuario = userEvent.setup();
   const administrador = { id: '22', nombre: 'Administradora Sintética', dni: null,

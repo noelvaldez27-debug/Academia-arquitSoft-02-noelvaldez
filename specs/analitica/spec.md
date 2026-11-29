@@ -24,6 +24,8 @@ SDD aprobada por el usuario. Alcance del Sprint 2: backend REST y datos para gr�
 
 Se reutilizan la nota de 0 a 1000, los conteos congelados y la regla de cero puntos para errores y omisiones. Se aplica el mismo criterio a libres y matriculados. Los cambios posteriores del Banco no recalifican los intentos. No se generan inscripciones ni dimensiones históricas.
 
+La matrícula derivada por HU27/RF33 se refleja en Analítica únicamente a través de las dimensiones congeladas por Rendición. Analítica no infiere ni reescribe condiciones para intentos existentes.
+
 ## Reglas aprobadas
 
 ### Revisión de autorización docente por sede
