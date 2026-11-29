@@ -56,6 +56,7 @@ describe('Caso de Uso: Desactivar Usuario (RF24, RC16, CA-U11)', () => {
     dni: '55667788',
     correo: '55667788@sofia.edu',
     passwordHash: 'hash',
+    cursoPrincipalId: 'curso-sintetico',
     activo: true,
   });
 

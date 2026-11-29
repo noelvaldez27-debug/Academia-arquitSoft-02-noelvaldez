@@ -19,6 +19,7 @@ beforeEach(() => {
   solicitar.mockImplementation(async (ruta: string, opciones?: { method?: string }) => {
     if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Sede sintética' }];
     if (ruta === '/api/usuarios/ciclos') return [];
+    if (ruta.startsWith('/api/banco-preguntas/cursos')) return { datos: [{ id: 'curso-sintetico', nombre: 'Álgebra' }], pagina: 1, hayMas: false };
     if (ruta.startsWith('/api/usuarios/estudiantes/opciones')) return { carreras: ['MEDICINA'], ciclos: [] };
     if (ruta.startsWith('/api/usuarios?')) return { usuarios: [{ ...estudiante, condicion: 'MATRICULADO', estado: 'ACTIVO', ciclos: [] }], total: 1, pagina: 1, limite: 15 };
     if (ruta.startsWith('/api/usuarios/estudiantes/21/credenciales/historial')) return {
@@ -95,6 +96,17 @@ it('consulta historial vacío y muestra una sola vez el secreto tras confirmar i
   expect(screen.queryByText('temporal-sintetica-una-vez')).not.toBeInTheDocument();
   expect(screen.queryByRole('dialog', { name: 'Contraseña temporal de Estudiante Sintético' })).not.toBeInTheDocument();
   expect(screen.queryByText('Contraseña temporal generada. Entrégala al estudiante en privado.')).not.toBeInTheDocument();
+  expect(await screen.findByLabelText('Curso principal')).toBeVisible();
+  expect(solicitar).toHaveBeenCalledWith('/api/banco-preguntas/cursos?pagina=1&limite=100', expect.anything());
+  const formDocente = screen.getByRole('form', { name: 'Registrar docente' });
+  const registroDocente = within(formDocente);
+  await usuario.type(formDocente.querySelector('[name="nombre"]') as HTMLInputElement, 'Docente Sintético');
+  await usuario.type(formDocente.querySelector('[name="dni"]') as HTMLInputElement, '87654321');
+  await usuario.selectOptions(registroDocente.getByLabelText('Curso principal'), 'curso-sintetico');
+  await usuario.click(registroDocente.getByRole('button', { name: 'Guardar registro' }));
+  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/docentes', {
+    method: 'POST', datos: { nombre: 'Docente Sintético', dni: '87654321', cursoPrincipalId: 'curso-sintetico' },
+  });
 });
 
 it('deriva MATRICULADO al mostrar una membresía y no ofrece condición al registrar', async () => {

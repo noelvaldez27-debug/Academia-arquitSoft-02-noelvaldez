@@ -27,6 +27,7 @@ interface FilaUsuario {
   sede_id: number | null;
   carrera: string | null;
   condicion: Usuario['condicion'];
+  curso_principal_id?: string | null;
   alcance_administrador: string | null;
 }
 
@@ -69,6 +70,7 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
       sedeId: fila.sede_id !== null && fila.sede_id !== undefined ? String(fila.sede_id) : null,
       carrera: fila.carrera,
       condicion: fila.condicion,
+      cursoPrincipalId: fila.curso_principal_id ?? null,
       alcanceAdministrador: fila.alcance_administrador
         ? (fila.alcance_administrador as AlcanceAdministrador)
         : null,
@@ -80,15 +82,15 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
 
     const res = await this.pool.query<FilaUsuario>(
       `${emision ? 'WITH alta AS (' : ''}
-       INSERT INTO usuarios (nombre, dni, correo, password_hash, rol, activo, sede_id, carrera, alcance_administrador, condicion
+       INSERT INTO usuarios (nombre, dni, correo, password_hash, rol, activo, sede_id, carrera, alcance_administrador, condicion, curso_principal_id
          ${emision ? ', password_provisional_hasta, password_cambio_obligatorio, password_cambio_motivo' : ''})
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10 ${emision ? ", CASE WHEN $15 THEN now() + interval '24 hours' ELSE NULL END, $15, CASE WHEN $15 THEN 'CREDENCIAL_PROVISIONAL_EXISTENTE' ELSE NULL END" : ''})
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11 ${emision ? ", CASE WHEN $16 THEN now() + interval '24 hours' ELSE NULL END, $16, CASE WHEN $16 THEN 'CREDENCIAL_PROVISIONAL_EXISTENTE' ELSE NULL END" : ''})
        ${this.idempotente ? "ON CONFLICT DO NOTHING" : ""}
-       RETURNING id, nombre, dni, correo, password_hash, rol, activo, sede_id, carrera, alcance_administrador, condicion,
+       RETURNING id, nombre, dni, correo, password_hash, rol, activo, sede_id, carrera, alcance_administrador, condicion, curso_principal_id,
          version_sesion, password_provisional_hasta, password_cambio_obligatorio, password_cambio_motivo
        ${emision ? `), entrega AS (
          INSERT INTO entregas_credenciales_usuarios (usuario_id, administrador_id, carga_id, referencia, version_sesion, vence, tipo_password)
-         SELECT id, $11, $12, $13, version_sesion, now() + interval '24 hours', $14 FROM alta
+         SELECT id, $12, $13, $14, version_sesion, now() + interval '24 hours', $15 FROM alta
        ), auditoria AS (
          INSERT INTO auditoria_credenciales_usuarios (usuario_id, actor_id, evento)
          SELECT id, $11, 'ASIGNACION_INICIAL' FROM alta
@@ -104,6 +106,7 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
         usuario.carrera || null,
         usuario.alcanceAdministrador || null,
         usuario.condicion ?? null,
+        usuario.cursoPrincipalId ?? null,
         ...(emision ? [emision.administradorId, emision.cargaId ?? null, emision.referencia,
           emision.tipoPassword ?? 'ALEATORIA', emision.requiereCambio ?? true] : []),
       ]
@@ -140,14 +143,16 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
            password_cambio_motivo = CASE WHEN password_hash IS DISTINCT FROM $3 THEN NULL ELSE password_cambio_motivo END,
            activo = $4,
            sede_id = $5,
+           curso_principal_id = $6,
            actualizado_en = CURRENT_TIMESTAMP
-       WHERE id = $6;`,
+       WHERE id = $7;`,
       [
         usuario.nombre,
         usuario.correo,
         usuario.passwordHash,
         usuario.activo,
         sedeIdNumerico,
+        usuario.cursoPrincipalId ?? null,
         idNumerico,
       ]
     );
@@ -160,7 +165,7 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
     }
 
     const res = await this.pool.query<FilaUsuario>(
-      `SELECT id, nombre, dni, correo, password_hash, rol, activo, sede_id, carrera, alcance_administrador, condicion, version_sesion, password_provisional_hasta, password_cambio_obligatorio, password_cambio_motivo
+      `SELECT id, nombre, dni, correo, password_hash, rol, activo, sede_id, carrera, alcance_administrador, condicion, curso_principal_id, version_sesion, password_provisional_hasta, password_cambio_obligatorio, password_cambio_motivo
        FROM usuarios
        WHERE id = $1;`,
       [idNumerico]
@@ -194,7 +199,7 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
 
   public async buscarPorDni(dni: string): Promise<Usuario | null> {
     const res = await this.pool.query<FilaUsuario>(
-      `SELECT id, nombre, dni, correo, password_hash, rol, activo, sede_id, carrera, alcance_administrador, condicion, version_sesion, password_provisional_hasta, password_cambio_obligatorio, password_cambio_motivo
+      `SELECT id, nombre, dni, correo, password_hash, rol, activo, sede_id, carrera, alcance_administrador, condicion, curso_principal_id, version_sesion, password_provisional_hasta, password_cambio_obligatorio, password_cambio_motivo
        FROM usuarios
        WHERE dni = $1;`,
       [dni.trim()]
@@ -209,7 +214,7 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
 
   public async buscarPorCorreo(correo: string): Promise<Usuario | null> {
     const res = await this.pool.query<FilaUsuario>(
-      `SELECT id, nombre, dni, correo, password_hash, rol, activo, sede_id, carrera, alcance_administrador, condicion, version_sesion, password_provisional_hasta, password_cambio_obligatorio, password_cambio_motivo
+      `SELECT id, nombre, dni, correo, password_hash, rol, activo, sede_id, carrera, alcance_administrador, condicion, curso_principal_id, version_sesion, password_provisional_hasta, password_cambio_obligatorio, password_cambio_motivo
        FROM usuarios
        WHERE LOWER(correo) = LOWER($1);`,
       [correo.trim().toLowerCase()]
@@ -276,7 +281,9 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
         return { usuarios: [], total: 0, pagina: 1, limite };
       }
       params.push(sedeIdNumerico);
-      whereSql += ` AND u.sede_id = $${params.length}`;
+      whereSql += filtros.rol === RolUsuario.Docente
+        ? ` AND EXISTS (SELECT 1 FROM docentes_sedes ds WHERE ds.docente_id = u.id AND ds.sede_id = $${params.length} AND ds.desvinculado_en IS NULL)`
+        : ` AND u.sede_id = $${params.length}`;
     }
 
     if (filtros?.q) {
@@ -314,7 +321,10 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
       : 'u.id ASC';
 
     const selectSql = `SELECT u.id, u.nombre, u.dni, u.correo, u.rol, u.activo, u.sede_id::text AS "sedeId",
-                 u.carrera, u.condicion, u.alcance_administrador,
+                 u.carrera, u.condicion, u.alcance_administrador, u.curso_principal_id AS "cursoPrincipalId",
+                 COALESCE((SELECT json_agg(json_build_object('id', s.id::text, 'nombre', s.nombre) ORDER BY s.nombre, s.id)
+                   FROM docentes_sedes ds JOIN sedes s ON s.id = ds.sede_id
+                   WHERE ds.docente_id = u.id AND ds.desvinculado_en IS NULL), '[]'::json) AS sedes,
                  CASE WHEN u.rol <> 'POSTULANTE' AND u.activo THEN 'ACTIVO'
                       WHEN u.rol <> 'POSTULANTE' AND NOT u.activo THEN 'INACTIVO'
                       WHEN u.activo AND ${cicloActivo} THEN 'ACTIVO'
@@ -335,6 +345,8 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
         id: String(fila.id),
         sedeId: fila.sedeId == null ? null : String(fila.sedeId),
         ciclos: Array.isArray(fila.ciclos) ? fila.ciclos : [],
+        cursoPrincipalId: fila.cursoPrincipalId ?? null,
+        sedes: Array.isArray(fila.sedes) ? fila.sedes : [],
       })),
       total,
       pagina: paginaEfectiva,

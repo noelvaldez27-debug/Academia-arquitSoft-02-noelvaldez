@@ -34,6 +34,8 @@ export interface UsuarioListado {
   condicion: 'MATRICULADO' | 'LIBRE' | null;
   estado: EstadoListadoEstudiante;
   ciclos: CicloListadoEstudiante[];
+  cursoPrincipalId?: string | null;
+  sedes?: { id: string; nombre: string }[];
 }
 
 export interface ResultadoPaginadoUsuarios {

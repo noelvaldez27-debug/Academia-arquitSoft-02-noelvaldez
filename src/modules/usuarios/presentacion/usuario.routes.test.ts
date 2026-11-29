@@ -352,6 +352,7 @@ describe('Rutas de Usuario (ADR-008, CA-U01, CA-U03, CA-U05, CA-U06)', () => {
         dni: '10203040',
         correo: '10203040@sofia.edu',
         passwordHash: 'hash_10203040',
+        cursoPrincipalId: 'curso-sintetico',
         activo: true,
       });
       (mockDocenteUseCase.ejecutar as jest.Mock).mockResolvedValueOnce(docenteCreado);
@@ -359,7 +360,7 @@ describe('Rutas de Usuario (ADR-008, CA-U01, CA-U03, CA-U05, CA-U06)', () => {
       const res = await request(app)
         .post('/api/usuarios/docentes')
         .set('Authorization', 'Bearer token_admin')
-        .send({ nombre: 'Profesor Ricardo', dni: '10203040' });
+        .send({ nombre: 'Profesor Ricardo', dni: '10203040', cursoPrincipalId: 'curso-sintetico' });
 
       expect(res.status).toBe(201);
       expect(res.body.id).toBe('doc-nuevo');

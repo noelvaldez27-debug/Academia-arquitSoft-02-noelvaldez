@@ -23,6 +23,7 @@ export interface PropiedadesUsuario {
   sedeId?: string | null;
   carrera?: string | null;
   condicion?: CondicionPostulante | null;
+  cursoPrincipalId?: string | null;
   alcanceAdministrador?: AlcanceAdministrador | null;
 }
 
@@ -41,6 +42,7 @@ export class Usuario {
   private _activo: boolean;
   private _sedeId?: string | null;
   private _carrera?: string | null;
+  private _cursoPrincipalId?: string | null;
   private readonly _alcanceAdministrador?: AlcanceAdministrador | null;
 
   constructor(props: PropiedadesUsuario) {
@@ -86,6 +88,7 @@ export class Usuario {
       this._dni = props.dni!.trim();
       this._sedeId = null;
       this._carrera = null;
+      this._cursoPrincipalId = props.cursoPrincipalId?.trim() || null;
       this._alcanceAdministrador = null;
     } else if (this._rol === RolUsuario.Administrador) {
       if (!props.alcanceAdministrador) {
@@ -94,6 +97,7 @@ export class Usuario {
       this._alcanceAdministrador = props.alcanceAdministrador;
       this._dni = props.dni ? props.dni.trim() : null;
       this._carrera = null;
+      this._cursoPrincipalId = null;
 
       if (this._alcanceAdministrador === AlcanceAdministrador.General) {
         if (props.sedeId) {
@@ -144,11 +148,13 @@ export class Usuario {
     dni: string;
     correo: string;
     passwordHash: string;
+    cursoPrincipalId: string;
     activo?: boolean;
   }): Usuario {
     return new Usuario({
       ...params,
       rol: RolUsuario.Docente,
+      cursoPrincipalId: params.cursoPrincipalId,
     });
   }
 
@@ -228,6 +234,10 @@ export class Usuario {
 
   get carrera(): string | null | undefined {
     return this._carrera;
+  }
+
+  get cursoPrincipalId(): string | null | undefined {
+    return this._cursoPrincipalId;
   }
 
   get alcanceAdministrador(): AlcanceAdministrador | null | undefined {

@@ -29,6 +29,7 @@ if (!Number.isFinite(limiteSeparataMb) || limiteSeparataMb <= 0) {
 }
 const bancoPreguntas = new BancoPreguntasModule(pool, usuariosModule.middlewareAutenticacion, almacen,
   Math.floor(limiteSeparataMb * 1024 * 1024), usuariosModule.servicioConsultaUsuarios, cacheConsultas);
+usuariosModule.conectarCatalogoCursos({ existeCursoOficial: id => bancoPreguntas.existeCursoOficial(id) });
 const redis = crearClienteRedis({
   ...obtenerConfiguracionRedisDesdeEnv(), enableOfflineQueue: false, maxRetriesPerRequest: 0, commandTimeout: 3000,
   autoResendUnfulfilledCommands: false,

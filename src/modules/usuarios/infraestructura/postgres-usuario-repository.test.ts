@@ -56,6 +56,7 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
         'MEDICINA',
         null,
         null,
+        null,
       ]
     );
     expect(guardado.id).toBe('10');
@@ -131,6 +132,7 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
         null,
         AlcanceAdministrador.General,
         null,
+        null,
       ]
     );
     expect(guardado.id).toBe('1');
@@ -158,6 +160,7 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
         'nuevo_correo@sofia.edu',
         'hash_nuevo',
         true,
+        null,
         null,
         5,
       ]
@@ -395,6 +398,15 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
     expect(query.mock.calls[0][0]).toContain('AND NOT u.activo');
     expect(query.mock.calls[0][0]).not.toContain('postulantes_ciclo');
     expect(query.mock.calls[0][1]).toEqual(['DOCENTE']);
+  });
+
+  it('aísla el listado de docentes al vínculo de sede autenticado en PostgreSQL', async () => {
+    const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '0' }] }).mockResolvedValueOnce({ rows: [] });
+    await new PostgresUsuarioRepository({ query }).listar({ rol: RolUsuario.Docente, sedeId: '3' });
+    expect(query.mock.calls[0][0]).toContain('EXISTS (SELECT 1 FROM docentes_sedes ds WHERE ds.docente_id = u.id AND ds.sede_id = $2 AND ds.desvinculado_en IS NULL)');
+    expect(query.mock.calls[0][1]).toEqual(['DOCENTE', 3]);
+    expect(query.mock.calls[1][0]).toContain('AS "cursoPrincipalId"');
+    expect(query.mock.calls[1][0]).toContain("AS sedes");
   });
 
   it('clasifica estado con membresía vigente y no etiqueta una recuperación posterior como archivada', async () => {

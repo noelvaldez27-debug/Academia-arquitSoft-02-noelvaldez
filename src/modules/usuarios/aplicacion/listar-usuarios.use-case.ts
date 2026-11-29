@@ -38,7 +38,7 @@ export interface ListarUsuariosResultado {
 /**
  * Caso de uso: Listar usuarios con paginación y filtros por rol y por sede (RF23, CA-U10).
  * - El administrador general puede consultar todos los usuarios de cualquier rol o sede.
- * - El administrador de sede solo puede consultar postulantes pertenecientes a su propia sede.
+ * - El administrador de sede solo puede consultar estudiantes y docentes vinculados a su sede.
  * - Postulantes y docentes tienen acceso denegado.
  * - Nunca expone contraseñas ni hashes (AC04).
  */
@@ -66,9 +66,9 @@ export class ListarUsuariosUseCase {
       if (!query.ejecutor.sedeId) {
         throw new ErrorAccesoDenegado('Acceso denegado: el administrador de sede no tiene una sede asignada.');
       }
-      if (rolFiltro && rolFiltro !== RolUsuario.Postulante) {
+      if (rolFiltro && rolFiltro !== RolUsuario.Postulante && rolFiltro !== RolUsuario.Docente) {
         throw new ErrorAccesoDenegado(
-          'Acceso denegado: el administrador de sede solo puede listar postulantes.'
+          'Acceso denegado: el administrador de sede solo puede listar usuarios de su sede.'
         );
       }
       if (sedeIdFiltro && String(sedeIdFiltro) !== String(query.ejecutor.sedeId)) {
@@ -77,7 +77,7 @@ export class ListarUsuariosUseCase {
         );
       }
 
-      rolFiltro = RolUsuario.Postulante;
+      rolFiltro ??= RolUsuario.Postulante;
       sedeIdFiltro = query.ejecutor.sedeId ?? undefined;
     }
 

@@ -160,20 +160,15 @@ describe('Caso de Uso: Listar Usuarios (RF23, CA-U10)', () => {
     expect(mockUsuarioRepository.listar).not.toHaveBeenCalled();
   });
 
-  it('debe denegar acceso si el administrador de sede intenta filtrar por un rol distinto de postulante', async () => {
-    await expect(
-      useCase.ejecutar({
-        rol: RolUsuario.Docente,
-        ejecutor: {
-          id: '101',
-          rol: RolUsuario.Administrador,
-          sedeId: '1',
-          alcanceAdministrador: AlcanceAdministrador.Sede,
-        },
-      })
-    ).rejects.toThrow(ErrorAccesoDenegado);
-
-    expect(mockUsuarioRepository.listar).not.toHaveBeenCalled();
+  it('permite a administrador de sede consultar docentes solo dentro del vínculo de su sede', async () => {
+    mockUsuarioRepository.listar.mockResolvedValue({ usuarios: [], total: 0, pagina: 1, limite: 15 });
+    await useCase.ejecutar({ rol: RolUsuario.Docente, ejecutor: {
+      id: '101', rol: RolUsuario.Administrador, sedeId: '1',
+      alcanceAdministrador: AlcanceAdministrador.Sede,
+    } });
+    expect(mockUsuarioRepository.listar).toHaveBeenCalledWith(expect.objectContaining({
+      rol: RolUsuario.Docente, sedeId: '1', pagina: 1, limite: 15,
+    }));
   });
 
   it('debe denegar acceso si el ejecutor es Postulante', async () => {

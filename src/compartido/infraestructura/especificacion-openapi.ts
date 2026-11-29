@@ -469,7 +469,7 @@ export const especificacionOpenApi = {
       post: {
         summary: 'Registrar docente',
         description:
-          'Registra un docente con nombre y DNI. Requiere rol Administrador General. Genera credenciales automáticas con formato dni@sofia.edu y hash de contraseña.',
+          'Registra un docente con nombre, DNI y curso principal del catálogo oficial. Requiere rol Administrador General. Genera credenciales automáticas con formato dni@sofia.edu y hash de contraseña.',
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
@@ -477,10 +477,11 @@ export const especificacionOpenApi = {
             'application/json': {
               schema: {
                 type: 'object',
-                required: ['nombre', 'dni'],
+                required: ['nombre', 'dni', 'cursoPrincipalId'],
                 properties: {
                   nombre: { type: 'string', example: 'Profesor Ricardo Palma' },
                   dni: { type: 'string', example: '10203040' },
+                  cursoPrincipalId: { type: 'string', description: 'ID de un curso oficial obtenido de GET /api/banco-preguntas/cursos.', example: 'algebra' },
                 },
               },
             },

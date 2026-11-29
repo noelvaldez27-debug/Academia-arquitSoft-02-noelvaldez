@@ -32,6 +32,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
           correo: usuario.correo,
           passwordHash: usuario.passwordHash,
           rol: usuario.rol,
+          cursoPrincipalId: usuario.cursoPrincipalId,
           activo: usuario.activo,
           sedeId: usuario.sedeId,
           carrera: usuario.carrera,
@@ -66,7 +67,8 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
     };
 
     generadorCredenciales = new GeneradorCredenciales(mockServicioHash);
-    useCase = new RegistrarDocenteUseCase(mockUsuarioRepo, generadorCredenciales);
+    useCase = new RegistrarDocenteUseCase(mockUsuarioRepo, generadorCredenciales,
+      { existeCursoOficial: async id => id === 'curso-sintetico' });
   });
 
   const ejecutorAdminGeneral = {
@@ -79,6 +81,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
     const cmd: RegistrarDocenteCommand = {
       nombre: 'Profesor Ricardo Palma',
       dni: '10203040',
+      cursoPrincipalId: 'curso-sintetico',
       ejecutor: ejecutorAdminGeneral,
     };
 
@@ -92,6 +95,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
     expect(docente.rol).toBe(RolUsuario.Docente);
     expect(docente.sedeId).toBeNull();
     expect(docente.carrera).toBeNull();
+    expect(docente.cursoPrincipalId).toBe('curso-sintetico');
     expect(docente.activo).toBe(true);
     expect(mockUsuarioRepo.guardar).toHaveBeenCalled();
   });
@@ -100,6 +104,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
     const cmd: RegistrarDocenteCommand = {
       nombre: 'Docente Prueba',
       dni: '10203041',
+      cursoPrincipalId: 'curso-sintetico',
       ejecutor: {
         id: 'admin-sede-1',
         rol: RolUsuario.Administrador,
@@ -119,6 +124,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       useCase.ejecutar({
         nombre: 'Docente Dos',
         dni: '10203042',
+        cursoPrincipalId: 'curso-sintetico',
         ejecutor: {
           id: 'doc-1',
           rol: RolUsuario.Docente,
@@ -130,6 +136,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       useCase.ejecutar({
         nombre: 'Docente Tres',
         dni: '10203043',
+        cursoPrincipalId: 'curso-sintetico',
         ejecutor: {
           id: 'post-1',
           rol: RolUsuario.Postulante,
@@ -143,6 +150,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
     await useCase.ejecutar({
       nombre: 'Docente Original',
       dni: '20304050',
+      cursoPrincipalId: 'curso-sintetico',
       ejecutor: ejecutorAdminGeneral,
     });
 
@@ -150,6 +158,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       useCase.ejecutar({
         nombre: 'Docente Repetido',
         dni: '20304050',
+        cursoPrincipalId: 'curso-sintetico',
         ejecutor: ejecutorAdminGeneral,
       })
     ).rejects.toThrow(ErrorConflicto);
@@ -157,6 +166,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       useCase.ejecutar({
         nombre: 'Docente Repetido',
         dni: '20304050',
+        cursoPrincipalId: 'curso-sintetico',
         ejecutor: ejecutorAdminGeneral,
       })
     ).rejects.toThrow('El DNI ya se encuentra registrado.');
@@ -167,6 +177,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       useCase.ejecutar({
         nombre: 'Docente',
         dni: '12345',
+        cursoPrincipalId: 'curso-sintetico',
         ejecutor: ejecutorAdminGeneral,
       })
     ).rejects.toThrow(ErrorValidacion);
@@ -175,6 +186,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       useCase.ejecutar({
         nombre: 'Docente',
         dni: '123456789',
+        cursoPrincipalId: 'curso-sintetico',
         ejecutor: ejecutorAdminGeneral,
       })
     ).rejects.toThrow(ErrorValidacion);
@@ -183,6 +195,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       useCase.ejecutar({
         nombre: 'Docente',
         dni: '1234567X',
+        cursoPrincipalId: 'curso-sintetico',
         ejecutor: ejecutorAdminGeneral,
       })
     ).rejects.toThrow(ErrorValidacion);
@@ -193,15 +206,25 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       useCase.ejecutar({
         nombre: '   ',
         dni: '30405060',
+        cursoPrincipalId: 'curso-sintetico',
         ejecutor: ejecutorAdminGeneral,
       })
     ).rejects.toThrow(ErrorValidacion);
+  });
+
+  it('rechaza un curso ausente o ajeno al catálogo oficial antes de crear la cuenta', async () => {
+    await expect(useCase.ejecutar({
+      nombre: 'Docente Sintético', dni: '30405062', cursoPrincipalId: 'curso-inventado',
+      ejecutor: ejecutorAdminGeneral,
+    })).rejects.toThrow('Selecciona un curso oficial válido.');
+    expect(mockUsuarioRepo.guardar).not.toHaveBeenCalled();
   });
 
   it('(CA-U03) debe rechazar con acceso no autorizado si no hay ejecutor en la petición', async () => {
     await expect(
       useCase.ejecutar({
         nombre: 'Docente Sin Sesion',
+        cursoPrincipalId: 'curso-sintetico',
         dni: '30405061',
       })
     ).rejects.toThrow(ErrorNoAutenticado);

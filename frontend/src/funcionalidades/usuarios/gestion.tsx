@@ -6,6 +6,8 @@ import { descargar } from '../../compartido/descargar';
 
 interface Sede { id: string; nombre: string }
 interface Ciclo { id: string; nombre: string; iniciaEl: string; terminaEl: string; cerradoEn: string | null }
+interface Curso { id: string; nombre: string }
+interface PaginaCursos { datos: Curso[]; pagina: number; hayMas: boolean }
 interface ConteoCiclo { total: number; activos: number; archivados: number }
 interface DetalleCiclo extends Ciclo {
   matricula: ConteoCiclo;
@@ -72,6 +74,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
   const [opcionesListas, cargarOpcionesListas] = useState(false);
   const [sedes, cambiarSedes] = useState<Sede[]>();
   const [ciclos, cambiarCiclos] = useState<Ciclo[]>();
+  const [cursos, cambiarCursos] = useState<Curso[]>();
   const [opcionesEstudiantes, cambiarOpcionesEstudiantes] = useState<OpcionesEstudiantes>();
   const [verDetalles, abrirDetalles] = useState<Usuario>();
   const [abrirRegistro, establecerAbrirRegistro] = useState(false);
@@ -101,6 +104,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
   const mutacion = useRef(false);
   const controla = seccion === 'usuarios' || seccion === 'estudiantes';
   const necesitaOpcionesEstudiantes = seccion === 'estudiantes' || (seccion === 'usuarios' && rol === 'POSTULANTE');
+  const necesitaCatalogoCursos = controla && rol === 'DOCENTE';
   const estudiantes = rol === 'POSTULANTE';
   useEffect(() => {
     const control = new AbortController();
@@ -110,6 +114,14 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
         solicitar<Ciclo[]>(api + '/ciclos', { signal: control.signal }),
         solicitar<OpcionesEstudiantes>(api + '/estudiantes/opciones', { signal: control.signal }),
       ]).then(([s, c, oe]) => { cambiarSedes(s); cambiarCiclos(c); cambiarOpcionesEstudiantes(oe); cargarOpcionesListas(true); })
+      : necesitaCatalogoCursos
+      ? Promise.all([
+        solicitar<Sede[]>(api + '/sedes', { signal: control.signal }),
+        solicitar<Ciclo[]>(api + '/ciclos', { signal: control.signal }),
+        solicitar<PaginaCursos>('/api/banco-preguntas/cursos?pagina=1&limite=100', { signal: control.signal }),
+      ]).then(([s, c, catalogo]) => {
+        cambiarSedes(s); cambiarCiclos(c); cambiarCursos(catalogo.datos); cargarOpcionesListas(true);
+      })
       : Promise.all([
         solicitar<Sede[]>(api + '/sedes', { signal: control.signal }),
         solicitar<Ciclo[]>(api + '/ciclos', { signal: control.signal }),
@@ -117,7 +129,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
     void cargar
       .catch(e => { if (!control.signal.aborted) cambiarError(mensaje(e)); });
     return () => control.abort();
-  }, [solicitar, version, necesitaOpcionesEstudiantes]);
+  }, [solicitar, version, necesitaOpcionesEstudiantes, necesitaCatalogoCursos]);
   useEffect(() => {
     if (!detalleCicloId) return;
     const control = new AbortController();
@@ -492,7 +504,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
         </>}
       </div>}
     </Ventana>
-    {(controla && rol === 'DOCENTE' || seccion === 'sedes' || (seccion === 'ciclos' && general)) && sedes && ciclos && <form key={seccion + rol + (recuperar?.id ?? '')} onSubmit={enviar} className="grid max-w-xl gap-4 rounded-xl border border-slate-200 bg-white p-5">
+    {(controla && rol === 'DOCENTE' && general || seccion === 'sedes' || (seccion === 'ciclos' && general)) && sedes && ciclos && <form aria-label={controla && rol === 'DOCENTE' ? 'Registrar docente' : undefined} key={seccion + rol + (recuperar?.id ?? '')} onSubmit={enviar} className="grid max-w-xl gap-4 rounded-xl border border-slate-200 bg-white p-5">
       <h2 className="text-lg font-bold">{controla ? estudiantes ? 'Registrar o recuperar estudiante' : rol === 'DOCENTE' ? 'Registrar docente' : 'Registrar administrador de sede' : seccion === 'ciclos' ? 'Nuevo ciclo' : 'Nueva sede'}</h2>
       <Campo id="gestion-nombre" name="nombre" etiqueta="Nombre" defaultValue={recuperar?.nombre} maxLength={120} required />
       {controla && rol !== 'ADMINISTRADOR' && <Campo id="gestion-dni" name="dni" etiqueta="DNI" defaultValue={recuperar?.dni ?? undefined} readOnly={Boolean(recuperar)} inputMode="numeric" pattern="[0-9]{8}" required />}
@@ -507,6 +519,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
           vacio={ciclosOpciones.length === 1 ? undefined : 'Selecciona un ciclo'}
           inicial={ciclosOpciones.length === 1 ? ciclosOpciones[0].valor : undefined} requerido />
       </>}
+      {controla && rol === 'DOCENTE' && general && <Selector nombre="cursoPrincipalId" etiqueta="Curso principal" opciones={(cursos ?? []).map(c => ({ valor: c.id, texto: c.nombre }))} vacio="Selecciona un curso" requerido />}
       {seccion === 'ciclos' && <>
         <Campo id="gestion-inicio" name="iniciaEl" etiqueta="Fecha de inicio" type="date" required />
         <Campo id="gestion-fin" name="terminaEl" etiqueta="Fecha de fin" type="date" required />

@@ -30,6 +30,7 @@ import { RegistrarAdministradorSedeUseCase } from './aplicacion/registrar-admini
 import { ListarSedesUseCase } from './aplicacion/listar-sedes.use-case';
 import { CrearSedeUseCase } from './aplicacion/crear-sede.use-case';
 import { ConsultarUsuarioUseCase } from './aplicacion/consultar-usuario.use-case';
+import type { CatalogoCursosPort } from './aplicacion/catalogo-cursos.port';
 import { ServicioConsultaUsuarios } from './aplicacion/consultar-usuario.port';
 import { UsuarioController } from './presentacion/usuario.controller';
 import { MiddlewareAutenticacion } from './presentacion/autenticacion.middleware';
@@ -71,6 +72,7 @@ export interface ConfigModuloUsuarios {
  * Conecta casos de uso, repositorios y adaptadores mediante inyección de dependencias.
  */
 export class UsuariosModule {
+  private existeCursoOficial: CatalogoCursosPort['existeCursoOficial'] = async () => false;
   public readonly prepararCargaMasiva: PrepararCargaMasivaUseCase;
   public readonly consumidorCargaMasiva: RabbitmqCargaMasivaWorker;
   public readonly router: Router;
@@ -138,7 +140,8 @@ export class UsuariosModule {
     };
     this.registrarDocenteUseCase = new RegistrarDocenteUseCase(
       usuarioRepo,
-      generadorCredenciales
+      generadorCredenciales,
+      { existeCursoOficial: id => this.existeCursoOficial(id) },
     );
     this.iniciarSesionUseCase = new IniciarSesionUseCase(
       usuarioRepo,
@@ -218,5 +221,10 @@ export class UsuariosModule {
       maxMb,
       new ListarCargasMasivasUseCase(cargas.listar.bind(cargas)),
     ));
+  }
+
+  /** Conecta el puerto público de catálogo que expone Banco de Preguntas desde la composición raíz. */
+  public conectarCatalogoCursos(catalogo: CatalogoCursosPort): void {
+    this.existeCursoOficial = id => catalogo.existeCursoOficial(id);
   }
 }

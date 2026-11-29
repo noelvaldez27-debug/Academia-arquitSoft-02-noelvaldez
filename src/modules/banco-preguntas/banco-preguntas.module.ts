@@ -32,6 +32,7 @@ export class BancoPreguntasModule {
   readonly simulacros: ConsultaSimulacros;
   readonly clavesSimulacro: ConsultaClavesSimulacro;
   readonly cursosAsignados: (docenteId: string) => Promise<string[]>;
+  readonly existeCursoOficial: (cursoId: string) => Promise<boolean>;
   readonly existeSimulacro: (id: string) => Promise<boolean>;
   private readonly repositorios: RepositoriosBanco;
 
@@ -44,7 +45,9 @@ export class BancoPreguntasModule {
     const { preguntas, separatas } = this.repositorios;
     this.existeSimulacro = async id => Boolean(await preguntas.buscarSimulacro(id));
     this.rutas = crearRutasPreguntas(new GestionarPreguntasUseCase(preguntas, randomUUID), auth);
-    this.rutas.use(crearRutasCatalogos(new ConsultarCatalogosBanco(crearCatalogosBanco(pool, cacheConsultas))));
+    const catalogos = crearCatalogosBanco(pool, cacheConsultas);
+    this.existeCursoOficial = id => catalogos.existeCursoOficial(id);
+    this.rutas.use(crearRutasCatalogos(new ConsultarCatalogosBanco(catalogos)));
     const asignaciones = new PostgresAsignacionesDocentes(pool);
     this.cursosAsignados = id => asignaciones.porDocente(id);
     this.rutas.use(crearRutasTemas(new GestionarTemasUseCase(

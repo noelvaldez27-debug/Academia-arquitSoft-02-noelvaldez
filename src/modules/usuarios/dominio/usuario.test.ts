@@ -79,6 +79,7 @@ describe('Entidad Usuario', () => {
         dni: '87654321',
         correo: '87654321@sofia.edu',
         passwordHash: 'hash_456',
+        cursoPrincipalId: 'curso-sintetico',
       });
 
       expect(docente.rol).toBe(RolUsuario.Docente);
