@@ -58,7 +58,7 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
   const [busqueda, buscar] = useState('');
   const [termino, aplicarBusqueda] = useState('');
   const [pagina, cambiarPagina] = useState(1);
-  const [limite, cambiarLimite] = useState(25);
+  const [limite, cambiarLimite] = useState(15);
   const [carreraFiltro, cambiarCarreraFiltro] = useState('');
   const [cicloFiltro, cambiarCicloFiltro] = useState('');
   const [estadoFiltro, cambiarEstadoFiltro] = useState('');
@@ -220,7 +220,7 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
     {exito && <Estado>{exito}</Estado>}
     {!sedes && !error && <Estado tipo="carga">Cargando catálogos…</Estado>}
     {controla && <>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {general && <Selector nombre="rol" etiqueta="Tipo de usuario" opciones={opciones} valor={rol} onChange={v => actualizarFiltro(() => { cambiarRol(v); cambiarArchivados(false); cambiarRecuperacion(undefined); })} />}
         {general && <Selector nombre="filtroSede" etiqueta="Sede" opciones={sedesOpciones} vacio="Todas las sedes" valor={sede} onChange={v => actualizarFiltro(() => cambiarSede(v))} />}
         {estudiantes && <>
@@ -228,7 +228,7 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
           <Selector nombre="filtroCiclo" etiqueta="Ciclo académico" opciones={(opcionesEstudiantes?.ciclos ?? []).map(v => ({ valor: v.id, texto: v.nombre }))} vacio="Todos los ciclos" valor={cicloFiltro} onChange={v => actualizarFiltro(() => cambiarCicloFiltro(v))} />
           <Selector nombre="filtroEstado" etiqueta="Estado" opciones={[{ valor: 'ACTIVO', texto: 'Activo' }, { valor: 'ARCHIVADO', texto: 'Archivado' }, { valor: 'INACTIVO', texto: 'Inactivo' }]} vacio="Todos los estados" valor={estadoFiltro} onChange={v => actualizarFiltro(() => { cambiarEstadoFiltro(v); cambiarArchivados(v === 'ARCHIVADO'); })} />
           <label className="flex items-center gap-2"><input type="checkbox" checked={archivados} onChange={e => actualizarFiltro(() => { cambiarArchivados(e.currentTarget.checked); cambiarEstadoFiltro(e.currentTarget.checked ? 'ARCHIVADO' : ''); })} /> Solo archivados</label>
-          <Selector nombre="limite" etiqueta="Registros por página" opciones={[10, 25, 50, 100].map(n => ({ valor: String(n), texto: String(n) }))} valor={String(limite)} onChange={v => actualizarFiltro(() => cambiarLimite(Number(v)))} />
+          <Selector nombre="limite" etiqueta="Registros por página" opciones={[10, 15, 25, 50, 100].map(n => ({ valor: String(n), texto: String(n) }))} valor={String(limite)} onChange={v => actualizarFiltro(() => cambiarLimite(Number(v)))} />
           {!general && <p className="self-center text-sm text-slate-600">Sede asignada: {sedesVisibles[0]?.nombre ?? '—'}</p>}
         </>}
       </div>
@@ -239,9 +239,9 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
       {!datos && !error && <Estado tipo="carga">Cargando usuarios…</Estado>}
       {datos && datos.usuarios.length === 0 && <Estado>No hay usuarios para estos filtros.</Estado>}
       {datos && datos.usuarios.length > 0 && <>
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white" tabIndex={0} role="region" aria-label="Listado de usuarios">
-          <table className="w-full text-left text-sm">
-            <thead className="sticky top-0 bg-slate-100"><tr>{estudiantes && <th scope="col" className="p-3"><input type="checkbox" aria-label="Seleccionar estudiantes activos de esta página" checked={datos.usuarios.filter(u => u.activo).length > 0 && datos.usuarios.filter(u => u.activo).every(u => seleccion.includes(u.id))} onChange={e => seleccionarPagina(e.currentTarget.checked ? [...seleccion, ...datos.usuarios.filter(u => u.activo).map(u => u.id)] : seleccion.filter(id => !datos.usuarios.some(u => u.id === id)))} /></th>}<th scope="col" className="p-3">N.º</th><th scope="col" className="p-3">Nombre</th><th scope="col" className="p-3">Estado</th><th scope="col" className="p-3">Detalles</th></tr></thead>
+        <div className="max-h-[min(65vh,42rem)] overflow-auto rounded-xl border border-slate-200 bg-white" tabIndex={0} role="region" aria-label="Listado de usuarios">
+          <table className="w-full min-w-[48rem] text-left text-sm">
+            <thead className="sticky top-0 z-10 bg-slate-100"><tr>{estudiantes && <th scope="col" className="p-3"><input type="checkbox" aria-label="Seleccionar estudiantes activos de esta página" checked={datos.usuarios.filter(u => u.activo).length > 0 && datos.usuarios.filter(u => u.activo).every(u => seleccion.includes(u.id))} onChange={e => seleccionarPagina(e.currentTarget.checked ? [...seleccion, ...datos.usuarios.filter(u => u.activo).map(u => u.id)] : seleccion.filter(id => !datos.usuarios.some(u => u.id === id)))} /></th>}<th scope="col" className="p-3">N.º</th><th scope="col" className="p-3">Nombre</th><th scope="col" className="p-3">Estado</th><th scope="col" className="p-3">Detalles</th></tr></thead>
             <tbody>{datos.usuarios.map(u => <tr key={u.id} className="border-t border-slate-200">
               {estudiantes && <td className="p-3"><input type="checkbox" aria-label={'Seleccionar a ' + u.nombre} disabled={!u.activo} checked={seleccion.includes(u.id)} onChange={e => seleccionar(e.currentTarget.checked ? [...seleccion, u.id] : seleccion.filter(id => id !== u.id))} /></td>}
               <td className="p-3">{(datos.pagina - 1) * datos.limite + datos.usuarios.indexOf(u) + 1}</td>

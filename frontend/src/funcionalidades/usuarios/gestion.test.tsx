@@ -20,7 +20,7 @@ beforeEach(() => {
     if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Sede sintética' }];
     if (ruta === '/api/usuarios/ciclos') return [];
     if (ruta.startsWith('/api/usuarios/estudiantes/opciones')) return { carreras: ['MEDICINA'], ciclos: [] };
-    if (ruta.startsWith('/api/usuarios?')) return { usuarios: [{ ...estudiante, condicion: 'MATRICULADO', estado: 'ACTIVO', ciclos: [] }], total: 1, pagina: 1, limite: 25 };
+    if (ruta.startsWith('/api/usuarios?')) return { usuarios: [{ ...estudiante, condicion: 'MATRICULADO', estado: 'ACTIVO', ciclos: [] }], total: 1, pagina: 1, limite: 15 };
     if (ruta.startsWith('/api/usuarios/estudiantes/21/credenciales/historial')) return {
       estado: { cambioObligatorio: false, venceEn: null }, eventos: [], paginacion: { pagina: 1, limite: 20, total: 0 },
     };
@@ -42,6 +42,13 @@ it('consulta historial vacío y muestra una sola vez el secreto tras confirmar i
     return respuestaNormal?.(ruta, opciones);
   });
   render(<GestionUsuarios seccion="estudiantes" />);
+  const tabla = await screen.findByRole('region', { name: 'Listado de usuarios' });
+  const limite = screen.getByLabelText('Registros por página') as HTMLSelectElement;
+  expect(limite).toHaveValue('15');
+  expect(Array.from(limite.options, opcion => opcion.value)).toEqual(['10', '15', '25', '50', '100']);
+  expect(tabla).toHaveClass('max-h-[min(65vh,42rem)]', 'overflow-auto');
+  expect(tabla.querySelector('thead')).toHaveClass('sticky', 'top-0');
+  expect(tabla.nextElementSibling).toContainElement(screen.getByText(/Mostrando 1–1 de 1 registros/));
   await usuario.click(await screen.findByRole('button', { name: 'Detalles' }));
   const detalle = screen.getByRole('dialog', { name: 'Detalles del estudiante' });
   const abrirHistorial = within(detalle).getByRole('button', { name: 'Historial de credenciales' });

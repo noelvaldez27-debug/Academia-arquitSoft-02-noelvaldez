@@ -151,16 +151,19 @@ it('busca en el servidor y archiva únicamente la selección confirmada', async 
     if (ruta.endsWith('/estudiantes/opciones')) return { carreras: ['INGENIERÍA'], ciclos: [] };
     if (ruta.endsWith('/archivar')) { archivado = true; return { archivados: 1 }; }
     const encontrados = ruta.includes('q=Alumno') && !archivado ? [alumno] : [];
-    return { usuarios: encontrados, pagina: 1, limite: 25, total: encontrados.length };
+    return { usuarios: encontrados, pagina: 1, limite: 15, total: encontrados.length };
   });
   montar('/acceso');
   const usuario = await ingresar();
   await usuario.click(within(await screen.findByRole('navigation')).getByRole('link', { name: 'Estudiantes' }));
   expect(await screen.findByText('No hay usuarios para estos filtros.')).toBeVisible();
+  const limite = screen.getByLabelText('Registros por página') as HTMLSelectElement;
+  expect(limite).toHaveValue('15');
+  expect(Array.from(limite.options, opcion => opcion.value)).toEqual(['10', '15', '25', '50', '100']);
   await usuario.type(screen.getByLabelText('Buscar por nombre, DNI o correo'), 'Alumno');
   expect(await screen.findByText(alumno.nombre)).toBeVisible();
   const consultas = api.mock.calls.filter(([ruta]) => ruta.includes('q='));
-  expect(consultas).toEqual([['/api/usuarios?rol=POSTULANTE&pagina=1&limite=25&q=Alumno', expect.anything()]]);
+  expect(consultas).toEqual([['/api/usuarios?rol=POSTULANTE&pagina=1&limite=15&q=Alumno', expect.anything()]]);
   await usuario.click(screen.getByRole('checkbox', { name: 'Seleccionar a Alumno sintético' }));
   await usuario.click(screen.getByRole('button', { name: /Archivar seleccionados/ }));
   expect(archivado).toBe(false);
@@ -293,7 +296,7 @@ it('limita la gestión a su sede y conserva el historial ante un archivado recha
     if (ruta.endsWith('/estudiantes/opciones')) return { carreras: ['INGENIERÍA'], ciclos: [] };
     if (ruta.includes('/api/usuarios?')) return { usuarios: [{ id: 'p1', nombre: 'Estudiante sintético', dni: null,
       correo: 'estudiante@example.test', rol: 'POSTULANTE', activo: true, sedeId: '2', carrera: 'Ingeniería' }],
-    total: 1, pagina: 1, limite: 25 };
+    total: 1, pagina: 1, limite: 15 };
   });
   montar('/acceso');
   const usuario = await ingresar();

@@ -626,8 +626,8 @@ export const especificacionOpenApi = {
             name: 'limite',
             in: 'query',
             required: false,
-            schema: { type: 'integer', default: 25, minimum: 1, maximum: 100 },
-            description: 'Cantidad de elementos por página (máximo 100; 25 para postulantes, 20 para otros roles)',
+            schema: { type: 'integer', default: 15, minimum: 1, maximum: 100 },
+            description: 'Cantidad de elementos por página (máximo 100; 15 para postulantes, 20 para otros roles)',
           },
         ],
         responses: {

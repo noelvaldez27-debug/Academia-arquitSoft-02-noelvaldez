@@ -30,7 +30,7 @@ test('consulta credenciales y restablece la clave una sola vez con identidad con
         passwordTemporal: 'clave-temporal-ficticia', venceEn: '2030-01-02T03:04:05Z',
       } });
     }
-    if (route.request().method() === 'GET') return route.fulfill({ json: { usuarios: [estudiante], total: 1, pagina: 1, limite: 25 } });
+    if (route.request().method() === 'GET') return route.fulfill({ json: { usuarios: [estudiante], total: 1, pagina: 1, limite: 15 } });
     return route.fulfill({ status: 204 });
   });
 
@@ -100,7 +100,7 @@ test('el administrador de sede registra, cambia condición y archiva en su sede'
     }
     expect(url.searchParams.get('rol')).toBe('POSTULANTE');
     const mostrar = registrado && (archivado === (url.searchParams.get('estado') === 'ARCHIVADO'));
-    return route.fulfill({ json: { usuarios: mostrar ? [{ ...alumno, activo: !archivado, estado: archivado ? 'ARCHIVADO' : 'ACTIVO' }] : [], total: mostrar ? 1 : 0, pagina: 1, limite: 25 } });
+    return route.fulfill({ json: { usuarios: mostrar ? [{ ...alumno, activo: !archivado, estado: archivado ? 'ARCHIVADO' : 'ACTIVO' }] : [], total: mostrar ? 1 : 0, pagina: 1, limite: 15 } });
   });
   await page.goto('/acceso');
   await page.getByLabel('Correo institucional').fill('sede@example.test');

@@ -123,7 +123,7 @@ describe('Caso de Uso: Listar Usuarios (RF23, CA-U10)', () => {
       usuarios: [resumir(usuarioPostulanteHana)],
       total: 1,
       pagina: 1,
-      limite: 25,
+      limite: 15,
     });
 
     const resultado = await useCase.ejecutar({
@@ -139,7 +139,7 @@ describe('Caso de Uso: Listar Usuarios (RF23, CA-U10)', () => {
       rol: RolUsuario.Postulante,
       sedeId: '1',
       pagina: 1,
-      limite: 25,
+      limite: 15,
     });
     expect(resultado.usuarios[0].sedeId).toBe('1');
   });

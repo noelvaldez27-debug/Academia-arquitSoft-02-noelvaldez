@@ -344,10 +344,28 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
     expect(query.mock.calls[0][0]).toContain('SELECT COUNT(*)');
     expect(query.mock.calls[0][0]).toContain('EXISTS (SELECT 1 FROM postulantes_ciclo');
     expect(query.mock.calls[0][1]).toEqual(['POSTULANTE', 2, 'Ficticio', 'MEDICINA', '11111111-1111-4111-8111-111111111111']);
-    expect(query.mock.calls[1][0]).toContain('ORDER BY u.id ASC LIMIT $6 OFFSET $7');
+    expect(query.mock.calls[1][0]).toContain('ORDER BY UPPER(BTRIM(u.nombre)) ASC, u.id ASC LIMIT $6 OFFSET $7');
     expect(query.mock.calls[1][1]).toEqual(['POSTULANTE', 2, 'Ficticio', 'MEDICINA', '11111111-1111-4111-8111-111111111111', 25, 1975]);
     expect(resultado).toMatchObject({ total: 2000, pagina: 80, limite: 25 });
     expect(resultado.usuarios).toHaveLength(25);
+  });
+
+  it('usa 15 por defecto y orden alfabético estable en el padrón antes de paginar', async () => {
+    const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '2' }] }).mockResolvedValueOnce({ rows: [] });
+    const repo = new PostgresUsuarioRepository({ query });
+    const resultado = await repo.listar({ rol: RolUsuario.Postulante });
+
+    expect(query.mock.calls[0][1]).toEqual(['POSTULANTE']);
+    expect(query.mock.calls[1][0]).toContain('ORDER BY UPPER(BTRIM(u.nombre)) ASC, u.id ASC LIMIT $2 OFFSET $3');
+    expect(query.mock.calls[1][1]).toEqual(['POSTULANTE', 15, 0]);
+    expect(resultado.limite).toBe(15);
+  });
+
+  it('mantiene orden por ID para listados que no son el padrón de estudiantes', async () => {
+    const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '0' }] }).mockResolvedValueOnce({ rows: [] });
+    await new PostgresUsuarioRepository({ query }).listar({ rol: RolUsuario.Docente });
+    expect(query.mock.calls[1][0]).toContain('ORDER BY u.id ASC LIMIT $2 OFFSET $3');
+    expect(query.mock.calls[1][1]).toEqual(['DOCENTE', 20, 0]);
   });
 
   it('clasifica estado con membresía vigente y no etiqueta una recuperación posterior como archivada', async () => {

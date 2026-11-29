@@ -232,7 +232,7 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
 
   public async listar(filtros?: FiltrosListadoUsuarios): Promise<ResultadoPaginadoUsuarios> {
     const pagina = Math.max(1, filtros?.pagina || 1);
-    const limitePredeterminado = filtros?.rol === RolUsuario.Postulante ? 25 : 20;
+    const limitePredeterminado = filtros?.rol === RolUsuario.Postulante ? 15 : 20;
     const limite = Math.min(100, Math.max(1, filtros?.limite || limitePredeterminado));
     const auditoria = `LEFT JOIN LATERAL (
       SELECT operacion, creada_en FROM auditoria_postulantes ap
@@ -299,6 +299,9 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
     const limitIdx = queryParams.length;
     queryParams.push(offset);
     const offsetIdx = queryParams.length;
+    const orden = filtros?.rol === RolUsuario.Postulante
+      ? 'UPPER(BTRIM(u.nombre)) ASC, u.id ASC'
+      : 'u.id ASC';
 
     const selectSql = `SELECT u.id, u.nombre, u.dni, u.correo, u.rol, u.activo, u.sede_id::text AS "sedeId",
                  u.carrera, u.condicion, u.alcance_administrador,
@@ -311,7 +314,7 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
                    FROM postulantes_ciclo pc JOIN ciclos_academicos ca ON ca.id = pc.ciclo_id
                    WHERE pc.postulante_id = u.id), '[]'::json) AS ciclos
                FROM usuarios u ${auditoria}${whereSql}
-               ORDER BY u.id ASC LIMIT $${limitIdx} OFFSET $${offsetIdx};`;
+               ORDER BY ${orden} LIMIT $${limitIdx} OFFSET $${offsetIdx};`;
 
     const res = await this.pool.query<UsuarioListado>(selectSql, queryParams);
     return {
