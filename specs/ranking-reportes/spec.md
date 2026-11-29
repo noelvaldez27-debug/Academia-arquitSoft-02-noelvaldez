@@ -42,6 +42,10 @@ El cálculo corre en segundo plano mediante RabbitMQ (RC06 y ADR-004). El worker
 - **CA-RR03 y CA-RR04.** El administrador general gestiona la relación muchos a muchos entre docentes y cursos existentes. Las asignaciones preexistentes requieren evidencia verificable. Cada docente accede solo a agregados de sus cursos asignados. La autoría de separatas sigue sus propias reglas.
 - La aclaración sobre área resuelve la discrepancia señalada con el C3 anterior. El texto C4 nivel 3 del repositorio ya coincide con RF10.
 
+### Aclaración aprobada posterior sobre condición académica
+
+La regla anterior de asignación explícita de condición en altas queda como historial de la decisión y es sustituida por HU27/RF33 y CA-U24: la membresía válida deriva MATRICULADO; las condiciones explícitas históricas, como LIBRE, se conservan. Ranking y reportes consumen las dimensiones congeladas en los intentos y no recalculan ni reescriben datos históricos. Para cuentas sin evidencia, la condición permanece no determinada.
+
 ## Evidencia local
 
 ### Revisión de docentes con múltiples sedes

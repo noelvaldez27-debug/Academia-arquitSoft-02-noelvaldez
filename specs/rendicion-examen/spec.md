@@ -35,6 +35,8 @@ Una membresía válida a ciclo abierto determina MATRICULADO para las nuevas alt
 
 - **CA-RE07:** alta, recuperación y vínculo idempotente en ciclo abierto producen un único miembro elegible. La instantánea usa MATRICULADO si el vínculo válido lo prueba y `condicion` es nula; conserva LIBRE/MATRICULADO explícitos y nunca cambia un intento iniciado.
 
+La lectura del padrón por ciclo conserva la condición explícita de la cuenta. Si esta es nula, la membresía activa al ciclo que se congela constituye evidencia para snapshot MATRICULADO. La corrección no actualiza snapshots de intentos existentes.
+
 ## Consulta de simulacros para el cliente web
 
 GET /api/v1/examenes/simulacros enumera intentos propios y simulacros nuevos cuyo padrón contiene al postulante, con vínculo vigente al ciclo y sin cierre general solicitado. Los simulacros legados sin padrón aparecen cuando hay un intento propio. El listado no inicia el intento, no obtiene preguntas ni claves y no sustituye las verificaciones de POST /iniciar.
