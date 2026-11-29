@@ -14,7 +14,7 @@ El módulo registra usuarios (postulantes, docentes y administradores), genera s
 - **Administrador de sede:** varios por sede, con alcance solo sobre su sede. Registra estudiantes de su sede (de uno en uno o con Excel), lista los estudiantes de su sede, desactiva y reactiva estudiantes de su sede, y cambia su propio correo y contraseña. No ve ni modifica a nadie de otra sede, ni registra docentes, ni crea cuentas de administrador.
 
 ## Datos del usuario
-- Postulantes: nombre, DNI (8 dígitos numéricos), sede y carrera. El correo y la contraseña inicial se generan a partir del DNI.
+- Postulantes: nombre, DNI (8 dígitos numéricos), sede y carrera. El correo se genera a partir del DNI. La política vigente de contraseña inicial se especifica en la ampliación de credenciales de estudiantes.
 - Docentes: nombre y DNI. El correo y la contraseña inicial se generan a partir del DNI. No pertenecen a una sede.
 - Administradores: nombre, correo y contraseña inicial definidos por quien crea la cuenta. El administrador de sede tiene además una sede; el administrador general no tiene sede.
 - Carrera: texto que el sistema normaliza (sin espacios sobrantes y en mayúsculas), para que «Medicina» y «medicina» sean la misma carrera.
@@ -126,7 +126,7 @@ Formato: Dado / Cuando / Entonces.
 
 ## Limitaciones conocidas
 - El registro individual y la carga masiva se rigen por los requisitos documentados, que no establecen un tope de estudiantes por sede.
-- La contraseña inicial de postulantes y docentes es su DNI, que no es un dato secreto. Es consecuencia de RF02, RF19 y RC09, y de que el cambio de contraseña es opcional.
+- Historial: la especificación original de la contraseña inicial igual al DNI se conserva en RF02/CA-U02. La ampliación aprobada de credenciales determina la política vigente para postulantes; la regla de docentes se mantiene. El cambio voluntario sigue disponible desde Mi cuenta.
 - Cambiar la contraseña no cierra las sesiones ya abiertas: un JWT vigente sigue funcionando hasta que venza. Solo la desactivación del usuario se aplica de inmediato.
 - No hay recuperación de contraseña olvidada.
 - Comprobar en cada petición que el usuario siga activo implica una consulta a PostgreSQL por petición. Si afecta a las pruebas de carga, se puede guardar ese dato en Redis por un tiempo corto.
@@ -141,7 +141,7 @@ Formato: Dado / Cuando / Entonces.
 
 ## Ampliación aprobada para ciclos
 
-CA-U13 distingue importación normal (omite todo DNI existente) y nuevo ciclo explícito (omite activos y puede recuperar archivados autorizados). Ambas modalidades conservan la validación por fila y sede. CA-U02 y CA-U08 adoptan emisión provisional aleatoria, expiración y cambio obligatorio para postulantes que reciben nueva credencial. CA-U11 requiere invalidación permanente de JWT anteriores al archivado. La entrega masiva se reserva al administrador responsable mediante Excel temporal de un solo uso. Los criterios detallados CA-VS01–04 se encuentran en la [SDD de validación](../validacion-sprint-2/spec.md).
+Historial de decisión: CA-U13 había distinguido importación normal (omite todo DNI existente) y nuevo ciclo explícito (omite activos y puede recuperar archivados autorizados). La ampliación posterior de ciclo de esta especificación sustituyó ese selector para nuevas solicitudes: ahora toda importación elige un ciclo destino y clasifica de forma automática. Se conserva la semántica almacenada de cargas antiguas. CA-U11 requiere invalidación permanente de JWT anteriores al archivado. La entrega masiva se reserva al administrador responsable mediante Excel temporal de un solo uso. Los criterios detallados CA-VS01–04 se encuentran en la [SDD de validación](../validacion-sprint-2/spec.md).
 
 ## Ampliación aprobada: tolerancia de formato para Excel
 
@@ -161,7 +161,9 @@ Esta ampliación sustituye para las nuevas solicitudes la selección entre “so
 
 ## Ampliación aprobada: credenciales de estudiantes
 
-Esta decisión posterior modifica para postulantes la regla provisional de cambio obligatorio inicial de CA-U02/CA-U08 y la recuperación que emitía credenciales nuevas descrita en CA-VS01–04; las reglas de docentes y administradores permanecen vigentes. La contraseña inicial de estudiantes será aleatoria criptográfica y almacenada con bcrypt por defecto; una variable explícita permite usar el DNI solo con `NODE_ENV=test` o `development`, nunca en otros entornos. La opción está apagada por defecto y se usa exclusivamente con datos sintéticos. El DNI no se completa ni modifica. Una nueva contraseña inicial no exige cambio ni caduca; su entrega administrativa de un solo uso mantiene el plazo vigente de 24 horas. El estudiante puede cambiarla desde Mi cuenta.
+Esta decisión posterior modifica para postulantes la regla provisional de cambio obligatorio inicial de CA-U02/CA-U08 y la recuperación que emitía credenciales nuevas descrita en CA-VS01–04; las reglas de docentes y administradores permanecen vigentes. La contraseña inicial de estudiantes será aleatoria criptográfica y almacenada con bcrypt por defecto; una variable explícita permite usar el DNI solo con `NODE_ENV=test` o `development`, nunca en otros entornos. La opción está apagada por defecto y se usa exclusivamente con datos sintéticos. El DNI no se completa ni modifica. Una nueva contraseña inicial no exige cambio ni caduca; su entrega administrativa de un solo uso mantiene el plazo vigente de 24 horas. El cambio desde Mi cuenta es voluntario y requiere la contraseña actual. Tras el restablecimiento administrativo, la contraseña temporal vence a las 24 horas y el cambio es obligatorio antes de entrar al panel. Las credenciales provisionales antiguas con cambio obligatorio pendiente conservan esa condición hasta resolverla.
+
+Política vigente: el estudiante cambia voluntariamente su contraseña desde Mi cuenta con su contraseña actual; esta acción no implica caducidad ni bloqueo de acceso. Después de un restablecimiento administrativo, la contraseña temporal vence en 24 horas y el sistema exige cambiarla al iniciar sesión. Las credenciales provisionales antiguas con cambio obligatorio pendiente conservan ese requisito hasta resolverse. Una nueva contraseña inicial emitida con el alta no obliga a cambiarla.
 
 La migración añade un estado independiente de cambio obligatorio y marca como pendientes las credenciales que ya tenían `password_provisional_hasta`, conservando su expiración. No se limpian esos pendientes por defecto ni se inventan eventos de auditoría anteriores. Una recuperación académica elegible conserva el hash, la expiración y el estado obligatorio existentes, revoca sesiones antiguas y no asigna otra contraseña. Si perdió acceso, el administrador puede restablecerla.
 
@@ -179,7 +181,7 @@ Trazabilidad aditiva: HU23/HU24 → RF27/RF28 y AC09 → CA-U15–CA-U18 → tar
 - El GET paginado de usuarios aplica en PostgreSQL q (nombre, DNI o correo), sede, carrera, ciclo y estado antes de contar y paginar; el orden por identificador es estable. La respuesta no excede el límite solicitado e informa página, límite, total exacto y datos solamente del alcance autenticado.
 - La interfaz ofrece 10, 25, 50 y 100, con 25 por defecto para estudiantes, navegación primera/anterior/números cercanos/siguiente/última y salto a página. Muestra rango visible y total; filtros o tamaño modificados vuelven a página 1, limpian selección y no disparan consultas redundantes. Si baja el total, la página se corrige a la última válida.
 - El Administrador general puede filtrar sede; el Administrador de sede no recibe selector de sede, ve su sede asignada y el servidor impone su sede autenticada en resultados, conteos, búsqueda, opciones y cualquier parámetro manipulado.
-- Estado se deriva de los datos existentes: ACTIVO; ARCHIVADO cuando la última operación de auditoría académica es ARCHIVADO; INACTIVO para una cuenta no activa sin ese último evento. Carrera y ciclo proceden de registros existentes. La búsqueda y filtros son combinables y limpiables.
+- Estado se deriva de la cuenta, membresías y auditoría existentes: ACTIVO cuando la cuenta está activa y tiene una membresía vigente; ARCHIVADO cuando está desactivada y su última operación pertinente es ARCHIVADO, sin recuperación o vínculo posterior; INACTIVO para los demás casos sin membresía vigente. Carrera y ciclo proceden de registros existentes. La búsqueda y filtros son combinables y limpiables.
 - En una prueba funcional con 2,000 estudiantes sintéticos, consultas paginadas devuelven solo la página pedida y conteos correctos por filtros y alcance. Esto no es una prueba de carga ni una afirmación de concurrencia.
 
 ### CA-U16 Tabla compacta y detalle (HU24, RF27/RF28, RC15, AC09)
@@ -195,5 +197,10 @@ Trazabilidad aditiva: HU23/HU24 → RF27/RF28 y AC09 → CA-U15–CA-U18 → tar
 
 ### CA-U18 Archivado de estudiantes (HU16/HU18/HU24, RF20/RF24/RF28, RC15/RC16)
 - Archivado individual desde Detalles y masivo requieren confirmación. La selección masiva se limita a la página visible, indica el número, y se limpia al cambiar página o filtros. Reglas de ciclo/intent activo, permisos y archivado lógico existentes permanecen; no se hace borrado físico.
+
+### Resultado de implementación de tareas 37–41 y F1.4/F1.5
+- El alcance de Administrador de sede se deriva solo del principal autenticado; falta de alcance o sede asignada se deniega. Administrador general conserva la consulta global. Búsqueda, total, conteo y opciones comparten el ámbito de sede en PostgreSQL central.
+- La pantalla del padrón ofrece selección, correlativo, nombre, estado y Detalles; tamaños 10/25/50/100, 25 por defecto, filtros y navegación. Acciones sensibles se alojan en ventanas accesibles desde el detalle o su confirmación.
+- Datos de prueba son sintéticos; la prueba de 2,000 filas es un fixture funcional de repositorio, no una carga. Las verificaciones HTTP/OpenAPI que necesitan abrir socket no fueron ejecutables en el entorno local por EACCES.
 
 El diseño conserva la base central PostgreSQL y las restricciones del backend autenticado. Las opciones dinámicas se derivan del catálogo/estudiantes existentes; no se introduce catálogo de carreras ni una edición nueva de datos personales.

@@ -16,8 +16,8 @@
 - [x] F1.3. Implementar Excel normal y de nuevo ciclo, estados por fila y entregas temporales. Verificar test de un uso y recuperación de ID e historial.
 
 - [x] F1.C. Consolidar búsqueda PostgreSQL y pruebas web, revisar historial saliente e incorporar frontend a CI. Publicar y verificar CI antes de la Fase 2.
-- [ ] F1.4. Compactar y paginar el padrón de estudiantes desde PostgreSQL con filtros combinables y alcance de sede; 25 por defecto y tamaños 10/25/50/100. Trazabilidad: HU23, RF27, CA-U15/16.
-- [ ] F1.5. Usar diálogos accesibles para detalles, registro, restablecimiento, historial y archivo; conservar el conjunto actual de acciones y reglas. Trazabilidad: HU24, RF28, CA-U16–U18.
+- [x] F1.4. Compactar y paginar el padrón de estudiantes desde PostgreSQL con filtros combinables y alcance de sede; 25 por defecto y tamaños 10/25/50/100. Trazabilidad: HU23, RF27, CA-U15/16.
+- [x] F1.5. Usar diálogos accesibles para detalles, registro, restablecimiento, historial y archivo; conservar el conjunto actual de acciones y reglas. Trazabilidad: HU24, RF28, CA-U16–U18.
 
 ## Fase 2 · Banco de Preguntas (depende de F1)
 

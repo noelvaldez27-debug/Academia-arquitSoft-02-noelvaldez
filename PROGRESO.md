@@ -10,14 +10,14 @@
 | # | Módulo | Estado |
 | --- | --- | --- |
 | 0 | Base del proyecto (Dockerfile, docker-compose, .env.example, CI con Jest) | terminado |
-| 1 | Gestión de Usuarios | en curso (29 de 29 tareas SDD; Sprint 2 abierto) |
+| 1 | Gestión de Usuarios | en curso (tareas 37–41 implementadas; Sprint 2 abierto) |
 | 2 | Banco de Preguntas | terminado (12 de 12 tareas) |
 | 3 | Rendición de Examen | terminado (10 de 10 tareas) |
 | 4 | Procesamiento de Resultados | terminado (9 de 9 tareas) |
 | 5 | Ranking y Reportes | terminado (9 de 9 tareas) |
 | 6 | Analítica del Estudiante | terminado (8 de 8 tareas) |
 | - | Validación de carga k6 | 3 VU conformes, 50 VU con incumplimiento; tarea 8 abierta |
-| - | Aplicación web (`frontend/`, React + Tailwind) | Sprint 2, Fases 0 a 3 completas; Fase 4 pendiente de autorización |
+| - | Aplicación web (`frontend/`, React + Tailwind) | F1.4/F1.5 implementadas y validadas localmente; Sprint 2 abierto |
 
 ## Decisiones ya tomadas (no reabrir sin avisar al usuario)
 - Nadie se registra solo: las cuentas las crea siempre un administrador (RC09)
@@ -235,3 +235,11 @@ CI #62 falló únicamente en Playwright frontend: `getByLabel('Contraseña')` co
 La revisión focalizada confirmó que F1.C ya busca en PostgreSQL y ordena por ID, pero el panel de estudiantes ofrece tamaño 20, filtros incompletos y acciones/formularios dentro de cada fila o al final de la página. El ciclo está en `postulantes_ciclo`, la condición en usuarios y el archivado ya tiene auditoría; una sola instancia PostgreSQL central sirve todas las sedes. No existe edición aprobada para identidad; se conservará solo la edición actual de condición. No se tocaron datos locales.
 
 Registradas sin alterar requisitos originales las adiciones HU23/HU24, RF27/RF28, AC09 y CA-U15–U18. Tarea SDD 36/F1 documental completada. F1.4/F1.5 y tareas de Usuarios 37–41 pendientes en `specs/frontend/tasks.md` y `specs/usuarios/tasks.md`. Siguiente paso exacto: implementar tarea 37 con filtros/paginación/restricción y conteo en PostgreSQL, metadatos reales autorizados, OpenAPI y prueba funcional sintética de 2,000 estudiantes; no tocar la BD local.
+
+### Tareas SDD 37–41 y F1.4/F1.5
+
+Implementados listado PostgreSQL con búsqueda, carrera, ciclo, sede, estado derivado de membresías/auditoría, total y página estable; opciones de filtro autorizadas en `GET /api/usuarios/estudiantes/opciones`; OpenAPI actualizado. El alcance de AS se fuerza desde la identidad autenticada; AG mantiene alcance global. La interfaz usa tabla compacta, tamaño 10/25/50/100, filtros, navegación y ventanas para detalle, registro, credenciales, historial y archivado. Actualizados el inventario y las especificaciones: modalidades Excel históricas frente a la selección de ciclo actual; política de contraseña inicial, voluntaria y temporal obligatoria; notas Sprint 2.
+
+Validaciones locales finales: backend Jest focalizado 32 pruebas en 4 suites aprobadas y `npm run build` aprobado. Frontend Jest focalizado 1 prueba y `npm run build` TypeScript/Vite aprobados. Fixture de repositorio usa 2,000 filas sintéticas; no hubo base real ni prueba de carga. Suites HTTP/OpenAPI que requieren sockets fallaron en este entorno por `EACCES` y quedan pendientes. No se modificaron .env, bases de datos, datos personales reales ni Excel de la academia.
+
+Estado de tareas: SDD 37–41 y F1.4/F1.5 completadas tras las verificaciones focalizadas. Sin commit/push todavía; GitHub Actions pendiente. No se ejecutaron pruebas integrales/Playwright ni se cerró Sprint 2. Próximo paso exacto: revisar `git status` y `git diff --check`, confirmar la exclusión de secretos y datos reales, separar commits por trabajo funcional, y ejecutar `git push origin main` normal autorizado; verificar CI y conservar los fallos por permisos locales en el reporte.

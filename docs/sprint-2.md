@@ -33,6 +33,14 @@ Se evaluará que la implementación respete las decisiones arquitectónicas docu
 - La aplicación web se desarrolla y verifica localmente en el Sprint 2 según la [SDD del frontend](../specs/frontend/spec.md). El Sprint 3 recibe la aplicación para la integración final y el despliegue en AWS. Las referencias a Sprint 3 para tareas del cliente en las auditorías históricas reflejan el plan anterior. La planificación web no modifica la evidencia ni el estado de AC01–AC08.
 - Las pruebas de carga con k6 llegan hasta 2,000 usuarios virtuales, aunque el atributo AC03 define un objetivo de 5,000 conexiones (ver `04-atributos-de-calidad.md`).
 - En las pruebas automatizadas y de carga se usa el adaptador simulado de `ServicioIA`, nunca la IA real.
+
+## Avance funcional de Gestión de Usuarios
+
+La ampliación aprobada de padrón (HU23/HU24, RF27/RF28, AC09 y CA-U15–U18) ya está implementada en tareas SDD 37–41 y F1.4/F1.5. PostgreSQL aplica búsqueda y filtros antes de contar/paginar; el administrador de sede queda limitado en servidor a su sede y el general conserva alcance global. La interfaz ofrece tabla compacta, filtros combinables, páginas 10/25/50/100, detalles, registro y operaciones protegidas en ventanas accesibles. El catálogo de carrera y ciclos procede de datos reales.
+
+La consolidación conserva el historial de CA-U13, pero aclara que nuevas importaciones eligen ciclo destino y clasifican automáticamente; las cargas históricas mantienen su resultado persistido. La política actual permite cambio voluntario desde Mi cuenta, mientras que un restablecimiento administrativo y credenciales provisionales anteriores con requisito pendiente mantienen el cambio obligatorio; la contraseña inicial nueva de estudiante no lo exige.
+
+Validación focalizada de esta ampliación: `npm run build` backend y `frontend/npm run build` aprobados; 27 pruebas Jest de casos de uso/repositorios y opciones con datos sintéticos aprobadas, incluyendo fixture de 2,000 estudiantes; prueba focalizada de gestión web aprobada. Contratos HTTP que abren socket local no pudieron ejecutarse en el sandbox (`EACCES`). La validación manual posterior corresponde al usuario. No se ejecutaron pruebas de carga o campañas integrales, ni se avanzó a Sprint 3.
 ## Auditoría de cierre funcional y validación pendiente
 
 Base revisada: commit `a5cddf0`. El backend tiene seis módulos y 73 tareas funcionales marcadas. La auditoría reutiliza los resultados de los cierres de módulo y distingue las pruebas funcionales del cumplimiento de escenarios de calidad. La revisión fue documental y estática, sin ejecutar carga ni repetir los recorridos por módulo.
@@ -400,3 +408,7 @@ AC01 sigue parcial por REST a 50 VU y AC03 sigue pendiente de capacidad. Se mant
 
 Evidencia asignada a esta revalidación: [3 VU](evidencias/campana-k6/vu-3-20261126-182410/) y [50 VU](evidencias/campana-k6/vu-50-20261126-182449/).
 Regresión posterior a k6: compilación backend, 462 pruebas Jest backend, 43 frontend y dos pruebas del exportador. Cobertura backend de 84,66 % de líneas y 74,90 % de ramas. Frontend 64,60 % y 52,94 %. La verificación de credenciales del exportador aprobó para ambas carpetas.
+
+### Ampliación de gestión de estudiantes · SDD 37–41 / F1.4–F1.5
+
+Implementadas la consulta paginada y filtrada en PostgreSQL, las opciones de catálogo limitadas por sede y la interfaz compacta con ventanas accesibles para los flujos existentes. El estado combina cuenta, membresía académica y auditoría de archivo. Se conserva la centralización de PostgreSQL y el aislamiento de administradores de sede. La validación local focalizada y su estado se registran en PROGRESO.md; las suites HTTP/OpenAPI con sockets están sujetas al permiso del entorno local. Esta ampliación no cierra el Sprint 2 ni inicia el Sprint 3.
