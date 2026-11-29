@@ -10,6 +10,7 @@ describe('PostgresOpcionesEstudiantes', () => {
     });
     expect(query.mock.calls[0][1]).toEqual([]);
     expect(query.mock.calls[1][1]).toEqual([]);
+    expect(query.mock.calls[1][0]).toContain('ORDER BY ca.nombre, ca.id::text');
   });
 
   it('limita ambas consultas a la sede asignada', async () => {

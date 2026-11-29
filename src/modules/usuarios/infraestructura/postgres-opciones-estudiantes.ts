@@ -21,7 +21,7 @@ export class PostgresOpcionesEstudiantes implements OpcionesEstudiantesPort {
        JOIN postulantes_ciclo pc ON pc.ciclo_id = ca.id
        JOIN usuarios u ON u.id = pc.postulante_id
        WHERE u.rol = 'POSTULANTE'${filtroSede}
-       ORDER BY ca.nombre, ca.id`, parametros,
+       ORDER BY ca.nombre, ca.id::text`, parametros,
     );
     return { carreras: carreras.rows.map(fila => fila.carrera), ciclos: ciclos.rows };
   }
