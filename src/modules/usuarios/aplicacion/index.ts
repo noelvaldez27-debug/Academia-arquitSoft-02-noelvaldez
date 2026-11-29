@@ -30,4 +30,6 @@ export * from './restablecer-password.port';
 export * from './restablecer-password.use-case';
 export * from './consultar-historial-credenciales.port';
 export * from './consultar-historial-credenciales.use-case';
+export * from './consultar-detalle-ciclo.port';
+export * from './consultar-detalle-ciclo.use-case';
 

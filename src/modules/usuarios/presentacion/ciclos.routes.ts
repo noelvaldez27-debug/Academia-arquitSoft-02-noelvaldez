@@ -1,6 +1,7 @@
 import { Router } from 'express';
-import { AlcanceAdministrador, ErrorAccesoDenegado, ErrorConflicto, ErrorNoEncontrado, RolUsuario } from '../dominio';
+import { AlcanceAdministrador, ErrorAccesoDenegado, ErrorConflicto, ErrorNoEncontrado, ErrorValidacion, RolUsuario } from '../dominio';
 import type { MiddlewareAutenticacion } from './autenticacion.middleware';
+import type { EjecutorListado } from '../aplicacion/listar-usuarios.use-case';
 
 export interface DatosCiclo {
   nombre: string;
@@ -10,9 +11,34 @@ export interface DatosCiclo {
 
 export function crearRutasCiclos(auth: MiddlewareAutenticacion,
   listar: () => Promise<unknown>, crear: (datos: DatosCiclo) => Promise<unknown>,
-  cerrar: (id: string, actorId: string) => Promise<unknown>) {
+  cerrar: (id: string, actorId: string) => Promise<unknown>,
+  consultarDetalle: (id: string, sedeId: string | undefined, actor: EjecutorListado) => Promise<unknown>) {
   const router = Router();
   const admin = auth.requerirRol(RolUsuario.Administrador);
+  router.get('/ciclos/:id/detalle', auth.autenticar, admin, async (req, res) => {
+    const id = String(req.params.id);
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) {
+      res.status(400).json({ error: 'El identificador del ciclo no es válido.' });
+      return;
+    }
+    const sedeId = req.query.sedeId;
+    if (sedeId !== undefined && (typeof sedeId !== 'string' || !/^\d+$/.test(sedeId) ||
+        !Number.isSafeInteger(Number(sedeId)) || Number(sedeId) < 1)) {
+      res.status(400).json({ error: 'La sede solicitada no es válida.' });
+      return;
+    }
+    try {
+      res.json(await consultarDetalle(id, sedeId, {
+        id: req.usuario!.id, rol: req.usuario!.rol, sedeId: req.usuario!.sedeId,
+        alcanceAdministrador: req.usuario!.alcanceAdministrador,
+      }));
+    } catch (error) {
+      if (error instanceof ErrorAccesoDenegado) res.status(403).json({ error: error.message });
+      else if (error instanceof ErrorValidacion) res.status(400).json({ error: error.message });
+      else if (error instanceof ErrorNoEncontrado) res.status(404).json({ error: error.message });
+      else res.status(503).json({ error: 'No se pudo consultar el detalle del ciclo.' });
+    }
+  });
   router.get('/ciclos', auth.autenticar, admin, async (_req, res) => {
     try {
       res.json(await listar());

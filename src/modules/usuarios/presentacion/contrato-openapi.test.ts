@@ -46,6 +46,14 @@ describe('Contrato HTTP publicado en OpenAPI (ADR-008, CA-U07)', () => {
     });
   });
 
+  it('documenta el detalle del ciclo, sus agregados y el alcance por sede', () => {
+    const detalle = especificacionOpenApi.paths['/api/usuarios/ciclos/{id}/detalle']?.get;
+    expect(detalle?.summary).toContain('agregados históricos');
+    expect(detalle?.description).toContain('sede autenticada');
+    expect(detalle?.responses).toHaveProperty('403');
+    expect(detalle?.responses).toHaveProperty('404');
+  });
+
   it.each(operaciones)('$metodo $ruta devuelve la respuesta de autenticación documentada', async ({ metodo, ruta, operacion }) => {
     const rutaReal = ruta.replace(/\{id\}/, '12345678-1234-1234-1234-123456789012');
     const peticion: Test = request(app)[metodo](rutaReal);

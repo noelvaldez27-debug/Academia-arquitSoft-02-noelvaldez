@@ -1,10 +1,11 @@
 import type { Pool } from 'pg';
 import { ErrorAccesoDenegado, ErrorConflicto, ErrorNoEncontrado } from '../dominio';
 import type { ConsultarActivos } from './postgres-archivar-postulantes';
+import type { ConsultarDetalleCicloPort, DetalleCiclo } from '../aplicacion/consultar-detalle-ciclo.port';
 
 const columnas = 'id, nombre, inicia_el::text AS "iniciaEl", termina_el::text AS "terminaEl", cerrado_en AS "cerradoEn"';
 
-export class PostgresCiclosAcademicos {
+export class PostgresCiclosAcademicos implements ConsultarDetalleCicloPort {
   constructor(private readonly bd: Pick<Pool, 'query'>) {}
 
   async listar() {
@@ -12,6 +13,56 @@ export class PostgresCiclosAcademicos {
       'SELECT ' + columnas + ' FROM ciclos_academicos ORDER BY inicia_el DESC, id',
     );
     return rows;
+  }
+
+  async consultar(id: string, sedeId?: string): Promise<DetalleCiclo | null> {
+    const { rows: [detalle] } = await this.bd.query<{
+      id: string; nombre: string; iniciaEl: string; terminaEl: string; cerradoEn: string | null;
+      matricula: { total: number; activos: number; archivados: number };
+      porSede: DetalleCiclo['porSede']; porCarrera: DetalleCiclo['porCarrera'];
+    }>(`WITH ciclo AS (
+        SELECT id::text AS id, nombre, inicia_el::text AS "iniciaEl", termina_el::text AS "terminaEl",
+               cerrado_en AS "cerradoEn"
+        FROM ciclos_academicos WHERE id = $1::uuid
+      ), membresias AS (
+        SELECT pc.postulante_id, u.sede_id, s.nombre AS sede_nombre,
+               upper(btrim(u.carrera)) AS carrera, u.activo,
+               EXISTS (
+                 SELECT 1 FROM auditoria_postulantes ap
+                 WHERE ap.postulante_id = pc.postulante_id AND ap.operacion = 'ARCHIVADO'
+                   AND ap.creada_en >= pc.vinculado_en
+                   AND (pc.desvinculado_en IS NULL OR ap.creada_en <= pc.desvinculado_en)
+               ) AS archivado
+        FROM postulantes_ciclo pc
+        JOIN usuarios u ON u.id = pc.postulante_id AND u.rol = 'POSTULANTE'
+        JOIN sedes s ON s.id = u.sede_id
+        WHERE pc.ciclo_id = $1::uuid AND ($2::integer IS NULL OR u.sede_id = $2::integer)
+      ), resumen_sede AS (
+        SELECT sede_id, sede_nombre, count(*)::integer AS total,
+               count(*) FILTER (WHERE activo)::integer AS activos,
+               count(*) FILTER (WHERE archivado)::integer AS archivados
+        FROM membresias GROUP BY sede_id, sede_nombre
+      ), resumen_carrera AS (
+        SELECT carrera, count(*)::integer AS total,
+               count(*) FILTER (WHERE activo)::integer AS activos,
+               count(*) FILTER (WHERE archivado)::integer AS archivados
+        FROM membresias GROUP BY carrera
+      )
+      SELECT ciclo.*,
+        (SELECT json_build_object(
+          'total', count(*)::integer,
+          'activos', count(*) FILTER (WHERE activo)::integer,
+          'archivados', count(*) FILTER (WHERE archivado)::integer
+        ) FROM membresias) AS matricula,
+        COALESCE((SELECT json_agg(json_build_object(
+          'sedeId', sede_id::text, 'sedeNombre', sede_nombre, 'total', total,
+          'activos', activos, 'archivados', archivados
+        ) ORDER BY sede_nombre, sede_id) FROM resumen_sede), '[]'::json) AS "porSede",
+        COALESCE((SELECT json_agg(json_build_object(
+          'carrera', carrera, 'total', total, 'activos', activos, 'archivados', archivados
+        ) ORDER BY carrera) FROM resumen_carrera), '[]'::json) AS "porCarrera"
+      FROM ciclo`, [id, sedeId ?? null]);
+    return detalle ?? null;
   }
 
   async crear(id: string, nombre: string, iniciaEl: string, terminaEl: string) {

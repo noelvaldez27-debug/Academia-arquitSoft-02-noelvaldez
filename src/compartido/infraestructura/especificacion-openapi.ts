@@ -53,6 +53,32 @@ export const especificacionOpenApi = {
     },
   },
   paths: {
+    '/api/usuarios/ciclos/{id}/detalle': {
+      get: {
+        summary: 'Consultar detalle y agregados históricos del ciclo dentro del alcance autorizado',
+        description: 'El administrador general consulta el consolidado o filtra por sede. El administrador de sede queda limitado a su sede autenticada. Las métricas cuentan membresías únicas y la distribución se agrupa por carrera.',
+        tags: ['Usuarios'], security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          { name: 'sedeId', in: 'query', schema: { type: 'string', pattern: '^[1-9][0-9]*$' }, description: 'Filtro opcional del administrador general; para administrador de sede se usa la sede de la sesión.' },
+        ],
+        responses: {
+          200: { description: 'Fechas y estado del ciclo con matrícula total, activa, archivada y distribución por sede/carrera', content: { 'application/json': { schema: {
+            type: 'object', required: ['id', 'nombre', 'iniciaEl', 'terminaEl', 'cerradoEn', 'matricula', 'porSede', 'porCarrera'], properties: {
+              id: { type: 'string', format: 'uuid' }, nombre: { type: 'string' }, iniciaEl: { type: 'string', format: 'date' }, terminaEl: { type: 'string', format: 'date' }, cerradoEn: { type: 'string', format: 'date-time', nullable: true },
+              matricula: { type: 'object', required: ['total', 'activos', 'archivados'], properties: { total: { type: 'integer' }, activos: { type: 'integer' }, archivados: { type: 'integer' } } },
+              porSede: { type: 'array', items: { type: 'object', required: ['sedeId', 'sedeNombre', 'total', 'activos', 'archivados'], properties: { sedeId: { type: 'string' }, sedeNombre: { type: 'string' }, total: { type: 'integer' }, activos: { type: 'integer' }, archivados: { type: 'integer' } } } },
+              porCarrera: { type: 'array', items: { type: 'object', required: ['carrera', 'total', 'activos', 'archivados'], properties: { carrera: { type: 'string' }, total: { type: 'integer' }, activos: { type: 'integer' }, archivados: { type: 'integer' } } } },
+            },
+          } } } },
+          400: { description: 'Identificador o filtro de sede inválido' },
+          401: { description: 'Sesión inválida o ausente' },
+          403: { description: 'Rol o sede fuera del alcance autorizado' },
+          404: { description: 'Ciclo inexistente' },
+          503: { description: 'Detalle temporalmente no disponible' },
+        },
+      },
+    },
     '/api/usuarios/ciclos/{id}/cierre': {
       post: {
         summary: 'Cerrar ciclo, desactivar sus cuentas y conservar historial',
