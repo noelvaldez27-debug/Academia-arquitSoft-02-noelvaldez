@@ -97,7 +97,8 @@ Validación E2E final confirmada: 4/4 focalizadas en 12.1 s; Playwright completo
 
 ## Adenda aprobada de noviembre de 2026 · HU25–HU29
 
-- [ ] 44. Corregir la representación/filtrado del estado de cuenta de administradores y docentes, desacoplándolo de ciclos de estudiantes; conservar los estados académicos existentes de postulantes. CA-U19, RF29.
+- [x] 44. Corregir la representación/filtrado del estado de cuenta de administradores y docentes, desacoplándolo de ciclos de estudiantes; conservar los estados académicos existentes de postulantes. CA-U19, RF29.
+  - [x] Evidencia: Jest focalizado 32/32 (caso de uso y SQL del repositorio); OpenAPI distingue estado académico de estado de cuenta. Build backend aprobado.
 - [ ] 45. Limpiar errores, éxitos y credenciales temporales cuando cambia rol/contexto de sección; probar ciclo de vida y privacidad. CA-U20, RF30.
 - [ ] 46. Completar tabla compacta de administradores: orden/paginación en PostgreSQL, 15 inicial, tamaños 10/15/25/50/100, búsqueda/estado, sede visible, alta modal, detalles y acciones autorizadas; validar paridad Central/Hana/Urin. CA-U21, RF30, RC15.
 - [ ] 47. Completar autorización de ciclos: AG como único actor mutador; AS puede consultar pero no crear, editar ni cerrar. Implementar endpoint de detalles y agregados por ciclo, sede/curso, métricas históricas sin duplicar, distribución y pruebas PostgreSQL aisladas. CA-U22/U23, RF31.

@@ -368,6 +368,27 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
     expect(query.mock.calls[1][1]).toEqual(['DOCENTE', 20, 0]);
   });
 
+  it('deriva estado de administradores/docentes de la cuenta y filtra estado sin exigir ciclo', async () => {
+    const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '1' }] }).mockResolvedValueOnce({ rows: [] });
+    await new PostgresUsuarioRepository({ query }).listar({ rol: RolUsuario.Administrador, estado: 'ACTIVO' });
+    const countSql = String(query.mock.calls[0][0]);
+    const listadoSql = String(query.mock.calls[1][0]);
+    expect(countSql).toContain('AND u.activo');
+    expect(countSql).not.toContain('postulantes_ciclo');
+    expect(listadoSql).toContain("WHEN u.rol <> 'POSTULANTE' AND u.activo THEN 'ACTIVO'");
+    expect(listadoSql).toContain("WHEN u.rol <> 'POSTULANTE' AND NOT u.activo THEN 'INACTIVO'");
+    expect(listadoSql).not.toContain('CASE WHEN u.activo AND EXISTS (SELECT 1 FROM postulantes_ciclo');
+    expect(query.mock.calls[0][1]).toEqual(['ADMINISTRADOR']);
+  });
+
+  it('filtra docentes inactivos por estado de cuenta aunque no tengan sede o ciclo', async () => {
+    const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '1' }] }).mockResolvedValueOnce({ rows: [] });
+    await new PostgresUsuarioRepository({ query }).listar({ rol: RolUsuario.Docente, estado: 'INACTIVO' });
+    expect(query.mock.calls[0][0]).toContain('AND NOT u.activo');
+    expect(query.mock.calls[0][0]).not.toContain('postulantes_ciclo');
+    expect(query.mock.calls[0][1]).toEqual(['DOCENTE']);
+  });
+
   it('clasifica estado con membresía vigente y no etiqueta una recuperación posterior como archivada', async () => {
     const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '0' }] }).mockResolvedValueOnce({ rows: [] });
     await new PostgresUsuarioRepository({ query }).listar({ rol: RolUsuario.Postulante, estado: 'ARCHIVADO' });

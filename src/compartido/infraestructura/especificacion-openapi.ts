@@ -600,7 +600,7 @@ export const especificacionOpenApi = {
           { name: 'cicloId', in: 'query', schema: { type: 'string', format: 'uuid' },
             description: 'Filtra postulantes vinculados al ciclo académico.'},
           { name: 'estado', in: 'query', schema: { type: 'string', enum: ['ACTIVO', 'ARCHIVADO', 'INACTIVO'] },
-            description: 'Filtra el estado del estudiante.'},
+            description: 'Para estudiantes filtra estado académico; para administradores y docentes filtra el estado real de cuenta (ACTIVO/INACTIVO). ARCHIVADO aplica solo a estudiantes.'},
           {
             name: 'rol',
             in: 'query',

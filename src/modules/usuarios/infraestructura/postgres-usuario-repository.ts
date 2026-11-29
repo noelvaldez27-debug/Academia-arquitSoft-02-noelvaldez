@@ -240,8 +240,12 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
     ) ultima ON true`;
     let whereSql = ' WHERE 1=1';
     const params: any[] = [];
-    whereSql += filtros?.estado
+    whereSql += filtros?.estado && filtros.rol === RolUsuario.Postulante
       ? " AND u.rol = 'POSTULANTE'"
+      : filtros?.estado === 'ACTIVO' && filtros.rol !== RolUsuario.Postulante
+      ? ' AND u.activo'
+      : filtros?.estado === 'INACTIVO' && filtros.rol !== RolUsuario.Postulante
+      ? ' AND NOT u.activo'
       : filtros?.soloArchivados
       ? " AND u.rol = 'POSTULANTE' AND NOT u.activo"
       : " AND (u.rol <> 'POSTULANTE' OR u.activo)";
@@ -251,9 +255,15 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
     const archivadoActual = `ultima.operacion = 'ARCHIVADO' AND (ultima.creada_en IS NULL OR EXISTS (
       SELECT 1 FROM postulantes_ciclo pc_archivado WHERE pc_archivado.postulante_id = u.id
         AND pc_archivado.desvinculado_en IS NOT NULL AND pc_archivado.desvinculado_en >= ultima.creada_en))`;
-    if (filtros?.estado === 'ACTIVO') whereSql += ` AND u.activo AND ${cicloActivo}`;
-    if (filtros?.estado === 'ARCHIVADO') whereSql += ` AND NOT u.activo AND NOT ${cicloActivo} AND ${archivadoActual}`;
-    if (filtros?.estado === 'INACTIVO') whereSql += ` AND NOT u.activo AND NOT ${cicloActivo} AND NOT (${archivadoActual})`;
+    if (filtros?.estado === 'ACTIVO' && filtros.rol === RolUsuario.Postulante) {
+      whereSql += ` AND u.activo AND ${cicloActivo}`;
+    }
+    if (filtros?.estado === 'ARCHIVADO' && filtros.rol === RolUsuario.Postulante) {
+      whereSql += ` AND NOT u.activo AND NOT ${cicloActivo} AND ${archivadoActual}`;
+    }
+    if (filtros?.estado === 'INACTIVO' && filtros.rol === RolUsuario.Postulante) {
+      whereSql += ` AND NOT u.activo AND NOT ${cicloActivo} AND NOT (${archivadoActual})`;
+    }
 
     if (filtros?.rol) {
       params.push(filtros.rol);
@@ -305,7 +315,9 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
 
     const selectSql = `SELECT u.id, u.nombre, u.dni, u.correo, u.rol, u.activo, u.sede_id::text AS "sedeId",
                  u.carrera, u.condicion, u.alcance_administrador,
-                 CASE WHEN u.activo AND ${cicloActivo} THEN 'ACTIVO'
+                 CASE WHEN u.rol <> 'POSTULANTE' AND u.activo THEN 'ACTIVO'
+                      WHEN u.rol <> 'POSTULANTE' AND NOT u.activo THEN 'INACTIVO'
+                      WHEN u.activo AND ${cicloActivo} THEN 'ACTIVO'
                       WHEN NOT u.activo AND NOT ${cicloActivo} AND ${archivadoActual} THEN 'ARCHIVADO'
                       ELSE 'INACTIVO' END AS estado,
                  COALESCE((SELECT json_agg(json_build_object(

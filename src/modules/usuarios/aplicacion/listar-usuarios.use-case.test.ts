@@ -226,6 +226,28 @@ describe('Caso de Uso: Listar Usuarios (RF23, CA-U10)', () => {
     expect(mockUsuarioRepository.listar).not.toHaveBeenCalled();
   });
 
+  it('permite filtrar cuentas de docentes y administradores por estado de cuenta', async () => {
+    mockUsuarioRepository.listar.mockResolvedValue({ usuarios: [], total: 0, pagina: 1, limite: 15 });
+    const ejecutor = { id: '100', rol: RolUsuario.Administrador, alcanceAdministrador: AlcanceAdministrador.General };
+
+    await useCase.ejecutar({ rol: RolUsuario.Docente, estado: 'INACTIVO', ejecutor });
+    expect(mockUsuarioRepository.listar).toHaveBeenLastCalledWith({
+      rol: RolUsuario.Docente, estado: 'INACTIVO', pagina: 1, limite: 20, sedeId: undefined,
+    });
+
+    await useCase.ejecutar({ rol: RolUsuario.Administrador, estado: 'ACTIVO', ejecutor });
+    expect(mockUsuarioRepository.listar).toHaveBeenLastCalledWith({
+      rol: RolUsuario.Administrador, estado: 'ACTIVO', pagina: 1, limite: 20, sedeId: undefined,
+    });
+  });
+
+  it('rechaza el estado archivado para roles no estudiantiles', async () => {
+    await expect(useCase.ejecutar({ rol: RolUsuario.Administrador, estado: 'ARCHIVADO', ejecutor: {
+      id: '100', rol: RolUsuario.Administrador, alcanceAdministrador: AlcanceAdministrador.General,
+    } })).rejects.toThrow('El estado archivado solo se aplica a estudiantes.');
+    expect(mockUsuarioRepository.listar).not.toHaveBeenCalled();
+  });
+
   it('debe limitar la paginación a un tope máximo de 100 y mínimo de 1', async () => {
     mockUsuarioRepository.listar.mockResolvedValue({
       usuarios: [],

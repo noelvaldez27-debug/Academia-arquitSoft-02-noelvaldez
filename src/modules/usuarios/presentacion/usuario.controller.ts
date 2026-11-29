@@ -185,7 +185,7 @@ export class UsuarioController {
         return;
       }
       if (estado !== undefined && !['ACTIVO', 'ARCHIVADO', 'INACTIVO'].includes(String(estado))) {
-        res.status(400).json({ error: 'El estado del estudiante no es válido.' });
+        res.status(400).json({ error: 'El estado solicitado no es válido.' });
         return;
       }
       if (cicloId !== undefined && (typeof cicloId !== 'string' ||

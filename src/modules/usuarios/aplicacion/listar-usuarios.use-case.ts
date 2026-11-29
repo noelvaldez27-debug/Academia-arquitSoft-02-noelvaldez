@@ -84,10 +84,13 @@ export class ListarUsuariosUseCase {
     if (query.estado && !['ACTIVO', 'ARCHIVADO', 'INACTIVO'].includes(query.estado)) {
       throw new ErrorValidacion('El estado del estudiante no es válido.');
     }
-    if ((query.estado || query.carrera || query.cicloId) && rolFiltro && rolFiltro !== RolUsuario.Postulante) {
+    if ((query.carrera || query.cicloId || (query.estado && !rolFiltro)) && rolFiltro && rolFiltro !== RolUsuario.Postulante) {
       throw new ErrorValidacion('Los filtros académicos solo se pueden aplicar a estudiantes.');
     }
-    if (query.estado || query.carrera || query.cicloId) rolFiltro = RolUsuario.Postulante;
+    if (query.estado === 'ARCHIVADO' && rolFiltro && rolFiltro !== RolUsuario.Postulante) {
+      throw new ErrorValidacion('El estado archivado solo se aplica a estudiantes.');
+    }
+    if (query.carrera || query.cicloId || (query.estado && !rolFiltro)) rolFiltro = RolUsuario.Postulante;
 
     const pagina = Math.max(1, Math.floor(query.pagina || 1));
     const limitePredeterminado = rolFiltro === RolUsuario.Postulante ? 15 : 20;
