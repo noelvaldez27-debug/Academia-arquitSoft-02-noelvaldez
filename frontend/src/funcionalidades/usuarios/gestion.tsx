@@ -179,6 +179,24 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
   function cambiarPaginaLista(nueva: number) { seleccionar([]); cambiarPagina(nueva); }
   const archivar = (ids: string[]) => establecerConfirmarArchivo(ids);
 
+  function cambiarTipoUsuario(valor: string) {
+    cambiarError('');
+    cambiarExito('');
+    mostrarPasswordTemporal(undefined);
+    cambiarPasswordTemporalVisible(false);
+    cambiarEntrega(undefined);
+    cambiarCargarEntrega(false);
+    prepararRestablecimiento(undefined);
+    confirmarIdentidad(false);
+    seleccionarCredenciales(undefined);
+    cambiarHistorial(undefined);
+    abrirDetalles(undefined);
+    establecerAbrirRegistro(false);
+    establecerConfirmarArchivo(undefined);
+    establecerCambioCondicion(undefined);
+    cambiarRol(valor);
+  }
+
   async function consultarHistorial(usuario: Usuario, paginaSolicitada = 1) {
     seleccionarCredenciales(usuario);
     cambiarPaginaHistorial(paginaSolicitada);
@@ -221,7 +239,7 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
     {!sedes && !error && <Estado tipo="carga">Cargando catálogos…</Estado>}
     {controla && <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {general && <Selector nombre="rol" etiqueta="Tipo de usuario" opciones={opciones} valor={rol} onChange={v => actualizarFiltro(() => { cambiarRol(v); cambiarArchivados(false); cambiarRecuperacion(undefined); })} />}
+        {general && <Selector nombre="rol" etiqueta="Tipo de usuario" opciones={opciones} valor={rol} onChange={v => actualizarFiltro(() => { cambiarTipoUsuario(v); cambiarArchivados(false); cambiarRecuperacion(undefined); })} />}
         {general && <Selector nombre="filtroSede" etiqueta="Sede" opciones={sedesOpciones} vacio="Todas las sedes" valor={sede} onChange={v => actualizarFiltro(() => cambiarSede(v))} />}
         {estudiantes && <>
           <Selector nombre="filtroCarrera" etiqueta="Carrera" opciones={(opcionesEstudiantes?.carreras ?? []).map(v => ({ valor: v, texto: v }))} vacio="Todas las carreras" valor={carreraFiltro} onChange={v => actualizarFiltro(() => cambiarCarreraFiltro(v))} />

@@ -33,6 +33,10 @@ beforeEach(() => {
 
 it('consulta historial vacío y muestra una sola vez el secreto tras confirmar identidad', async () => {
   const usuario = userEvent.setup();
+  jest.mocked(usarSesion).mockReturnValue({
+    solicitar, sesion: { id: '9', sedeId: null, perfil: 'general', nombre: 'Administración general sintética', token: 'token', cambioInicial: false, vence: Date.now() + 60_000 },
+    vencida: false, aviso: '', salir: jest.fn(), completarCambio: jest.fn(), ingresar: jest.fn(), configurarSalida: jest.fn(),
+  });
   const respuestaNormal = solicitar.getMockImplementation();
   let completarHistorial!: (historial: { estado: { cambioObligatorio: boolean; venceEn: null }; eventos: never[]; paginacion: { pagina: number; limite: number; total: number } }) => void;
   solicitar.mockImplementation(async (ruta: string, opciones?: { method?: string }) => {
@@ -41,7 +45,7 @@ it('consulta historial vacío y muestra una sola vez el secreto tras confirmar i
     }
     return respuestaNormal?.(ruta, opciones);
   });
-  render(<GestionUsuarios seccion="estudiantes" />);
+  render(<GestionUsuarios seccion="usuarios" />);
   const tabla = await screen.findByRole('region', { name: 'Listado de usuarios' });
   const limite = screen.getByLabelText('Registros por página') as HTMLSelectElement;
   expect(limite).toHaveValue('15');
@@ -87,6 +91,8 @@ it('consulta historial vacío y muestra una sola vez el secreto tras confirmar i
   expect(solicitar).toHaveBeenCalledWith('/api/usuarios/estudiantes/21/password/restablecer', {
     method: 'POST', datos: { identidadVerificada: true },
   });
-  await usuario.click(within(secreto).getByRole('button', { name: 'Cerrar y borrar' }));
+  await usuario.selectOptions(screen.getByLabelText('Tipo de usuario'), 'DOCENTE');
   expect(screen.queryByText('temporal-sintetica-una-vez')).not.toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: 'Contraseña temporal de Estudiante Sintético' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Contraseña temporal generada. Entrégala al estudiante en privado.')).not.toBeInTheDocument();
 });
