@@ -21,6 +21,12 @@
 
 Regresión posterior de F1.4/F1.5: Jest frontend completo 50/50 en 12 suites y compilación aprobada en esta sesión. Las pruebas de Playwright contienen simulaciones/selectores actualizados para opciones autorizadas, parámetros de paginación y diálogos; no se ejecutaron.
 
+Seguimiento E2E: el usuario informó 28/32 pruebas Playwright, con cuatro fallos (dos recorridos en escritorio y móvil). Se corrigieron los recorridos de credenciales e inscripción para cerrar la ventana modal de historial, verificar foco, abrir y limitar selectores al diálogo de alta y completar el ciclo requerido. La ejecución focalizada en esta sesión no emitió reporte tras iniciar el servidor de vista previa y se interrumpió; la validación E2E sigue pendiente, no aprobada.
+
+Seguimiento focalizado posterior: el usuario reportó 0/4; el historial se cerraba, pero `Ventana` no devolvía explícitamente el foco a su botón abridor. Se implementó restauración al cerrar y se añadió prueba Jest. El ciclo era visible y estaba presente en el mock de opciones autorizado; se corrigió el localizador del E2E para usar el combobox por nombre accesible. Jest frontend 51/51 y build aprobados localmente. El intento Playwright Chrome no avanzó del inicio del servidor de vista previa en 50 segundos y fue interrumpido; resultado E2E permanece pendiente.
+
+Revisión siguiente tras 0/4 del usuario: la causa de foco persistente estaba en que carga y resultado del historial desmontaban/montaban distintas instancias modales. La interfaz conserva ahora una sola instancia durante toda la petición; una prueba de integración con promesa diferida verifica identidad del `<dialog>` y retorno de foco. Los selectores de confirmación de condición y archivado usan nombre exacto. La revisión añadida de ambos recorridos cubre condición visible, archivado/recuperación y restablecimiento con entrega única. Validaciones posteriores a estos cambios quedan por ejecutar; E2E no está aprobado.
+
 ## Fase 2 · Banco de Preguntas (depende de F1)
 
 - [x] F2.1. Implementar cursos, temas, asignaciones, preguntas y configuración de simulacros. Verificar permisos, orden y edición.
@@ -53,3 +59,9 @@ Regresión posterior de F1.4/F1.5: Jest frontend completo 50/50 en 12 suites y c
 ## Mantenimiento de pruebas E2E
 
 - [x] E2E.1. Hacer exactos los selectores de etiqueta de contraseña para evitar colisión con el botón accesible de mostrar/ocultar; conservar cobertura Playwright de escritorio y móvil.
+
+Validación posterior a la corrección del ciclo de vida: Jest frontend completo 51/51 en 12 suites, build aprobado y pruebas focalizadas de gestión/controles 3/3. Playwright se intentó una vez, pero el proceso quedó sin informar el inicio de Chrome ni resultados y se interrumpió tras 30 segundos; sigue pendiente.
+
+Seguimiento de aceptación informado: Playwright focalizado 0/4. Se corrigió el localizador ambiguo del valor temporal, manteniendo su estado inicial oculto, y se cubrieron mostrar/ocultar, borrado y solicitud única. Se corrigió la regresión de condición causada por `Selector` controlado sin `onChange`; el valor elegido ahora se conserva y se prueba el cuerpo exacto tras confirmar. Jest focalizado de gestión/controles 3/3, Jest frontend 51/51 y build aprobados. E2E sigue pendiente; no se ejecutó en esta revisión.
+
+Validación E2E final confirmada por el usuario desde PowerShell con Chrome: focalizada 4/4 (12.1 s), completa 32/32 (39.1 s), escritorio 16/16 y móvil 16/16. El subconjunto focalizado está contenido en las 32 pruebas. La pendiente E2E para F1.4/F1.5 queda resuelta. Las pruebas automatizadas usan fixture sintético y API simulada; no son pruebas manuales del sistema real. AC06 y AC03 siguen pendientes. El historial de corridas fallidas y sus correcciones se conserva arriba.

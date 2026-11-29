@@ -268,12 +268,11 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
         </div>
       </>}
     </>}
-    {cargandoHistorial && <Ventana abierta titulo="Historial de credenciales" cerrar={() => { seleccionarCredenciales(undefined); cambiarHistorial(undefined); }}><Estado tipo="carga">Consultando credenciales…</Estado></Ventana>}
     <Ventana abierta={Boolean(verDetalles)} titulo="Detalles del estudiante" cerrar={() => abrirDetalles(undefined)}>
       {verDetalles && <div className="grid gap-3">
         <dl className="grid gap-2 sm:grid-cols-2"><div><dt className="font-semibold">Nombre</dt><dd>{verDetalles.nombre}</dd></div><div><dt className="font-semibold">DNI</dt><dd>{verDetalles.dni ?? '—'}</dd></div><div><dt className="font-semibold">Correo</dt><dd>{verDetalles.correo}</dd></div><div><dt className="font-semibold">Sede</dt><dd>{(sedes ?? []).find(s => String(s.id) === String(verDetalles.sedeId))?.nombre ?? '—'}</dd></div><div><dt className="font-semibold">Carrera</dt><dd>{verDetalles.carrera ?? '—'}</dd></div><div><dt className="font-semibold">Estado</dt><dd>{verDetalles.estado ?? (verDetalles.activo ? 'ACTIVO' : 'INACTIVO')}</dd></div></dl>
         <p>Condición académica: {verDetalles.condicion ?? 'Sin indicar'}</p><div><h3 className="font-semibold">Ciclos</h3>{verDetalles.ciclos?.length ? <ul className="list-disc pl-5">{verDetalles.ciclos.map(c => <li key={c.id}>{c.nombre} · {c.vinculado ? 'Vinculado' : 'Desvinculado'}</li>)}</ul> : <p>Sin ciclos registrados.</p>}</div>
-        {verDetalles.activo && <form onSubmit={e => { e.preventDefault(); const condicion = new FormData(e.currentTarget).get('condicion'); establecerCambioCondicion({ usuario: verDetalles, condicion: String(condicion) }); }} className="flex items-end gap-2"><Selector nombre="condicion" etiqueta="Condición académica" opciones={condiciones} valor={verDetalles.condicion ?? ''} vacio="Sin indicar" /><Boton disabled={ocupado}>Guardar condición</Boton></form>}
+        {verDetalles.activo && <form onSubmit={e => { e.preventDefault(); const condicion = new FormData(e.currentTarget).get('condicion'); establecerCambioCondicion({ usuario: verDetalles, condicion: String(condicion) }); }} className="flex items-end gap-2"><Selector nombre="condicion" etiqueta="Condición académica" opciones={condiciones} inicial={verDetalles.condicion ?? undefined} vacio="Sin indicar" /><Boton disabled={ocupado}>Guardar condición</Boton></form>}
         {verDetalles.activo && <Boton className="boton-secundario" disabled={ocupado} onClick={() => archivar([verDetalles.id])}>Archivar estudiante</Boton>}
         {verDetalles.activo && <>
           <Boton className="boton-secundario" disabled={ocupado} onClick={() => {
@@ -323,8 +322,10 @@ export function GestionUsuarios({ seccion }: { seccion: string }) {
         <Boton className="boton-secundario" disabled={ocupado} onClick={() => prepararRestablecimiento(undefined)}>Cancelar</Boton>
       </div>
     </Ventana>
-    <Ventana abierta={Boolean(credencialesDe && historial)} titulo={`Historial de credenciales${credencialesDe ? ' de ' + credencialesDe.nombre : ''}`} cerrar={() => { seleccionarCredenciales(undefined); cambiarHistorial(undefined); }}>
-      {credencialesDe && historial && <>
+    <Ventana abierta={cargandoHistorial || Boolean(credencialesDe && historial)}
+      titulo={cargandoHistorial ? 'Historial de credenciales' : `Historial de credenciales${credencialesDe ? ' de ' + credencialesDe.nombre : ''}`}
+      cerrar={() => { seleccionarCredenciales(undefined); cambiarHistorial(undefined); ocuparHistorial(false); }}>
+      {cargandoHistorial ? <Estado tipo="carga">Consultando credenciales…</Estado> : credencialesDe && historial && <>
         <p>Estado: {historial.estado.cambioObligatorio ? 'Cambio obligatorio pendiente' : 'Sin cambio obligatorio'}{historial.estado.venceEn && <> · Vence {new Date(historial.estado.venceEn).toLocaleString()}</>}</p>
         {historial.eventos.length === 0 ? <Estado>Sin registro disponible.</Estado> : <ul className="grid gap-2">{historial.eventos.map(evento => <li key={evento.id} className="border-t border-slate-200 pt-2"><strong>{evento.evento.replaceAll('_', ' ')}</strong> · {new Date(evento.creadoEn).toLocaleString()} · Responsable: {evento.actor.nombre}</li>)}</ul>}
         <div className="flex flex-wrap items-center gap-3"><Boton className="boton-secundario" disabled={paginaHistorial <= 1 || cargandoHistorial} onClick={() => void consultarHistorial(credencialesDe, paginaHistorial - 1)}>Eventos más recientes</Boton><span>Página {historial.paginacion.pagina} · {historial.paginacion.total} eventos</span><Boton className="boton-secundario" disabled={paginaHistorial * historial.paginacion.limite >= historial.paginacion.total || cargandoHistorial} onClick={() => void consultarHistorial(credencialesDe, paginaHistorial + 1)}>Eventos anteriores</Boton></div>

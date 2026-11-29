@@ -42,13 +42,22 @@ export function Ventana({ abierta, titulo, cerrar, children, clase = '' }: {
   abierta: boolean; titulo: string; cerrar: () => void; children: ReactNode; clase?: string;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
+  const focoAnterior = useRef<HTMLElement | null>(null);
   const cierre = useRef(cerrar);
   cierre.current = cerrar;
   useEffect(() => {
     const elemento = dialogo.current;
     if (!elemento) return;
-    if (abierta && !elemento.open) elemento.showModal();
-    if (!abierta && elemento.open) elemento.close();
+    if (abierta && !elemento.open) {
+      focoAnterior.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      elemento.showModal();
+    }
+    if (!abierta && elemento.open) {
+      elemento.close();
+      const anterior = focoAnterior.current;
+      focoAnterior.current = null;
+      if (anterior?.isConnected && !anterior.matches(':disabled')) anterior.focus();
+    }
   }, [abierta]);
   return <dialog ref={dialogo} aria-label={titulo} onCancel={evento => { evento.preventDefault(); cierre.current(); }}
     onClose={() => { cierre.current(); }}

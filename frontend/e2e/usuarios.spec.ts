@@ -5,6 +5,7 @@ test('consulta credenciales y restablece la clave una sola vez con identidad con
   const estudiante = { id: '21', nombre: 'Estudiante Sintético', dni: '12345678', correo: '12345678@sofia.edu',
     rol: 'POSTULANTE', activo: true, sedeId: '2', carrera: 'MEDICINA' };
   let restablecida = false;
+  let restablecimientos = 0;
   let consultasHistorial = 0;
   await page.route('**/api/usuarios**', async route => {
     const url = new URL(route.request().url());
@@ -23,6 +24,7 @@ test('consulta credenciales y restablece la clave una sola vez con identidad con
     }
     if (recurso === '/estudiantes/21/password/restablecer' && route.request().method() === 'POST') {
       expect(route.request().postDataJSON()).toEqual({ identidadVerificada: true });
+      restablecimientos++;
       restablecida = true;
       return route.fulfill({ headers: { 'Cache-Control': 'private, no-store' }, json: {
         passwordTemporal: 'clave-temporal-ficticia', venceEn: '2030-01-02T03:04:05Z',
@@ -39,8 +41,12 @@ test('consulta credenciales y restablece la clave una sola vez con identidad con
   await page.getByRole('navigation').getByRole('link', { name: 'Estudiantes' }).click();
   await page.getByRole('button', { name: 'Detalles' }).click();
   const detalle = page.getByRole('dialog', { name: 'Detalles del estudiante' });
-  await detalle.getByRole('button', { name: 'Historial de credenciales' }).click();
+  const abrirHistorial = detalle.getByRole('button', { name: 'Historial de credenciales' });
+  await abrirHistorial.click();
+  const historial = page.getByRole('dialog', { name: 'Historial de credenciales de Estudiante Sintético' });
   await expect(page.getByText('Sin registro disponible.')).toBeVisible();
+  await historial.getByRole('button', { name: 'Cerrar Historial de credenciales de Estudiante Sintético' }).click();
+  await expect(abrirHistorial).toBeFocused();
   await detalle.getByRole('button', { name: 'Restablecer contraseña' }).click();
   const dialogo = page.getByRole('dialog', { name: 'Restablecer contraseña de Estudiante Sintético' });
   const confirmar = dialogo.getByRole('checkbox');
@@ -48,10 +54,16 @@ test('consulta credenciales y restablece la clave una sola vez con identidad con
   await confirmar.check();
   await dialogo.getByRole('button', { name: 'Restablecer y mostrar clave temporal' }).click();
   const secreto = page.getByRole('dialog', { name: 'Contraseña temporal de Estudiante Sintético' });
-  await expect(secreto.getByLabel('Contraseña temporal')).toHaveText('clave-temporal-ficticia');
-  await secreto.getByRole('button', { name: 'Ocultar contraseña temporal' }).click();
-  await expect(page.getByText('clave-temporal-ficticia')).toHaveCount(0);
+  const salidaTemporal = secreto.getByRole('status', { name: 'Contraseña temporal', exact: true });
+  await expect(salidaTemporal).toHaveText('••••••••');
+  await secreto.getByRole('button', { name: 'Mostrar contraseña temporal', exact: true }).click();
+  await expect(salidaTemporal).toHaveText('clave-temporal-ficticia');
+  await secreto.getByRole('button', { name: 'Ocultar contraseña temporal', exact: true }).click();
+  await expect(salidaTemporal).toHaveText('••••••••');
+  await expect(page.getByText('clave-temporal-ficticia', { exact: true })).toHaveCount(0);
   await secreto.getByRole('button', { name: 'Cerrar y borrar' }).click();
+  await expect(secreto).toHaveCount(0);
+  expect(restablecimientos).toBe(1);
   await detalle.getByRole('button', { name: 'Historial de credenciales' }).click();
   await expect(page.getByText('RESTABLECIMIENTO ADMINISTRATIVO')).toBeVisible();
   expect(consultasHistorial).toBeGreaterThanOrEqual(2);
@@ -96,26 +108,34 @@ test('el administrador de sede registra, cambia condición y archiva en su sede'
   await page.getByRole('button', { name: 'Ingresar' }).click();
   await page.getByRole('navigation').getByRole('link', { name: 'Estudiantes' }).click();
   await expect(page.getByLabel('Tipo de usuario')).toHaveCount(0);
-  await page.getByLabel('Nombre', { exact: true }).fill(alumno.nombre);
-  await page.getByLabel('DNI', { exact: true }).fill(alumno.dni);
-  await page.getByLabel('Carrera').fill(alumno.carrera);
-  await page.getByRole('button', { name: 'Guardar registro' }).click();
+  await page.getByRole('button', { name: 'Registrar estudiante' }).click();
+  const registro = page.getByRole('dialog', { name: 'Registrar o recuperar estudiante' });
+  await registro.getByLabel('Nombre', { exact: true }).fill(alumno.nombre);
+  await registro.getByLabel('DNI', { exact: true }).fill(alumno.dni);
+  await registro.getByLabel('Carrera', { exact: true }).fill(alumno.carrera);
+  await registro.getByRole('combobox', { name: 'Ciclo académico', exact: true }).selectOption(cicloId);
+  await registro.getByRole('button', { name: 'Guardar registro' }).click();
   await expect(page.getByRole('cell', { name: /^Estudiante sintético/ })).toBeVisible();
   const fila = page.getByRole('row', { name: /Estudiante sintético/ });
   await fila.getByRole('button', { name: 'Detalles' }).click();
   const detalle = page.getByRole('dialog', { name: 'Detalles del estudiante' });
   await detalle.getByLabel('Condición académica').selectOption('LIBRE');
-  await detalle.getByRole('button', { name: 'Guardar' }).click();
-  await page.getByRole('dialog', { name: 'Confirmar cambio de condición' }).getByRole('button', { name: 'Confirmar cambio' }).click();
+  await expect(detalle.getByLabel('Condición académica')).toHaveValue('LIBRE');
+  await detalle.getByRole('button', { name: 'Guardar condición', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Confirmar cambio de condición' }).getByRole('button', { name: 'Confirmar cambio', exact: true }).click();
   await expect(page.getByText('Condición actualizada.')).toBeVisible();
+  await expect(detalle.getByText('Condición académica: LIBRE')).toBeVisible();
+  await expect(fila).toBeVisible();
   await page.screenshot({ path: info.outputPath('estudiantes.png'), fullPage: true });
   await detalle.getByRole('button', { name: 'Archivar estudiante' }).click();
-  await page.getByRole('dialog', { name: 'Confirmar archivado' }).getByRole('button', { name: 'Confirmar archivado' }).click();
+  await page.getByRole('dialog', { name: 'Confirmar archivado' }).getByRole('button', { name: 'Confirmar archivado', exact: true }).click();
   await page.getByLabel('Solo archivados').check();
   const filaArchivada = page.getByRole('row', { name: /Estudiante sintético/ });
   await expect(filaArchivada).toContainText('Archivado');
   await filaArchivada.getByRole('button', { name: 'Detalles' }).click();
-  await page.getByRole('dialog', { name: 'Detalles del estudiante' }).getByRole('button', { name: 'Recuperar por DNI' }).click();
+  const detallesArchivado = page.getByRole('dialog', { name: 'Detalles del estudiante' });
+  await expect(detallesArchivado.getByText('ARCHIVADO', { exact: true })).toBeVisible();
+  await detallesArchivado.getByRole('button', { name: 'Recuperar por DNI', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Registrar o recuperar estudiante' }).getByLabel('DNI', { exact: true })).toHaveValue(alumno.dni);
 });
 

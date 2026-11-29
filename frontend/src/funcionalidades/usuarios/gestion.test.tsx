@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { usarSesion } from '../../app/sesion';
 import { GestionUsuarios } from './gestion';
@@ -33,13 +33,38 @@ beforeEach(() => {
 
 it('consulta historial vacío y muestra una sola vez el secreto tras confirmar identidad', async () => {
   const usuario = userEvent.setup();
+  const respuestaNormal = solicitar.getMockImplementation();
+  let completarHistorial!: (historial: { estado: { cambioObligatorio: boolean; venceEn: null }; eventos: never[]; paginacion: { pagina: number; limite: number; total: number } }) => void;
+  solicitar.mockImplementation(async (ruta: string, opciones?: { method?: string }) => {
+    if (ruta.startsWith('/api/usuarios/estudiantes/21/credenciales/historial')) {
+      return await new Promise(resolve => { completarHistorial = resolve; });
+    }
+    return respuestaNormal?.(ruta, opciones);
+  });
   render(<GestionUsuarios seccion="estudiantes" />);
   await usuario.click(await screen.findByRole('button', { name: 'Detalles' }));
   const detalle = screen.getByRole('dialog', { name: 'Detalles del estudiante' });
-  await usuario.click(within(detalle).getByRole('button', { name: 'Historial de credenciales' }));
+  const abrirHistorial = within(detalle).getByRole('button', { name: 'Historial de credenciales' });
+  await usuario.click(abrirHistorial);
+  const dialogoHistorial = await screen.findByRole('dialog', { name: 'Historial de credenciales' });
+  expect(within(dialogoHistorial).getByText('Consultando credenciales…')).toBeVisible();
+  await act(async () => completarHistorial({ estado: { cambioObligatorio: false, venceEn: null }, eventos: [], paginacion: { pagina: 1, limite: 20, total: 0 } }));
   const historial = await screen.findByRole('dialog', { name: 'Historial de credenciales de Estudiante Sintético' });
+  expect(historial).toBe(dialogoHistorial);
   expect(within(historial).getByText('Sin registro disponible.')).toBeVisible();
   expect(within(historial).getByText(/Sin cambio obligatorio/)).toBeVisible();
+  await usuario.click(within(historial).getByRole('button', { name: 'Cerrar Historial de credenciales de Estudiante Sintético' }));
+  expect(abrirHistorial).toHaveFocus();
+
+  const selectorCondicion = within(detalle).getByLabelText('Condición académica');
+  await usuario.selectOptions(selectorCondicion, 'LIBRE');
+  expect(selectorCondicion).toHaveValue('LIBRE');
+  await usuario.click(within(detalle).getByRole('button', { name: 'Guardar condición' }));
+  const confirmarCambio = screen.getByRole('dialog', { name: 'Confirmar cambio de condición' });
+  await usuario.click(within(confirmarCambio).getByRole('button', { name: 'Confirmar cambio' }));
+  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/estudiantes/21/condicion', {
+    method: 'PATCH', datos: { condicion: 'LIBRE' },
+  });
 
   await usuario.click(within(detalle).getByRole('button', { name: 'Restablecer contraseña' }));
   const dialogo = screen.getByRole('dialog', { name: 'Restablecer contraseña de Estudiante Sintético' });
