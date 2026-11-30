@@ -53,7 +53,7 @@ export class PostgresDocenteRepository implements DocenteRepository {
 
   async listarIdsPorCurso(cursoId: string): Promise<string[]> {
     const { rows } = await this.bd.query<{ id: string }>(
-      `SELECT DISTINCT u.id::text AS id FROM usuarios u
+      `SELECT u.id::text AS id FROM usuarios u
         WHERE u.rol = 'DOCENTE' AND u.curso_principal_id = $1 AND u.activo
           AND EXISTS (SELECT 1 FROM docentes_sedes ds
                        WHERE ds.docente_id = u.id AND ds.desvinculado_en IS NULL)

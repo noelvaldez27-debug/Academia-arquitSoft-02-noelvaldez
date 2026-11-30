@@ -118,5 +118,7 @@ Validación E2E final confirmada: 4/4 focalizadas en 12.1 s; Playwright completo
   - [x] Ranking y Analítica: limitar al curso principal, cuenta activa y sedes vinculadas vigentes; denegar una sede fuera de alcance y conservar snapshots/datos históricos.
   - [x] Frontend F1.8: sección Docentes AG/AS, alta con curso inicial, detalles, gestión local de vínculos por AS, vínculo múltiple por AG, cambio de curso y estado global solo AG.
   - [x] Validación automatizada local: backend 65/65 en 10 suites; contratos estáticos OpenAPI/Express 2/2; frontend `gestion.test.tsx` 8/8; builds backend y frontend aprobados.
-  - [ ] Integración de `PostgresDocenteRepository` lista en esquema aislado transaccional; no ejecutada aquí porque no hay `USUARIOS_TEST_DATABASE_URL`.
+  - [ ] Evidencia PostgreSQL aportada por el usuario: primer intento sobre `evalua_net_test` falló 1/1 en `listarIdsPorCurso('algebra')`, SQLSTATE por `SELECT DISTINCT`/`ORDER BY` incompatibles. Se eliminó DISTINCT redundante; la integración debe repetirse para cerrar CA-U26.
+  - [x] Prueba unitaria de regresión exige ausencia de SELECT DISTINCT y conserva orden por ID. Jest relacionado local: 7 pruebas aprobadas; integración omitida por no estar configurada `USUARIOS_TEST_DATABASE_URL` en este entorno. Build backend aprobado.
+  - [x] Evidencia HTTP aportada por el usuario: `usuario.routes.test.ts` y `contrato-openapi.test.ts`, 2/2 suites y 80/80 pruebas aprobadas en 13.501 s. No se repitió porque la corrección SQL no cambia rutas ni contratos.
   - [ ] Validación HTTP de Supertest no ejecutable en este sandbox: `connect EACCES 127.0.0.1`; no se declara aprobada. Pruebas manuales reales quedan para el usuario. No se tocó PostgreSQL, Docker ni `.env`.

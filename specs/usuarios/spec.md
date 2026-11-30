@@ -167,6 +167,8 @@ Esta revisión posterior sustituye explícitamente propuestas anteriores que ind
 
 Implementación task52: `DocenteRepository` inserta cuenta y vínculo inicial en una sola sentencia; los vínculos retirados conservan su fila y una restricción parcial evita duplicados activos. El listado de docentes por AS limita tanto filas como sedes serializadas a su sede autenticada. `ServicioConsultaUsuarios` expone curso principal, estado activo y sedes activas, sin datos sensibles.
 
+Corrección de compatibilidad PostgreSQL (CA-U26): el listado de docentes por curso usa `SELECT u.id::text ... ORDER BY u.id` sin `DISTINCT`. La subconsulta `EXISTS` de vínculos activos garantiza que cada usuario aparezca una vez; quitar `DISTINCT` evita que PostgreSQL rechace el ORDER BY por no ser la misma expresión que la proyección casteada. La consulta agregada de sedes usa `array_agg(... ORDER BY ...)`, no el patrón `SELECT DISTINCT` afectado.
+
 ## Ampliación aprobada para ciclos
 
 Historial de decisión: CA-U13 había distinguido importación normal (omite todo DNI existente) y nuevo ciclo explícito (omite activos y puede recuperar archivados autorizados). La ampliación posterior de ciclo de esta especificación sustituyó ese selector para nuevas solicitudes: ahora toda importación elige un ciclo destino y clasifica de forma automática. Se conserva la semántica almacenada de cargas antiguas. CA-U11 requiere invalidación permanente de JWT anteriores al archivado. La entrega masiva se reserva al administrador responsable mediante Excel temporal de un solo uso. Los criterios detallados CA-VS01–04 se encuentran en la [SDD de validación](../validacion-sprint-2/spec.md).

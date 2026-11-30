@@ -17,6 +17,8 @@ test('CA-U26 el listado por curso requiere docente activo y vínculo de sede vig
   await expect(new PostgresDocenteRepository({ query }).listarIdsPorCurso('algebra')).resolves.toEqual(['701']);
   expect(query.mock.calls[0][0]).toContain("u.curso_principal_id = $1 AND u.activo");
   expect(query.mock.calls[0][0]).toContain('ds.desvinculado_en IS NULL');
+  expect(query.mock.calls[0][0]).not.toMatch(/SELECT\s+DISTINCT/i);
+  expect(query.mock.calls[0][0]).toMatch(/ORDER BY u\.id/);
 });
 
 test('CA-U26 vincula una sola vez y mantiene el ID sede como entero', async () => {
