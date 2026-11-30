@@ -1,6 +1,13 @@
 import { Conteos, IntentoCerrado, porcentaje, ResultadoAcademico, totalEvaluado } from '../dominio/estadisticas';
 import { paginar } from './paginar';
-import type { AlcanceDocente } from '../../usuarios';
+
+/** Proyección mínima del puerto de alcance docente consumido en la composición. */
+interface AlcanceDocenteConsultado {
+  docenteId: string;
+  cursoPrincipalId: string | null;
+  activo: boolean;
+  sedesActivas: string[];
+}
 
 export type ActorEstadisticas = { rol: 'general' | 'docente'; id: string } |
   { rol: 'sede'; id: string; sedeId: string };
@@ -48,7 +55,7 @@ export class ConsultarEstadisticasUseCase {
     private readonly resultados: (simulacroId: string | undefined, cursor?: string) => Promise<ResultadoGrupal[]>,
     private readonly intentos: (ids: string[]) => Promise<IntentoCerrado[]>,
     private readonly preguntas: (ids: string[]) => Promise<PreguntaHistorica[]>,
-    private readonly consultarAlcanceDocente: (docenteId: string) => Promise<AlcanceDocente | null>,
+    private readonly consultarAlcanceDocente: (docenteId: string) => Promise<AlcanceDocenteConsultado | null>,
   ) {}
 
   async ejecutar(actor: ActorEstadisticas, filtros: FiltrosEstadisticas) {

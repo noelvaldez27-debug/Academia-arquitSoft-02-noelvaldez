@@ -1,7 +1,14 @@
 import type { AmbitoRanking } from '../dominio/clasificacion';
 import type { ProyeccionRanking } from '../dominio/proyeccion-ranking';
 import { ActorRanking, ErrorConsultaRanking, limitarAmbito, seleccionarFilas } from './consultar-ranking.use-case';
-import type { AlcanceDocente } from '../../usuarios';
+
+/** Proyección mínima del puerto de alcance docente consumido en la composición. */
+interface AlcanceDocenteConsultado {
+  docenteId: string;
+  cursoPrincipalId: string | null;
+  activo: boolean;
+  sedesActivas: string[];
+}
 
 export interface FiltrosReporte extends AmbitoRanking {
   condicion?: 'MATRICULADO' | 'LIBRE' | 'NO_DETERMINADA';
@@ -20,7 +27,7 @@ interface MiembroPadron {
 export class ConsultarReporteUseCase {
   constructor(
     private readonly consultar: (id: string) => Promise<ProyeccionRanking | null>,
-    private readonly consultarAlcanceDocente: (id: string) => Promise<AlcanceDocente | null>,
+    private readonly consultarAlcanceDocente: (id: string) => Promise<AlcanceDocenteConsultado | null>,
     private readonly consultarPadron: (id: string) => Promise<MiembroPadron[] | null> = async () => null,
   ) {}
 
