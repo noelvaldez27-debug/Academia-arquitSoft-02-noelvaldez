@@ -9,13 +9,12 @@ export class PostgresDocenteRepository implements DocenteRepository {
   async registrarNuevo(usuario: Usuario, sedeInicialId?: string): Promise<Usuario> {
     const sede = sedeInicialId === undefined ? null : idEntero(sedeInicialId);
     if (sedeInicialId !== undefined && sede === null) throw new Error('Sede inválida para registro docente.');
-    let id: string | undefined;
-    try {
-      const { rows } = await this.bd.query<{ id: string }>(
-        `WITH nuevo AS (
+    const { rows } = await this.bd.query<{ id: string }>(
+      `WITH nuevo AS (
          INSERT INTO usuarios (nombre, dni, correo, password_hash, rol, activo, sede_id, carrera,
            alcance_administrador, condicion, curso_principal_id)
          VALUES ($1, $2, $3, $4, 'DOCENTE', $5, NULL, NULL, NULL, NULL, $6)
+         ON CONFLICT DO NOTHING
          RETURNING id
        ), vinculo AS (
          INSERT INTO docentes_sedes (docente_id, sede_id)
@@ -23,13 +22,9 @@ export class PostgresDocenteRepository implements DocenteRepository {
          RETURNING docente_id
        )
          SELECT id::text AS id FROM nuevo`, [usuario.nombre, usuario.dni, usuario.correo, usuario.passwordHash,
-          usuario.activo, usuario.cursoPrincipalId, sede]);
-      id = rows[0]?.id;
-    } catch (error) {
-      if ((error as { code?: string })?.code === '23505') throw new ErrorConflicto('El DNI ya se encuentra registrado.');
-      throw error;
-    }
-    if (!id) throw new Error('No se pudo registrar el docente.');
+        usuario.activo, usuario.cursoPrincipalId, sede]);
+    const id = rows[0]?.id;
+    if (!id) throw new ErrorConflicto('El DNI o correo ya se encuentra registrado.');
     return Usuario.crearDocente({
       id, nombre: usuario.nombre, dni: usuario.dni!, correo: usuario.correo,
       passwordHash: usuario.passwordHash, cursoPrincipalId: usuario.cursoPrincipalId!, activo: usuario.activo,

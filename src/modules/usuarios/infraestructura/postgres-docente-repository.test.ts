@@ -49,13 +49,15 @@ test('CA-U26 crea la cuenta y el vínculo inicial de sede en una sola sentencia'
   await expect(new PostgresDocenteRepository({ query }).registrarNuevo(docente, '3')).resolves.toMatchObject({ id: '701' });
   expect(query.mock.calls[0][0]).toContain('INSERT INTO usuarios');
   expect(query.mock.calls[0][0]).toContain('INSERT INTO docentes_sedes');
+  expect(query.mock.calls[0][0]).toContain('ON CONFLICT DO NOTHING');
   expect(query.mock.calls[0][1]).toEqual(['Docente Sintético', '70000001', '70000001@sofia.edu', 'hash-ficticio', true, 'algebra', 3]);
 });
 
-test('CA-U26 traduce la carrera de DNI concurrente a conflicto seguro', async () => {
-  const query = jest.fn().mockRejectedValue({ code: '23505' });
+test('CA-U26 devuelve conflicto por DNI concurrente sin depender de una excepción SQL', async () => {
+  const query = jest.fn().mockResolvedValue({ rows: [] });
   const docente = Usuario.crearDocente({ nombre: 'Docente Sintético', dni: '70000001',
     correo: '70000001@sofia.edu', passwordHash: 'hash-ficticio', cursoPrincipalId: 'algebra' });
   await expect(new PostgresDocenteRepository({ query }).registrarNuevo(docente, '3'))
     .rejects.toMatchObject({ name: 'ErrorConflicto' });
+  expect(query.mock.calls[0][0]).toContain('ON CONFLICT DO NOTHING');
 });
