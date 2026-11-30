@@ -12,13 +12,14 @@ import { PostgresRecomendacionRepository } from './infraestructura/postgres-reco
 import { crearRutasAnalitica } from './presentacion/analitica.routes';
 
 import type { CacheConsultas } from '../../compartido/aplicacion/cache-consultas.port';
+import type { ServicioConsultaUsuarios } from '../usuarios';
 
 export class AnaliticaModule {
   readonly rutas;
 
   constructor(pool: Pool, auth: MiddlewareAutenticacion,
     resultados: ConsultaResultadosInterna & { paraAnalitica: ConstructorParameters<typeof ConsultarEstadisticasUseCase>[0] },
-    cursosAsignados: (id: string) => Promise<string[]>,
+    consultarAlcanceDocente: ServicioConsultaUsuarios['consultarAlcanceDocente'],
     ia?: Pick<ServicioIA, 'recomendar'>, cacheConsultas?: CacheConsultas) {
     const intentos = crearConsultaIntentosCerrados(pool);
     const preguntas = crearConsultaPreguntasHistoricas(pool);
@@ -31,7 +32,7 @@ export class AnaliticaModule {
         cursos.map(({ desempeno, temas }) => ({ desempeno, temas })))),
       () => console.error('Fallo del proveedor de recomendaciones de Analitica.'),
     );
-    const estadisticas = new ConsultarEstadisticasUseCase(resultados.paraAnalitica, intentos, preguntas, cursosAsignados);
+    const estadisticas = new ConsultarEstadisticasUseCase(resultados.paraAnalitica, intentos, preguntas, consultarAlcanceDocente);
     this.rutas = crearRutasAnalitica(auth, historial, recomendacion, estadisticas);
   }
 }

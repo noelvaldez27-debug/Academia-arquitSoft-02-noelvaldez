@@ -96,14 +96,14 @@ it('consulta historial vacío y muestra una sola vez el secreto tras confirmar i
   expect(screen.queryByText('temporal-sintetica-una-vez')).not.toBeInTheDocument();
   expect(screen.queryByRole('dialog', { name: 'Contraseña temporal de Estudiante Sintético' })).not.toBeInTheDocument();
   expect(screen.queryByText('Contraseña temporal generada. Entrégala al estudiante en privado.')).not.toBeInTheDocument();
-  expect(await screen.findByLabelText('Curso principal')).toBeVisible();
+  await usuario.click(await screen.findByRole('button', { name: 'Registrar docente' }));
   expect(solicitar).toHaveBeenCalledWith('/api/banco-preguntas/cursos?pagina=1&limite=100', expect.anything());
-  const formDocente = screen.getByRole('form', { name: 'Registrar docente' });
+  const formDocente = screen.getByRole('dialog', { name: 'Registrar docente' });
   const registroDocente = within(formDocente);
-  await usuario.type(formDocente.querySelector('[name="nombre"]') as HTMLInputElement, 'Docente Sintético');
-  await usuario.type(formDocente.querySelector('[name="dni"]') as HTMLInputElement, '87654321');
+  await usuario.type(registroDocente.getByLabelText('Nombre'), 'Docente Sintético');
+  await usuario.type(registroDocente.getByLabelText('DNI'), '87654321');
   await usuario.selectOptions(registroDocente.getByLabelText('Curso principal'), 'curso-sintetico');
-  await usuario.click(registroDocente.getByRole('button', { name: 'Guardar registro' }));
+  await usuario.click(registroDocente.getByRole('button', { name: 'Guardar docente' }));
   expect(solicitar).toHaveBeenCalledWith('/api/usuarios/docentes', {
     method: 'POST', datos: { nombre: 'Docente Sintético', dni: '87654321', cursoPrincipalId: 'curso-sintetico' },
   });
@@ -197,6 +197,71 @@ it('registra administradores de sede desde la ventana dedicada', async () => {
   await usuario.click(within(alta).getByRole('button', { name: 'Guardar administrador' }));
   expect(solicitar).toHaveBeenCalledWith('/api/usuarios/administradores-sede', { method: 'POST', datos: datosAlta });
   expect(screen.queryByRole('dialog', { name: 'Registrar administrador de sede' })).not.toBeInTheDocument();
+});
+
+it('permite al administrador de sede registrar, consultar y vincular docentes solo a su sede', async () => {
+  const usuario = userEvent.setup();
+  const docente = { id: '71', nombre: 'Docente Sintético', dni: '70000001', correo: '70000001@sofia.edu',
+    rol: 'DOCENTE', activo: true, sedeId: null, carrera: null, cursoPrincipalId: 'curso-sintetico', sedes: [] };
+  solicitar.mockImplementation(async (ruta: string, opciones?: { method?: string; datos?: unknown }) => {
+    if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Hana' }, { id: '3', nombre: 'Urin' }];
+    if (ruta.startsWith('/api/banco-preguntas/cursos')) return { datos: [{ id: 'curso-sintetico', nombre: 'Álgebra' }], pagina: 1, hayMas: false };
+    if (ruta.startsWith('/api/usuarios?')) return { usuarios: [docente], total: 1, pagina: 1, limite: 15 };
+    if (ruta === '/api/usuarios/docentes' && opciones?.method === 'POST') return { id: '72', sedeVinculadaId: '2' };
+    return undefined;
+  });
+  render(<GestionUsuarios seccion="docentes" />);
+  await usuario.click(await screen.findByRole('button', { name: 'Registrar docente' }));
+  const registro = screen.getByRole('dialog', { name: 'Registrar docente' });
+  await usuario.type(within(registro).getByLabelText('Nombre'), 'Docente Nuevo Sintético');
+  await usuario.type(within(registro).getByLabelText('DNI'), '70000002');
+  await usuario.selectOptions(within(registro).getByLabelText('Curso principal'), 'curso-sintetico');
+  await usuario.click(within(registro).getByRole('button', { name: 'Guardar docente' }));
+  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/docentes', { method: 'POST', datos: {
+    nombre: 'Docente Nuevo Sintético', dni: '70000002', cursoPrincipalId: 'curso-sintetico',
+  } });
+  expect(await screen.findByRole('button', { name: 'Detalles' })).toBeVisible();
+  await usuario.click(screen.getByRole('button', { name: 'Detalles' }));
+  const detalle = screen.getByRole('dialog', { name: 'Detalles del docente' });
+  expect(within(detalle).getByText('Álgebra')).toBeVisible();
+  expect(within(detalle).getByRole('button', { name: 'Vincular a mi sede' })).toBeVisible();
+  expect(within(detalle).queryByRole('button', { name: 'Desactivar' })).not.toBeInTheDocument();
+  await usuario.click(within(detalle).getByRole('button', { name: 'Vincular a mi sede' }));
+  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/71/sedes', { method: 'PUT', datos: {} });
+  expect(await within(detalle).findByText('Hana')).toBeVisible();
+  await usuario.click(within(detalle).getByRole('button', { name: 'Retirar vínculo de mi sede' }));
+  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/71/sedes/2', { method: 'DELETE' });
+});
+
+it('reserva al administrador general el cambio de curso y la gestión del estado global docente', async () => {
+  const usuario = userEvent.setup();
+  const docente = { id: '71', nombre: 'Docente Sintético', dni: '70000001', correo: '70000001@sofia.edu',
+    rol: 'DOCENTE', activo: true, sedeId: null, carrera: null, cursoPrincipalId: 'curso-sintetico',
+    sedes: [{ id: '2', nombre: 'Hana' }] };
+  jest.mocked(usarSesion).mockReturnValue({
+    solicitar, sesion: { id: '9', sedeId: null, perfil: 'general', nombre: 'Administración general sintética', token: 'token', cambioInicial: false, vence: Date.now() + 60_000 },
+    vencida: false, aviso: '', salir: jest.fn(), completarCambio: jest.fn(), ingresar: jest.fn(), configurarSalida: jest.fn(),
+  });
+  solicitar.mockImplementation(async (ruta: string, opciones?: { method?: string }) => {
+    if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Hana' }, { id: '3', nombre: 'Urin' }];
+    if (ruta.startsWith('/api/banco-preguntas/cursos')) return { datos: [{ id: 'curso-sintetico', nombre: 'Álgebra' }, { id: 'curso-fisica', nombre: 'Física' }], pagina: 1, hayMas: false };
+    if (ruta.startsWith('/api/usuarios?')) return { usuarios: [docente], total: 1, pagina: 1, limite: 15 };
+    return undefined;
+  });
+  render(<GestionUsuarios seccion="docentes" />);
+  await usuario.click(await screen.findByRole('button', { name: 'Detalles' }));
+  const detalle = screen.getByRole('dialog', { name: 'Detalles del docente' });
+  await usuario.selectOptions(within(detalle).getByLabelText('Cambiar curso principal'), 'curso-fisica');
+  await usuario.click(within(detalle).getByRole('button', { name: 'Guardar curso' }));
+  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/71/curso-principal', { method: 'PATCH', datos: { cursoPrincipalId: 'curso-fisica' } });
+  expect(within(detalle).getAllByText('Física').some(element => element.tagName === 'DD')).toBe(true);
+  await usuario.selectOptions(within(detalle).getByLabelText('Vincular a otra sede'), '3');
+  await usuario.click(within(detalle).getByRole('button', { name: 'Vincular sede' }));
+  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/71/sedes', { method: 'PUT', datos: { sedeId: '3' } });
+  expect(await within(detalle).findByText('Urin')).toBeVisible();
+  await usuario.click(within(detalle).getAllByRole('button', { name: 'Retirar vínculo' })[0]);
+  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/71/sedes/2', { method: 'DELETE' });
+  expect(await screen.findByRole('button', { name: 'Desactivar' })).toBeVisible();
 });
 
 const cicloSintetico = { id: '11111111-1111-4111-8111-111111111111', nombre: 'Ciclo de prueba',

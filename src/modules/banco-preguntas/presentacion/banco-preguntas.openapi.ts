@@ -94,10 +94,6 @@ export const rutasOpenApiBanco = {
   '/api/banco-preguntas/temas/{id}/desactivar': {
     patch: operacionBanco('Desactivar el tema como administrador general', 200, ['id']),
   },
-  '/api/banco-preguntas/cursos/{cursoId}/docentes/{docenteId}': {
-    put: operacionBanco('Asignar un docente a un curso como administrador general', 200, ['cursoId', 'docenteId']),
-    delete: operacionBanco('Retirar la asignación de un docente como administrador general', 200, ['cursoId', 'docenteId']),
-  },
   '/api/banco-preguntas/simulacros': {
     get: listadoBanco('Listar configuraciones sin claves como administrador general', { id: texto, ...configuracionSimulacro.properties }, [], true),
     post: operacionBanco('Crear configuración de simulacro', 201, [], configuracionSimulacro),

@@ -6,7 +6,7 @@ import { PostgresRankingRepository } from './infraestructura/postgres-ranking-re
 import { detectarCambiosRanking } from './aplicacion/detectar-cambios-ranking';
 import { RankingWorker } from './infraestructura/ranking.worker';
 import { crearConexionRabbitMQ } from '../../compartido/infraestructura';
-import type { MiddlewareAutenticacion } from '../usuarios';
+import type { MiddlewareAutenticacion, ServicioConsultaUsuarios } from '../usuarios';
 import { ConsultarRankingUseCase } from './aplicacion/consultar-ranking.use-case';
 import { crearRutasRanking } from './presentacion/ranking.routes';
 import { ConsultarReporteUseCase } from './aplicacion/consultar-reporte.use-case';
@@ -20,11 +20,11 @@ export class RankingReportesModule {
   private readonly worker;
 
   constructor(pool: Pool, rendicion: RendicionModule['consultasReportes'], resultados: ConsultaResultadosInterna,
-    auth: MiddlewareAutenticacion, cursosAsignados: (id: string) => Promise<string[]>) {
+    auth: MiddlewareAutenticacion, usuarios: ServicioConsultaUsuarios) {
     this.repositorio = new PostgresRankingRepository(pool);
     this.rutas = crearRutasRanking(new ConsultarRankingUseCase(id => this.repositorio.consultar(id)), auth);
     this.rutas.use(crearRutasReportes(
-      new ConsultarReporteUseCase(id => this.repositorio.consultar(id), cursosAsignados, rendicion.padron),
+      new ConsultarReporteUseCase(id => this.repositorio.consultar(id), usuarios.consultarAlcanceDocente.bind(usuarios), rendicion.padron),
       exportarReporteExcel, tipoExcel,
     ));
     this.actualizar = new ActualizarRankingUseCase({

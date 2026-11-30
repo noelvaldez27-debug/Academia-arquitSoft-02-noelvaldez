@@ -23,7 +23,10 @@ function preparar() {
     tema: id === 's2' ? null : { id: 't1', nombre: id === 's1' ? 'Nombre anterior' : 'Nombre nuevo' },
   })));
   const casos = new ConsultarEstadisticasUseCase(resultados, intentos, preguntas,
-    async id => id === 'docente' ? ['c1'] : []);
+    async id => id === 'docente'
+      ? { docenteId: id, cursoPrincipalId: 'c1', activo: true, sedesActivas: ['hana', 'urin'] }
+      : id === 'docente-inactivo' ? { docenteId: id, cursoPrincipalId: 'c1', activo: false, sedesActivas: ['hana'] }
+      : id === 'sin-cursos' ? { docenteId: id, cursoPrincipalId: null, activo: true, sedesActivas: [] } : null);
   return { casos, resultados, intentos, preguntas };
 }
 
@@ -50,11 +53,16 @@ test('CA-AE05 restringe asignaciones docentes y sedes historicas y aplica filtro
   const sede = { rol: 'sede', id: 'admin', sedeId: 'hana' } as const;
   await expect(casos.ejecutar(sede, { sedeId: 'urin' })).rejects.toMatchObject({ estado: 403 });
   await expect(casos.ejecutar({ rol: 'docente', id: 'docente' }, { cursoId: 'c2' })).rejects.toMatchObject({ estado: 403 });
-  expect((await casos.ejecutar({ rol: 'docente', id: 'sin-cursos' }, {})).porCurso).toEqual([]);
+  await expect(casos.ejecutar({ rol: 'docente', id: 'docente' }, { sedeId: 'central' })).rejects.toMatchObject({ estado: 403 });
+  await expect(casos.ejecutar({ rol: 'docente', id: 'sin-cursos' }, {})).rejects.toMatchObject({ estado: 403 });
+  await expect(casos.ejecutar({ rol: 'docente', id: 'docente-inactivo' }, {})).rejects.toMatchObject({ estado: 403 });
   expect(resultados).not.toHaveBeenCalled();
   expect((await casos.ejecutar(sede, {})).porCurso[0].total).toBe(2);
   expect((await casos.ejecutar(sede, { simulacroId: 's1', temaId: 't1' })).porCurso[0].total).toBe(1);
   expect((await casos.ejecutar(sede, { temaId: 'sin-clasificar' })).porCurso).toEqual([]);
   expect((await casos.ejecutar({ rol: 'docente', id: 'docente' },
-    { temaId: 'sin-clasificar' })).porTema[0]).toMatchObject({ temaId: null, total: 1 });
+    { temaId: 'sin-clasificar' })).porTema).toEqual([]);
+  const docentes = await casos.ejecutar({ rol: 'docente', id: 'docente' }, { sedeId: 'hana' });
+  expect(docentes.porCurso[0].total).toBe(2);
+  await expect(casos.ejecutar({ rol: 'docente', id: 'desconocido' }, {})).rejects.toMatchObject({ estado: 403 });
 });

@@ -1,5 +1,6 @@
 import { Conteos, IntentoCerrado, porcentaje, ResultadoAcademico, totalEvaluado } from '../dominio/estadisticas';
 import { paginar } from './paginar';
+import type { AlcanceDocente } from '../../usuarios';
 
 export type ActorEstadisticas = { rol: 'general' | 'docente'; id: string } |
   { rol: 'sede'; id: string; sedeId: string };
@@ -47,13 +48,21 @@ export class ConsultarEstadisticasUseCase {
     private readonly resultados: (simulacroId: string | undefined, cursor?: string) => Promise<ResultadoGrupal[]>,
     private readonly intentos: (ids: string[]) => Promise<IntentoCerrado[]>,
     private readonly preguntas: (ids: string[]) => Promise<PreguntaHistorica[]>,
-    private readonly cursosAsignados: (docenteId: string) => Promise<string[]>,
+    private readonly consultarAlcanceDocente: (docenteId: string) => Promise<AlcanceDocente | null>,
   ) {}
 
   async ejecutar(actor: ActorEstadisticas, filtros: FiltrosEstadisticas) {
-    const asignados = actor.rol === 'docente' ? new Set(await this.cursosAsignados(actor.id)) : undefined;
+    const alcanceDocente = actor.rol === 'docente' ? await this.consultarAlcanceDocente(actor.id) : null;
+    if (actor.rol === 'docente' && (!alcanceDocente?.activo || !alcanceDocente.cursoPrincipalId || !alcanceDocente.sedesActivas.length)) {
+      throw new ErrorEstadisticas(403, 'El docente no tiene un curso y una sede activos.');
+    }
+    const asignados = alcanceDocente ? new Set([alcanceDocente.cursoPrincipalId!]) : undefined;
+    const sedesDocente = alcanceDocente ? new Set(alcanceDocente.sedesActivas) : undefined;
     if (asignados && filtros.cursoId && !asignados.has(filtros.cursoId)) {
       throw new ErrorEstadisticas(403, 'El curso no esta asignado al docente.');
+    }
+    if (sedesDocente && filtros.sedeId && !sedesDocente.has(filtros.sedeId)) {
+      throw new ErrorEstadisticas(403, 'La sede solicitada no está vinculada al docente.');
     }
     if (actor.rol === 'sede' && filtros.sedeId && filtros.sedeId !== actor.sedeId) {
       throw new ErrorEstadisticas(403, 'La sede solicitada esta fuera de su alcance.');
@@ -71,7 +80,8 @@ export class ConsultarEstadisticasUseCase {
         const validos = lote.filter(fila => {
           const cierre = cierres.get(fila.examenId);
           return cierre && cierre.postulanteId === fila.postulanteId && cierre.simulacroId === fila.simulacroId &&
-            (!sedeId || cierre.sedeId === sedeId);
+            (!sedeId || cierre.sedeId === sedeId) &&
+            (!sedesDocente || (cierre.sedeId !== null && sedesDocente.has(cierre.sedeId)));
         });
         const faltantes = [...new Set(validos.map(fila => fila.simulacroId))]
           .filter(id => !versiones.has(id));

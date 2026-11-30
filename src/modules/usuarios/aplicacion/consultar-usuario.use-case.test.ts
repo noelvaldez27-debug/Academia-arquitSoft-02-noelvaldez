@@ -91,3 +91,24 @@ describe('Caso de Uso: Consultar Usuario por Identificador (CA-U07, AC04)', () =
     expect(mockUsuarioRepository.buscarPorId).not.toHaveBeenCalled();
   });
 });
+
+test('el puerto público expone solo el curso y sedes activas del alcance docente', async () => {
+  const alcance = { docenteId: '701', cursoPrincipalId: 'algebra', activo: true, sedesActivas: ['3'] };
+  const docenteRepository = {
+    registrarNuevo: jest.fn(),
+    consultarAlcance: jest.fn().mockResolvedValue(alcance),
+    listarIdsPorCurso: jest.fn().mockResolvedValue(['701']),
+    vincularSede: jest.fn(), desvincularSede: jest.fn(), cambiarCursoPrincipal: jest.fn(),
+  };
+  const caso = new ConsultarUsuarioUseCase({} as never, docenteRepository);
+  await expect(caso.consultarAlcanceDocente('701')).resolves.toEqual(alcance);
+  await expect(caso.listarDocentesPorCurso('algebra')).resolves.toEqual(['701']);
+  expect(docenteRepository.consultarAlcance).toHaveBeenCalledWith('701');
+  expect(docenteRepository.listarIdsPorCurso).toHaveBeenCalledWith('algebra');
+});
+
+test('el puerto público falla cerrado si no se inyectó el repositorio docente', async () => {
+  const caso = new ConsultarUsuarioUseCase({} as never);
+  await expect(caso.consultarAlcanceDocente('701')).resolves.toBeNull();
+  await expect(caso.listarDocentesPorCurso('algebra')).resolves.toEqual([]);
+});

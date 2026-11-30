@@ -1,6 +1,7 @@
 import type { AmbitoRanking } from '../dominio/clasificacion';
 import type { ProyeccionRanking } from '../dominio/proyeccion-ranking';
 import { ActorRanking, ErrorConsultaRanking, limitarAmbito, seleccionarFilas } from './consultar-ranking.use-case';
+import type { AlcanceDocente } from '../../usuarios';
 
 export interface FiltrosReporte extends AmbitoRanking {
   condicion?: 'MATRICULADO' | 'LIBRE' | 'NO_DETERMINADA';
@@ -19,7 +20,7 @@ interface MiembroPadron {
 export class ConsultarReporteUseCase {
   constructor(
     private readonly consultar: (id: string) => Promise<ProyeccionRanking | null>,
-    private readonly cursosAsignados: (id: string) => Promise<string[]>,
+    private readonly consultarAlcanceDocente: (id: string) => Promise<AlcanceDocente | null>,
     private readonly consultarPadron: (id: string) => Promise<MiembroPadron[] | null> = async () => null,
   ) {}
 
@@ -68,13 +69,24 @@ export class ConsultarReporteUseCase {
     } };
   }
 
-  async docente(actor: ActorRanking, simulacroId: string, cursoId: string) {
-    if (actor.rol !== 'docente' || !(await this.cursosAsignados(actor.id)).includes(cursoId)) {
+  async docente(actor: ActorRanking, simulacroId: string, cursoId: string, sedeId?: string) {
+    if (actor.rol !== 'docente') {
       throw new ErrorConsultaRanking(403, 'El curso solicitado no está asignado al docente.');
     }
+    const alcance = await this.consultarAlcanceDocente(actor.id);
+    const sedes = alcance?.sedesActivas ?? [];
+    if (!alcance?.activo || !alcance.cursoPrincipalId || !sedes.length || alcance.cursoPrincipalId !== cursoId ||
+        (sedeId !== undefined && !sedes.includes(sedeId))) {
+      throw new ErrorConsultaRanking(403, 'El curso o sede solicitados no están asignados al docente.');
+    }
     const proyeccion = await this.obtener(simulacroId);
+    const sedesPermitidas = new Set(sedeId ? [sedeId] : sedes);
+    const examenesPermitidos = new Set(proyeccion.intentos
+      .filter(intento => intento.sedeId !== null && sedesPermitidas.has(intento.sedeId))
+      .map(intento => intento.id));
     const resumen = { calificados: 0, correctas: 0, incorrectas: 0, omitidas: 0 };
     for (const nota of proyeccion.calificaciones) {
+      if (!examenesPermitidos.has(nota.examenId)) continue;
       const curso = nota.porCurso.find(item => item.cursoId === cursoId);
       if (!curso) continue;
       resumen.calificados++;

@@ -14,6 +14,7 @@ const destinos = {
   sedes: { ruta: 'sedes', titulo: 'Sedes' },
   ciclos: { ruta: 'ciclos', titulo: 'Ciclos académicos' },
   usuarios: { ruta: 'usuarios', titulo: 'Usuarios' },
+  docentes: { ruta: 'docentes', titulo: 'Docentes' },
   estudiantes: { ruta: 'estudiantes', titulo: 'Estudiantes' },
   banco: { ruta: 'banco', titulo: 'Banco de preguntas' },
   simulacros: { ruta: 'simulacros', titulo: 'Simulacros' },
@@ -27,12 +28,12 @@ const destinos = {
   recomendacion: { ruta: 'recomendacion', titulo: 'Recomendación' },
 } satisfies Record<string, Destino>;
 
-const { cargas, sedes, ciclos, usuarios, estudiantes, banco, separatas, simulacros, reportes, analitica, desempeno,
+const { cargas, sedes, ciclos, usuarios, docentes, estudiantes, banco, separatas, simulacros, reportes, analitica, desempeno,
   nota, ranking, historial, recomendacion } = destinos;
 
 export const navegacion: Record<Perfil, readonly Destino[]> = {
-  general: [usuarios, cargas, sedes, ciclos, banco, separatas, simulacros, reportes, analitica],
-  sede: [estudiantes, cargas, ciclos, reportes, analitica],
+  general: [usuarios, docentes, cargas, sedes, ciclos, banco, separatas, simulacros, reportes, analitica],
+  sede: [estudiantes, docentes, cargas, ciclos, reportes, analitica],
   docente: [separatas, desempeno],
   postulante: [simulacros, nota, ranking, historial, recomendacion],
 };

@@ -10,8 +10,10 @@ import { ReactivarUsuarioUseCase } from '../aplicacion/reactivar-usuario.use-cas
 import { RegistrarAdministradorSedeUseCase } from '../aplicacion/registrar-administrador-sede.use-case';
 import { ListarSedesUseCase } from '../aplicacion/listar-sedes.use-case';
 import { CrearSedeUseCase } from '../aplicacion/crear-sede.use-case';
+import { GestionarDocentesUseCase } from '../aplicacion/gestionar-docentes.use-case';
 import {
   RolUsuario,
+  AlcanceAdministrador,
   ErrorValidacion,
   ErrorConflicto,
   ErrorAccesoDenegado,
@@ -37,7 +39,8 @@ export class UsuarioController {
     private readonly reactivarUsuarioUseCase: ReactivarUsuarioUseCase,
     private readonly registrarAdministradorSedeUseCase: RegistrarAdministradorSedeUseCase,
     private readonly listarSedesUseCase: ListarSedesUseCase,
-    private readonly crearSedeUseCase: CrearSedeUseCase
+    private readonly crearSedeUseCase: CrearSedeUseCase,
+    private readonly gestionarDocentesUseCase?: GestionarDocentesUseCase
   ) {}
 
   public registrarEstudiante = async (req: Request, res: Response): Promise<void> => {
@@ -106,12 +109,58 @@ export class UsuarioController {
         dni: docente.dni,
         correo: docente.correo,
         rol: docente.rol,
+        cursoPrincipalId: docente.cursoPrincipalId,
+        sedeVinculadaId: req.usuario?.alcanceAdministrador === AlcanceAdministrador.Sede ? req.usuario.sedeId : null,
         activo: docente.activo,
       });
     } catch (error) {
       this.manejarError(error, res);
     }
   };
+
+  public vincularDocenteSede = async (req: Request, res: Response): Promise<void> => {
+    try {
+      if (!this.gestionarDocentesUseCase) throw new Error('Gestión de docentes no configurada.');
+      const sedeId = typeof req.body?.sedeId === 'string' ? req.body.sedeId : undefined;
+      const resultado = await this.gestionarDocentesUseCase.vincularSede(
+        req.params.id as string, sedeId, this.ejecutor(req),
+      );
+      res.status(200).json(resultado);
+    } catch (error) {
+      this.manejarError(error, res);
+    }
+  };
+
+  public desvincularDocenteSede = async (req: Request, res: Response): Promise<void> => {
+    try {
+      if (!this.gestionarDocentesUseCase) throw new Error('Gestión de docentes no configurada.');
+      const resultado = await this.gestionarDocentesUseCase.desvincularSede(
+        req.params.id as string, req.params.sedeId as string, this.ejecutor(req),
+      );
+      res.status(200).json(resultado);
+    } catch (error) {
+      this.manejarError(error, res);
+    }
+  };
+
+  public cambiarCursoPrincipalDocente = async (req: Request, res: Response): Promise<void> => {
+    try {
+      if (!this.gestionarDocentesUseCase) throw new Error('Gestión de docentes no configurada.');
+      const resultado = await this.gestionarDocentesUseCase.cambiarCursoPrincipal(
+        req.params.id as string, req.body?.cursoPrincipalId, this.ejecutor(req),
+      );
+      res.status(200).json(resultado);
+    } catch (error) {
+      this.manejarError(error, res);
+    }
+  };
+
+  private ejecutor(req: Request) {
+    return req.usuario ? {
+      id: req.usuario.id, rol: req.usuario.rol, sedeId: req.usuario.sedeId,
+      alcanceAdministrador: req.usuario.alcanceAdministrador,
+    } : undefined;
+  }
 
   public iniciarSesion = async (req: Request, res: Response): Promise<void> => {
     try {

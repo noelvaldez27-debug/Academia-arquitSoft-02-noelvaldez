@@ -44,11 +44,5 @@ export function crearCatalogosBanco(bd: Pick<Pool, 'query'>, cache?: CacheConsul
         ORDER BY id LIMIT $2 OFFSET $3`, parametros(opciones),
       )).rows;
     },
-    async docentes(curso: string, opciones: OpcionesPagina) {
-      return (await bd.query<{ id: string }>(
-        `SELECT docente_id::text AS id FROM asignaciones_docentes_banco WHERE curso_id = $1
-        ORDER BY docente_id LIMIT $2 OFFSET $3`, [curso, opciones.limite + 1, (opciones.pagina - 1) * opciones.limite],
-      )).rows;
-    },
   };
 }

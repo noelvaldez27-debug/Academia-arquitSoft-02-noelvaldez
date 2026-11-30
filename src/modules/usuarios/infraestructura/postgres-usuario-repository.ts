@@ -245,6 +245,7 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
     ) ultima ON true`;
     let whereSql = ' WHERE 1=1';
     const params: any[] = [];
+    let indiceSedeFiltro: number | undefined;
     whereSql += filtros?.estado && filtros.rol === RolUsuario.Postulante
       ? " AND u.rol = 'POSTULANTE'"
       : filtros?.estado === 'ACTIVO' && filtros.rol !== RolUsuario.Postulante
@@ -281,6 +282,7 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
         return { usuarios: [], total: 0, pagina: 1, limite };
       }
       params.push(sedeIdNumerico);
+      indiceSedeFiltro = params.length;
       whereSql += filtros.rol === RolUsuario.Docente
         ? ` AND EXISTS (SELECT 1 FROM docentes_sedes ds WHERE ds.docente_id = u.id AND ds.sede_id = $${params.length} AND ds.desvinculado_en IS NULL)`
         : ` AND u.sede_id = $${params.length}`;
@@ -319,12 +321,14 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
     const orden = filtros?.rol
       ? 'UPPER(BTRIM(u.nombre)) ASC, u.id ASC'
       : 'u.id ASC';
+    const filtrarSedesVinculadas = filtros?.rol === RolUsuario.Docente && indiceSedeFiltro
+      ? ` AND ds.sede_id = $${indiceSedeFiltro}` : '';
 
     const selectSql = `SELECT u.id, u.nombre, u.dni, u.correo, u.rol, u.activo, u.sede_id::text AS "sedeId",
                  u.carrera, u.condicion, u.alcance_administrador, u.curso_principal_id AS "cursoPrincipalId",
                  COALESCE((SELECT json_agg(json_build_object('id', s.id::text, 'nombre', s.nombre) ORDER BY s.nombre, s.id)
                    FROM docentes_sedes ds JOIN sedes s ON s.id = ds.sede_id
-                   WHERE ds.docente_id = u.id AND ds.desvinculado_en IS NULL), '[]'::json) AS sedes,
+                   WHERE ds.docente_id = u.id AND ds.desvinculado_en IS NULL${filtrarSedesVinculadas}), '[]'::json) AS sedes,
                  CASE WHEN u.rol <> 'POSTULANTE' AND u.activo THEN 'ACTIVO'
                       WHEN u.rol <> 'POSTULANTE' AND NOT u.activo THEN 'INACTIVO'
                       WHEN u.activo AND ${cicloActivo} THEN 'ACTIVO'

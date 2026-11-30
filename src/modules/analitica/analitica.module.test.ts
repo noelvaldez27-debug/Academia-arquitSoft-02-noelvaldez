@@ -53,7 +53,7 @@ test('CA-AE03 y CA-AE04 integra rutas, resultados, persistencia y ServicioIA sim
     porPostulante: async (_, cursor) => cursor ? [] : [resultado],
     paraAnalitica: async () => [],
     porSimulacro: async () => [], contarCalificados: async () => 0, totalesPorSimulacro: async () => [],
-  }, async () => [], ia);
+  }, async () => null, ia);
   const app = crearApp({ rutasAnalitica: analitica.rutas, rutasOpenApiAdicionales: rutasOpenApiAnalitica });
   const ruta = '/api/v1/analitica';
   const pedir = () => request(app).post(ruta + '/mi-recomendacion').set('Authorization', 'postulante');

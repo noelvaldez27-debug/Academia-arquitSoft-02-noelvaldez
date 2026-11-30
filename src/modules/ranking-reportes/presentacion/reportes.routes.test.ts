@@ -28,7 +28,8 @@ it('CA-RR03–CA-RR04 aplica los mismos filtros y permisos en JSON y Excel', asy
     next();
   };
   const rutas = crearRutasRanking(new ConsultarRankingUseCase(consultar), { autenticar } as MiddlewareAutenticacion);
-  rutas.use(crearRutasReportes(new ConsultarReporteUseCase(consultar, async () => ['c']), exportarReporteExcel, tipoExcel));
+  rutas.use(crearRutasReportes(new ConsultarReporteUseCase(consultar, async id => id === '1'
+    ? { docenteId: id, cursoPrincipalId: 'c', activo: true, sedesActivas: ['1', '2'] } : null), exportarReporteExcel, tipoExcel));
   const http = request(crearApp({ rutasRanking: rutas }));
   const base = '/api/v1/rankings/s/reportes';
   const filtro = '?condicion=NO_DETERMINADA&desde=2026-11-25T07:00:00-05:00';
@@ -52,6 +53,7 @@ it('CA-RR03–CA-RR04 aplica los mismos filtros y permisos en JSON y Excel', asy
   await http.get(base + '/resultados?condicion=otra').expect(400);
   await http.get(base + '/resultados?desde=ayer').expect(400);
   await http.get(base + '/cursos/otro').set('x-actor', 'docente').expect(403);
+  await http.get(base + '/cursos/c?sedeId=3').set('x-actor', 'docente').expect(403);
   await http.get(base + '/resultados?formato=xlsx').set('x-actor', 'docente').expect(403);
   const agregado = await http.get(base + '/cursos/c').set('x-actor', 'docente').expect(200);
   expect(agregado.body).toEqual({ simulacroId: 's', cursoId: 'c', definitiva: false,

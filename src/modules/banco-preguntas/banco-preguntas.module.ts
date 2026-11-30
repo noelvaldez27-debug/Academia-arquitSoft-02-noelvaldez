@@ -11,10 +11,7 @@ import { SubirSeparataUseCase } from './aplicacion/subir-separata.use-case';
 import { crearRutasSeparata } from './presentacion/separata.routes';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
-import { MiddlewareAutenticacion, RolUsuario, ServicioConsultaUsuarios } from '../usuarios';
-import { GestionarAsignacionesUseCase } from './aplicacion/gestionar-asignaciones.use-case';
-import { PostgresAsignacionesDocentes } from './infraestructura/postgres-asignaciones-docentes';
-import { crearRutasAsignaciones } from './presentacion/asignaciones.routes';
+import { MiddlewareAutenticacion, ServicioConsultaUsuarios } from '../usuarios';
 import { GestionarPreguntasUseCase } from './aplicacion/gestionar-preguntas.use-case';
 import { PostgresPreguntaRepository } from './infraestructura/postgres-pregunta-repository';
 import { PostgresSeparataRepository } from './infraestructura/postgres-separata-repository';
@@ -45,29 +42,40 @@ export class BancoPreguntasModule {
     const { preguntas, separatas } = this.repositorios;
     this.existeSimulacro = async id => Boolean(await preguntas.buscarSimulacro(id));
     this.rutas = crearRutasPreguntas(new GestionarPreguntasUseCase(preguntas, randomUUID), auth);
-    const catalogos = crearCatalogosBanco(pool, cacheConsultas);
+    const catalogosBase = crearCatalogosBanco(pool, cacheConsultas);
+    const catalogos = {
+      ...catalogosBase,
+      docentes: async (curso: string, opciones: { pagina: number; limite: number; q: string }) => {
+        const ids = await usuarios?.listarDocentesPorCurso(curso) ?? [];
+        const filtrados = opciones.q ? ids.filter(id => id.includes(opciones.q)) : ids;
+        const inicio = (opciones.pagina - 1) * opciones.limite;
+        return filtrados.slice(inicio, inicio + opciones.limite + 1).map(id => ({ id }));
+      },
+    };
+    const accesoDocente = async (id: string, cursoId?: string) => {
+      const alcance = await usuarios?.consultarAlcanceDocente(id);
+      return Boolean(alcance?.activo && alcance.cursoPrincipalId && alcance.sedesActivas.length &&
+        (cursoId === undefined || alcance.cursoPrincipalId === cursoId));
+    };
     this.existeCursoOficial = id => catalogos.existeCursoOficial(id);
-    this.rutas.use(crearRutasCatalogos(new ConsultarCatalogosBanco(catalogos)));
-    const asignaciones = new PostgresAsignacionesDocentes(pool);
-    this.cursosAsignados = id => asignaciones.porDocente(id);
+    this.rutas.use(crearRutasCatalogos(new ConsultarCatalogosBanco(catalogos,
+      (id, cursoId) => accesoDocente(id, cursoId))));
+    this.cursosAsignados = async id => {
+      const alcance = await usuarios?.consultarAlcanceDocente(id);
+      return alcance?.activo && alcance.cursoPrincipalId && alcance.sedesActivas.length ? [alcance.cursoPrincipalId] : [];
+    };
     this.rutas.use(crearRutasTemas(new GestionarTemasUseCase(
       new PostgresTemaRepository(pool, this.cacheConsultas), async id => Boolean(await preguntas.curso(id)), this.cursosAsignados, randomUUID,
-    )));
-    this.rutas.use(crearRutasAsignaciones(new GestionarAsignacionesUseCase(
-      async id => {
-        const usuario = await usuarios?.consultarPorId(id);
-        return usuario?.id === id && usuario.rol === RolUsuario.Docente;
-      },
-      id => preguntas.curso(id),
-      (docente, curso, asignado) => asignaciones.guardar(docente, curso, asignado),
     )));
     const gestionarSimulacros = new GestionarSimulacrosUseCase(preguntas, randomUUID);
     this.simulacros = { consultar: id => gestionarSimulacros.consultar(id) };
     const versiones = new PostgresVersionSimulacro(pool);
     this.clavesSimulacro = { clave: async id => await versiones.clave(id) ?? gestionarSimulacros.clave(id) };
     this.rutas.use(crearRutasSimulacros(gestionarSimulacros));
-    this.rutas.use(crearRutasRevision(new RevisarSeparataUseCase(separatas, () => new Date(), almacen)));
-    this.rutas.use(crearRutasSeparata(new SubirSeparataUseCase(preguntas, separatas, almacen, randomUUID, maxBytes), maxBytes));
+    this.rutas.use(crearRutasRevision(new RevisarSeparataUseCase(separatas, () => new Date(), almacen),
+      id => accesoDocente(id)));
+    this.rutas.use(crearRutasSeparata(new SubirSeparataUseCase(preguntas, separatas, almacen, randomUUID, maxBytes,
+      accesoDocente), maxBytes, accesoDocente));
   }
 
   consultasVersionadas(transaccion: Pick<Pool, 'query'>,

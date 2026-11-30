@@ -11,7 +11,7 @@ export class ConsultarCatalogosBanco {
     cursos(opciones: OpcionesPagina): Promise<{ id: string; nombre: string }[]>;
     simulacros(opciones: OpcionesPagina): Promise<{ id: string; duracionMinutos: number; preguntas: string[] }[]>;
     docentes(curso: string, opciones: OpcionesPagina): Promise<{ id: string }[]>;
-  }) {}
+  }, private readonly accesoDocente: (docenteId: string, cursoId?: string) => Promise<boolean> = async () => false) {}
 
   cursos(actor: ActorBanco, opciones: OpcionesPagina) {
     if (actor.permiso === 'ninguno') throw new ErrorBancoPreguntas('acceso', 'Se requiere un administrador o docente.');
@@ -28,8 +28,11 @@ export class ConsultarCatalogosBanco {
     return this.pagina(this.consultas.docentes(curso, opciones), opciones);
   }
 
-  separatas(actor: ActorBanco, cursoId: string, estado: string, opciones: OpcionesPagina) {
+  async separatas(actor: ActorBanco, cursoId: string, estado: string, opciones: OpcionesPagina) {
     if (actor.permiso === 'ninguno' || actor.permiso === 'sede') throw new ErrorBancoPreguntas('acceso', 'No puedes consultar separatas.');
+    if (actor.permiso === 'docente' && !await this.accesoDocente(actor.id, cursoId || undefined)) {
+      throw new ErrorBancoPreguntas('acceso', 'Se requiere un vínculo docente activo.');
+    }
     return this.pagina(this.consultas.separatas(actor.permiso === 'docente' ? actor.id : null, cursoId, estado, opciones), opciones);
   }
 

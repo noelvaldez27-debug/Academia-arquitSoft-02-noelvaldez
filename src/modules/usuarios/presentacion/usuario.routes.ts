@@ -32,6 +32,14 @@ export function crearRutasUsuario(
     controller.registrarDocente
   );
 
+  // PUT/DELETE de vínculo de sede; el caso de uso deriva el alcance de AS de la sesión.
+  router.put('/docentes/:id/sedes', middleware.autenticar,
+    middleware.requerirRol(RolUsuario.Administrador), controller.vincularDocenteSede);
+  router.delete('/docentes/:id/sedes/:sedeId', middleware.autenticar,
+    middleware.requerirRol(RolUsuario.Administrador), controller.desvincularDocenteSede);
+  router.patch('/docentes/:id/curso-principal', middleware.autenticar,
+    middleware.requerirRol(RolUsuario.Administrador), controller.cambiarCursoPrincipalDocente);
+
   // POST /administradores-sede - Crear cuenta de administrador de sede (Solo Administrador general)
   router.post(
     '/administradores-sede',

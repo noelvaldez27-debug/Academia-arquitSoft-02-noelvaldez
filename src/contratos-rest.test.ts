@@ -33,9 +33,11 @@ test('CA-VS05 contrasta las seis familias REST con el Swagger servido y sus esta
   const banco = new BancoPreguntasModule(pool, auth, { guardar: jest.fn(), obtener: jest.fn() }, 10000);
   const rendicion = new RendicionModule(pool, {} as Redis, banco, auth);
   const resultados = new ResultadosModule(pool, rendicion.examenesFinalizados, auth, async () => []);
-  const ranking = new RankingReportesModule(pool, rendicion.consultasReportes, resultados.consultas, auth, async () => []);
+  const ranking = new RankingReportesModule(pool, rendicion.consultasReportes, resultados.consultas, auth,
+    usuarios.servicioConsultaUsuarios);
   const analitica = new AnaliticaModule(pool, auth,
-    { ...resultados.consultas, paraAnalitica: resultados.resultadosParaAnalitica }, async () => []);
+    { ...resultados.consultas, paraAnalitica: resultados.resultadosParaAnalitica },
+    usuarios.servicioConsultaUsuarios.consultarAlcanceDocente.bind(usuarios.servicioConsultaUsuarios));
   const rutasOpenApiAdicionales = { ...rutasOpenApiBanco, ...rutasOpenApiRendicion, ...rutasOpenApiResultados,
     ...rutasOpenApiRanking, ...rutasOpenApiAnalitica };
   const app = crearApp({ rutasUsuarios: usuarios.router, rutasBancoPreguntas: banco.rutas,

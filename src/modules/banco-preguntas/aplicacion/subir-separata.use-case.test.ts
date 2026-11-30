@@ -7,7 +7,8 @@ test('CA-BP02 valida, almacena el original y registra el evento sin datos del no
   const guardarArchivo = jest.fn();
   const guardar = jest.fn();
   const casos = new SubirSeparataUseCase({ curso: async () => ({ id: 'c', nombre: 'Curso' }) },
-    { guardar } as unknown as SeparataRepository, { guardar: guardarArchivo } as unknown as AlmacenArchivos, () => 's', 50);
+    { guardar } as unknown as SeparataRepository, { guardar: guardarArchivo } as unknown as AlmacenArchivos, () => 's', 50,
+    async () => true);
   const docente = { id: 'd', permiso: 'docente' as const };
   const pdf = Buffer.from('%PDF-1.7');
   await expect(casos.ejecutar(docente, 'c', 'original.pdf', pdf)).resolves.toEqual({ id: 's', estado: 'SUBIDA' });
@@ -18,6 +19,16 @@ test('CA-BP02 valida, almacena el original y registra el evento sin datos del no
   expect(guardar).toHaveBeenCalledTimes(1);
 });
 
+test('CA-BP08 deniega carga si el docente no tiene vínculo de sede/curso activo', async () => {
+  const guardar = jest.fn();
+  const casos = new SubirSeparataUseCase({ curso: async () => ({ id: 'c', nombre: 'Curso' }) },
+    { guardar } as unknown as SeparataRepository, { guardar: jest.fn() } as unknown as AlmacenArchivos,
+    () => 's', 50, async () => false);
+  await expect(casos.ejecutar({ id: 'd', permiso: 'docente' }, 'c', 'original.pdf', Buffer.from('%PDF-1.7')))
+    .rejects.toMatchObject({ tipo: 'acceso' });
+  expect(guardar).not.toHaveBeenCalled();
+});
+
 test.each([
   ['separata.JPG', 'ffd8ff', 'image/jpeg'],
   ['separata.jpeg', 'ffd8ff', 'image/jpeg'],
@@ -26,7 +37,8 @@ test.each([
 ])('CA-BP02 identifica %s sin confiar en el MIME del cliente', async (nombre, firma, mime) => {
   const guardar = jest.fn();
   const casos = new SubirSeparataUseCase({ curso: async () => ({ id: 'c', nombre: 'Curso' }) },
-    { guardar } as unknown as SeparataRepository, { guardar: jest.fn() } as unknown as AlmacenArchivos, () => 's', 50);
+    { guardar } as unknown as SeparataRepository, { guardar: jest.fn() } as unknown as AlmacenArchivos, () => 's', 50,
+    async () => true);
   await casos.ejecutar({ id: 'd', permiso: 'docente' }, 'c', nombre, Buffer.from(firma, 'hex'));
   expect(guardar).toHaveBeenCalledWith(expect.objectContaining({ mime }), true);
 });

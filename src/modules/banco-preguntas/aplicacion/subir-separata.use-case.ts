@@ -26,6 +26,7 @@ export class SubirSeparataUseCase {
     private readonly almacen: AlmacenArchivos,
     private readonly generarId: () => string,
     private readonly maxBytes: number,
+    private readonly accesoDocente: (docenteId: string, cursoId: string) => Promise<boolean> = async () => false,
   ) {}
 
   async ejecutar(actor: ActorBanco, cursoId: string, nombre: string, contenido: Buffer) {
@@ -38,6 +39,9 @@ export class SubirSeparataUseCase {
     if (!mime) throw new ErrorBancoPreguntas('validacion', 'Adjunta un archivo DOCX, PDF, JPG, JPEG o PNG válido.');
     if (!await this.preguntas.curso(cursoId)) {
       throw new ErrorBancoPreguntas('no-encontrado', 'Curso no encontrado.');
+    }
+    if (!await this.accesoDocente(actor.id, cursoId)) {
+      throw new ErrorBancoPreguntas('acceso', 'El docente no tiene un vínculo activo para ese curso.');
     }
     const id = this.generarId();
     const archivo = 'separatas/' + id + '.' + extension;

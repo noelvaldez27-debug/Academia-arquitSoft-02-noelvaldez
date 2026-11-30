@@ -32,6 +32,10 @@ La matrícula derivada por HU27/RF33 se refleja en Analítica únicamente a trav
 
 Las consultas docentes se limitan al curso único asignado y a sedes actualmente vinculadas, con alcance validado por el backend. Desvincular una sede corta su acceso futuro sin borrar estadísticas ni modificar intentos históricos. Las consultas del administrador de sede siguen restringidas a la sede autenticada. Implementación y pruebas se registran en tarea aditiva 9.
 
+La ruta docente obtiene curso y sedes activas desde el puerto público de Usuarios. Sin vínculo activo se deniega; por defecto solo agrega intentos de las sedes actualmente vinculadas y un `sedeId` explícito fuera de ese conjunto produce 403. Las dimensiones congeladas de intentos anteriores no se modifican.
+
+Implementación task9/task52: cada consulta docente valida cuenta activa, curso principal y vínculos actuales desde el puerto Usuarios. Pruebas sintéticas deniegan cuenta inactiva, docente sin curso/sede y filtro de sede ajeno, preservando los agregados históricos autorizados.
+
 1. **Historial.** Una observación por simulacro válido y calificado, ordenada por cierre del intento. Incluye simulacro, fecha, nota definitiva de 0 a 1000 y conteos de respuestas. Sin calificaciones, la lista queda vacía. La primera versión ofrece evolución por simulacro.
 2. **Desempeño.** Calcular correctas sobre correctas más incorrectas más omitidas. Sumar los conteos de cada curso antes de dividir para dar igual peso a cada pregunta. Mostrar dos decimales con mitad hacia arriba. Omitir cursos sin evaluaciones y conservar el cero de los cursos evaluados sin aciertos. Las estadísticas se basan en resultados y cursos congelados.
 3. **Prioridades.** Seleccionar hasta tres cursos con al menos cinco evaluaciones y menos del 60 % de aciertos. Comparar fracciones exactas antes de redondear, ordenar por porcentaje ascendente, mayor número de evaluaciones e ID estable. Distinguir evidencia insuficiente de ausencia de prioridades. La selección no modifica la nota ni define aprobación, fortalezas o probabilidad de ingreso.

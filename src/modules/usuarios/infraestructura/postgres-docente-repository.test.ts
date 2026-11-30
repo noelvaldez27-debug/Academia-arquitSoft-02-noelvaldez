@@ -1,0 +1,59 @@
+import { PostgresDocenteRepository } from './postgres-docente-repository';
+import { Usuario } from '../dominio/usuario';
+
+test('CA-U26 devuelve curso principal y solo sedes activas por el ID entero docente', async () => {
+  const query = jest.fn().mockResolvedValue({ rows: [{ docenteId: '701', cursoPrincipalId: 'algebra', activo: true, sedesActivas: ['3'] }] });
+  await expect(new PostgresDocenteRepository({ query }).consultarAlcance('701')).resolves.toEqual({
+    docenteId: '701', cursoPrincipalId: 'algebra', activo: true, sedesActivas: ['3'],
+  });
+  expect(query.mock.calls[0][0]).toContain('ds.docente_id = u.id');
+  expect(query.mock.calls[0][0]).toContain('ds.desvinculado_en IS NULL');
+  expect(query.mock.calls[0][0]).toContain('u.activo');
+  expect(query.mock.calls[0][1]).toEqual([701]);
+});
+
+test('CA-U26 el listado por curso requiere docente activo y vínculo de sede vigente', async () => {
+  const query = jest.fn().mockResolvedValue({ rows: [{ id: '701' }] });
+  await expect(new PostgresDocenteRepository({ query }).listarIdsPorCurso('algebra')).resolves.toEqual(['701']);
+  expect(query.mock.calls[0][0]).toContain("u.curso_principal_id = $1 AND u.activo");
+  expect(query.mock.calls[0][0]).toContain('ds.desvinculado_en IS NULL');
+});
+
+test('CA-U26 vincula una sola vez y mantiene el ID sede como entero', async () => {
+  const query = jest.fn().mockResolvedValue({ rows: [{ existeDocente: true, vinculado: false }] });
+  await expect(new PostgresDocenteRepository({ query }).vincularSede('701', '3')).resolves.toBe('YA_VINCULADO');
+  expect(query.mock.calls[0][0]).toContain('ON CONFLICT (docente_id, sede_id) WHERE desvinculado_en IS NULL DO NOTHING');
+  expect(query.mock.calls[0][1]).toEqual([701, 3]);
+});
+
+test('CA-U26 cierra el vínculo activo sin borrar la fila histórica', async () => {
+  const query = jest.fn().mockResolvedValue({ rowCount: 1, rows: [] });
+  await expect(new PostgresDocenteRepository({ query }).desvincularSede('701', '3')).resolves.toBe(true);
+  expect(query.mock.calls[0][0]).toContain('SET desvinculado_en = CURRENT_TIMESTAMP');
+  expect(query.mock.calls[0][0]).toContain('ds.desvinculado_en IS NULL');
+});
+
+test('CA-U26 actualiza solo el curso principal de una cuenta docente', async () => {
+  const query = jest.fn().mockResolvedValue({ rowCount: 1, rows: [] });
+  await expect(new PostgresDocenteRepository({ query }).cambiarCursoPrincipal('701', 'fisica')).resolves.toBe(true);
+  expect(query.mock.calls[0][0]).toContain("WHERE id = $1 AND rol = 'DOCENTE'");
+  expect(query.mock.calls[0][1]).toEqual([701, 'fisica']);
+});
+
+test('CA-U26 crea la cuenta y el vínculo inicial de sede en una sola sentencia', async () => {
+  const query = jest.fn().mockResolvedValue({ rows: [{ id: '701' }] });
+  const docente = Usuario.crearDocente({ nombre: 'Docente Sintético', dni: '70000001',
+    correo: '70000001@sofia.edu', passwordHash: 'hash-ficticio', cursoPrincipalId: 'algebra' });
+  await expect(new PostgresDocenteRepository({ query }).registrarNuevo(docente, '3')).resolves.toMatchObject({ id: '701' });
+  expect(query.mock.calls[0][0]).toContain('INSERT INTO usuarios');
+  expect(query.mock.calls[0][0]).toContain('INSERT INTO docentes_sedes');
+  expect(query.mock.calls[0][1]).toEqual(['Docente Sintético', '70000001', '70000001@sofia.edu', 'hash-ficticio', true, 'algebra', 3]);
+});
+
+test('CA-U26 traduce la carrera de DNI concurrente a conflicto seguro', async () => {
+  const query = jest.fn().mockRejectedValue({ code: '23505' });
+  const docente = Usuario.crearDocente({ nombre: 'Docente Sintético', dni: '70000001',
+    correo: '70000001@sofia.edu', passwordHash: 'hash-ficticio', cursoPrincipalId: 'algebra' });
+  await expect(new PostgresDocenteRepository({ query }).registrarNuevo(docente, '3'))
+    .rejects.toMatchObject({ name: 'ErrorConflicto' });
+});

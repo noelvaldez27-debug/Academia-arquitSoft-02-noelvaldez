@@ -14,12 +14,14 @@ import { ProcesarCargaMasivaUseCase } from './aplicacion/procesar-carga-masiva.u
 import { Router } from 'express';
 import { Pool } from 'pg';
 import { PostgresUsuarioRepository } from './infraestructura/postgres-usuario-repository';
+import { PostgresDocenteRepository } from './infraestructura/postgres-docente-repository';
 import { PostgresSedeRepository } from './infraestructura/postgres-sede-repository';
 import { BcryptjsHashAdapter } from './infraestructura/bcryptjs-hash.adapter';
 import { JsonWebTokenAdapter } from './infraestructura/jsonwebtoken-token.adapter';
 import { GeneradorCredenciales } from './aplicacion/generar-credenciales';
 import { RegistrarEstudianteUseCase } from './aplicacion/registrar-estudiante.use-case';
 import { RegistrarDocenteUseCase } from './aplicacion/registrar-docente.use-case';
+import { GestionarDocentesUseCase } from './aplicacion/gestionar-docentes.use-case';
 import { IniciarSesionUseCase } from './aplicacion/iniciar-sesion.use-case';
 import { CambiarPasswordUseCase } from './aplicacion/cambiar-password.use-case';
 import { CambiarCorreoUseCase } from './aplicacion/cambiar-correo.use-case';
@@ -79,6 +81,7 @@ export class UsuariosModule {
   public readonly middlewareAutenticacion: MiddlewareAutenticacion;
   public readonly registrarEstudianteUseCase: RegistrarEstudianteUseCase;
   public readonly registrarDocenteUseCase: RegistrarDocenteUseCase;
+  public readonly gestionarDocentesUseCase: GestionarDocentesUseCase;
   public readonly iniciarSesionUseCase: IniciarSesionUseCase;
   public readonly cambiarPasswordUseCase: CambiarPasswordUseCase;
   public readonly cambiarCorreoUseCase: CambiarCorreoUseCase;
@@ -94,6 +97,7 @@ export class UsuariosModule {
 
   constructor(config: ConfigModuloUsuarios) {
     const usuarioRepo = new PostgresUsuarioRepository(config.pool);
+    const docenteRepo = new PostgresDocenteRepository(config.pool);
     const sedeRepo = new PostgresSedeRepository(config.pool, config.cacheConsultas);
     const hashAdapter = new BcryptjsHashAdapter();
     const tokenAdapter = new JsonWebTokenAdapter({
@@ -142,6 +146,12 @@ export class UsuariosModule {
       usuarioRepo,
       generadorCredenciales,
       { existeCursoOficial: id => this.existeCursoOficial(id) },
+      docenteRepo,
+      sedeRepo,
+    );
+    this.gestionarDocentesUseCase = new GestionarDocentesUseCase(
+      docenteRepo, usuarioRepo, sedeRepo,
+      { existeCursoOficial: id => this.existeCursoOficial(id) },
     );
     this.iniciarSesionUseCase = new IniciarSesionUseCase(
       usuarioRepo,
@@ -168,7 +178,7 @@ export class UsuariosModule {
     );
     this.listarSedesUseCase = new ListarSedesUseCase(sedeRepo);
     this.crearSedeUseCase = new CrearSedeUseCase(sedeRepo);
-    this.consultarUsuarioUseCase = new ConsultarUsuarioUseCase(usuarioRepo);
+    this.consultarUsuarioUseCase = new ConsultarUsuarioUseCase(usuarioRepo, docenteRepo);
     this.servicioConsultaUsuarios = this.consultarUsuarioUseCase;
 
     this.middlewareAutenticacion = new MiddlewareAutenticacion(tokenAdapter, usuarioRepo);
@@ -183,7 +193,8 @@ export class UsuariosModule {
       this.reactivarUsuarioUseCase,
       this.registrarAdministradorSedeUseCase,
       this.listarSedesUseCase,
-      this.crearSedeUseCase
+      this.crearSedeUseCase,
+      this.gestionarDocentesUseCase
     );
 
     this.router = crearRutasUsuario(this.controller, this.middlewareAutenticacion);

@@ -1,5 +1,6 @@
 import { UsuarioRepository } from '../dominio';
 import { ServicioConsultaUsuarios, UsuarioPublicoDTO } from './consultar-usuario.port';
+import type { DocenteRepository, AlcanceDocente } from '../dominio/docente-repository';
 
 /**
  * Caso de uso: Consultar usuario por identificador para otros módulos (CA-U07).
@@ -7,7 +8,7 @@ import { ServicioConsultaUsuarios, UsuarioPublicoDTO } from './consultar-usuario
  * Retorna datos incluyendo sede y carrera, sin contraseñas ni hashes (AC04).
  */
 export class ConsultarUsuarioUseCase implements ServicioConsultaUsuarios {
-  constructor(private readonly usuarioRepository: UsuarioRepository) {}
+  constructor(private readonly usuarioRepository: UsuarioRepository, private readonly docenteRepository?: DocenteRepository) {}
 
   public async consultarPorId(id: string): Promise<UsuarioPublicoDTO | null> {
     if (!id || id.trim() === '') {
@@ -31,5 +32,15 @@ export class ConsultarUsuarioUseCase implements ServicioConsultaUsuarios {
       ...(usuario.condicion ? { condicion: usuario.condicion } : {}),
       alcanceAdministrador: usuario.alcanceAdministrador ?? null,
     };
+  }
+
+  consultarAlcanceDocente(id: string): Promise<AlcanceDocente | null> {
+    if (!id?.trim() || !this.docenteRepository) return Promise.resolve(null);
+    return this.docenteRepository.consultarAlcance(id.trim());
+  }
+
+  listarDocentesPorCurso(cursoId: string): Promise<string[]> {
+    if (!cursoId?.trim() || !this.docenteRepository) return Promise.resolve([]);
+    return this.docenteRepository.listarIdsPorCurso(cursoId.trim());
   }
 }

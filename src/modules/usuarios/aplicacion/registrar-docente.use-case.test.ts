@@ -11,12 +11,16 @@ import {
   ErrorConflicto,
   ErrorAccesoDenegado,
   ErrorNoAutenticado,
+  SedeRepository,
 } from '../dominio';
+import type { DocenteRepository } from '../dominio/docente-repository';
 
 describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
   let usuariosEnMemoria: Usuario[];
   let mockUsuarioRepo: UsuarioRepository;
   let mockServicioHash: ServicioHash;
+  let mockDocenteRepository: jest.Mocked<DocenteRepository>;
+  let mockSedeRepository: jest.Mocked<SedeRepository>;
   let generadorCredenciales: GeneradorCredenciales;
   let useCase: RegistrarDocenteUseCase;
 
@@ -66,9 +70,23 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       comparar: jest.fn().mockImplementation(async (texto: string, hash: string) => `hash_${texto}` === hash),
     };
 
+    mockDocenteRepository = {
+      registrarNuevo: jest.fn().mockImplementation(async usuario => Usuario.crearDocente({
+        id: 'docente-sede-701', nombre: usuario.nombre, dni: usuario.dni!, correo: usuario.correo,
+        passwordHash: usuario.passwordHash, cursoPrincipalId: usuario.cursoPrincipalId!, activo: usuario.activo,
+      })),
+      consultarAlcance: jest.fn(), listarIdsPorCurso: jest.fn(),
+      vincularSede: jest.fn().mockResolvedValue('VINCULADO'),
+      desvincularSede: jest.fn(), cambiarCursoPrincipal: jest.fn(),
+    };
+    mockSedeRepository = {
+      guardar: jest.fn(), buscarPorId: jest.fn().mockResolvedValue({ id: '3', nombre: 'Hana' }),
+      buscarPorNombre: jest.fn(), listarTodas: jest.fn(),
+    };
+
     generadorCredenciales = new GeneradorCredenciales(mockServicioHash);
     useCase = new RegistrarDocenteUseCase(mockUsuarioRepo, generadorCredenciales,
-      { existeCursoOficial: async id => id === 'curso-sintetico' });
+      { existeCursoOficial: async id => id === 'curso-sintetico' }, mockDocenteRepository, mockSedeRepository);
   });
 
   const ejecutorAdminGeneral = {
@@ -100,7 +118,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
     expect(mockUsuarioRepo.guardar).toHaveBeenCalled();
   });
 
-  it('(CA-U03) debe rechazar el registro con acceso denegado si lo ejecuta un administrador de sede', async () => {
+  it('CA-U26 permite que AS registre docente con curso inicial oficial y sede autenticada', async () => {
     const cmd: RegistrarDocenteCommand = {
       nombre: 'Docente Prueba',
       dni: '10203041',
@@ -108,15 +126,39 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       ejecutor: {
         id: 'admin-sede-1',
         rol: RolUsuario.Administrador,
-        sedeId: 'sede-hana',
+        sedeId: '3',
         alcanceAdministrador: AlcanceAdministrador.Sede,
       },
     };
+    const creado = await useCase.ejecutar(cmd);
+    expect(creado.id).toBe('docente-sede-701');
+    expect(creado.cursoPrincipalId).toBe('curso-sintetico');
+    expect(mockDocenteRepository.registrarNuevo).toHaveBeenCalledWith(expect.objectContaining({ rol: RolUsuario.Docente }), '3');
+    expect(mockUsuarioRepo.guardar).not.toHaveBeenCalled();
+    expect(mockSedeRepository.buscarPorId).toHaveBeenCalledWith('3');
+  });
 
-    await expect(useCase.ejecutar(cmd)).rejects.toThrow(ErrorAccesoDenegado);
-    await expect(useCase.ejecutar(cmd)).rejects.toThrow(
-      'Acceso denegado: solo el administrador general puede registrar docentes.'
-    );
+  it('CA-U26 al reutilizar DNI con curso coincidente AS solo vincula sede y conserva cuenta/credenciales', async () => {
+    const existente = await useCase.ejecutar({ nombre: 'Docente Original', dni: '20304051',
+      cursoPrincipalId: 'curso-sintetico', ejecutor: ejecutorAdminGeneral });
+    const vinculado = await useCase.ejecutar({ nombre: 'Nombre recibido', dni: '20304051',
+      cursoPrincipalId: 'curso-sintetico', ejecutor: { id: 'as', rol: RolUsuario.Administrador,
+        sedeId: '3', alcanceAdministrador: AlcanceAdministrador.Sede } });
+    expect(vinculado.id).toBe(existente.id);
+    expect(vinculado.passwordHash).toBe(existente.passwordHash);
+    expect(vinculado.nombre).toBe('Docente Original');
+    expect(mockDocenteRepository.vincularSede).toHaveBeenCalledWith(existente.id, '3');
+    expect(mockDocenteRepository.registrarNuevo).not.toHaveBeenCalled();
+  });
+
+  it('CA-U26 rechaza el mismo DNI si el curso elegido no coincide', async () => {
+    const existente = Usuario.crearDocente({ id: '701', nombre: 'Docente existente', dni: '20304052',
+      correo: '20304052@sofia.edu', passwordHash: 'hash-existente', cursoPrincipalId: 'curso-distinto' });
+    (mockUsuarioRepo.buscarPorDni as jest.Mock).mockResolvedValueOnce(existente);
+    await expect(useCase.ejecutar({ nombre: 'Docente recibido', dni: '20304052', cursoPrincipalId: 'curso-sintetico',
+      ejecutor: { id: 'as', rol: RolUsuario.Administrador, sedeId: '3', alcanceAdministrador: AlcanceAdministrador.Sede } }))
+      .rejects.toThrow(ErrorConflicto);
+    expect(mockDocenteRepository.vincularSede).not.toHaveBeenCalled();
   });
 
   it('(CA-U03) debe rechazar el registro con acceso denegado si lo ejecuta un docente o postulante', async () => {

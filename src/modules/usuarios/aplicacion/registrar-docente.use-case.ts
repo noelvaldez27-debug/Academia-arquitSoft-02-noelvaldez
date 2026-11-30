@@ -7,7 +7,10 @@ import {
   ErrorConflicto,
   ErrorAccesoDenegado,
   ErrorNoAutenticado,
+  ErrorNoEncontrado,
+  SedeRepository,
 } from '../dominio';
+import type { DocenteRepository } from '../dominio/docente-repository';
 import { GeneradorCredenciales } from './generar-credenciales';
 import { RegistrarDocenteCommand } from './registrar-docente.command';
 import { CatalogoCursosPort } from './catalogo-cursos.port';
@@ -21,7 +24,9 @@ export class RegistrarDocenteUseCase {
   constructor(
     private readonly usuarioRepository: UsuarioRepository,
     private readonly generadorCredenciales: GeneradorCredenciales,
-    private readonly catalogoCursos: CatalogoCursosPort
+    private readonly catalogoCursos: CatalogoCursosPort,
+    private readonly docenteRepository: DocenteRepository,
+    private readonly sedeRepository: SedeRepository,
   ) {}
 
   public async ejecutar(command: RegistrarDocenteCommand): Promise<Usuario> {
@@ -29,12 +34,14 @@ export class RegistrarDocenteUseCase {
       throw new ErrorNoAutenticado('Acceso no autorizado.');
     }
 
-    if (
-      command.ejecutor.rol !== RolUsuario.Administrador ||
-      command.ejecutor.alcanceAdministrador !== AlcanceAdministrador.General
-    ) {
-      throw new ErrorAccesoDenegado('Acceso denegado: solo el administrador general puede registrar docentes.');
+    const general = command.ejecutor.rol === RolUsuario.Administrador &&
+      command.ejecutor.alcanceAdministrador === AlcanceAdministrador.General;
+    const sede = command.ejecutor.rol === RolUsuario.Administrador &&
+      command.ejecutor.alcanceAdministrador === AlcanceAdministrador.Sede;
+    if (!general && !sede) {
+      throw new ErrorAccesoDenegado('Acceso denegado: solo un administrador puede registrar docentes.');
     }
+    if (sede && !command.ejecutor.sedeId) throw new ErrorAccesoDenegado('El administrador no tiene una sede asignada.');
 
     if (!command.nombre || command.nombre.trim() === '') {
       throw new ErrorValidacion('El nombre del docente es obligatorio.');
@@ -49,9 +56,19 @@ export class RegistrarDocenteUseCase {
       throw new ErrorValidacion('Selecciona un curso oficial válido.');
     }
 
+    const sedeId = sede ? String(command.ejecutor.sedeId) : undefined;
+    if (sedeId && !await this.sedeRepository.buscarPorId(sedeId)) throw new ErrorNoEncontrado('Sede no encontrada.');
+
+    const cursoId = command.cursoPrincipalId.trim();
     const usuarioExistente = await this.usuarioRepository.buscarPorDni(command.dni.trim());
     if (usuarioExistente) {
-      throw new ErrorConflicto('El DNI ya se encuentra registrado.');
+      if (usuarioExistente.rol !== RolUsuario.Docente || usuarioExistente.cursoPrincipalId !== cursoId) {
+        throw new ErrorConflicto('El DNI ya está registrado con un tipo de cuenta o curso principal distinto.');
+      }
+      if (!sedeId) throw new ErrorConflicto('El DNI ya se encuentra registrado.');
+      const vinculo = await this.docenteRepository.vincularSede(usuarioExistente.id!, sedeId);
+      if (!vinculo) throw new ErrorNoEncontrado('Docente no encontrado.');
+      return usuarioExistente;
     }
 
     const credenciales = await this.generadorCredenciales.generarParaDni(command.dni.trim());
@@ -61,9 +78,11 @@ export class RegistrarDocenteUseCase {
       dni: command.dni.trim(),
       correo: credenciales.correo,
       passwordHash: credenciales.passwordHash,
-      cursoPrincipalId: command.cursoPrincipalId.trim(),
+      cursoPrincipalId: cursoId,
     });
 
-    return await this.usuarioRepository.guardar(nuevoDocente);
+    return sedeId
+      ? this.docenteRepository.registrarNuevo(nuevoDocente, sedeId)
+      : this.usuarioRepository.guardar(nuevoDocente);
   }
 }

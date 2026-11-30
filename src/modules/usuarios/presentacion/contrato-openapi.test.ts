@@ -4,7 +4,7 @@ import { crearApp } from '../../../compartido/infraestructura';
 import { especificacionOpenApi } from '../../../compartido/infraestructura/especificacion-openapi';
 import { UsuariosModule } from '../usuarios.module';
 
-type Metodo = 'get' | 'post' | 'patch';
+type Metodo = 'get' | 'post' | 'put' | 'patch' | 'delete';
 interface CapaRouter {
   route?: { path: string; methods: Partial<Record<Metodo, boolean>> };
   handle?: { stack?: CapaRouter[] };
@@ -59,6 +59,15 @@ describe('Contrato HTTP publicado en OpenAPI (ADR-008, CA-U07)', () => {
     const schema = alta?.requestBody?.content?.['application/json']?.schema;
     expect(schema?.properties).not.toHaveProperty('condicion');
     expect(alta?.responses?.['400']?.description).toContain('condición se deriva del ciclo');
+  });
+
+  it('documenta el alcance docente compartido, vínculo por sede y curso solo AG', () => {
+    const alta = especificacionOpenApi.paths['/api/usuarios/docentes']?.post;
+    expect(alta?.description).toContain('AS también puede crearla');
+    expect(alta?.description).toContain('curso debe coincidir');
+    expect(especificacionOpenApi.paths['/api/usuarios/docentes/{id}/sedes']?.put?.description).toContain('sede autenticada');
+    expect(especificacionOpenApi.paths['/api/usuarios/docentes/{id}/sedes/{sedeId}']?.delete?.description).toContain('fila se conserva');
+    expect(especificacionOpenApi.paths['/api/usuarios/docentes/{id}/curso-principal']?.patch?.description).toContain('Solo AG');
   });
 
   it.each(operaciones)('$metodo $ruta devuelve la respuesta de autenticación documentada', async ({ metodo, ruta, operacion }) => {

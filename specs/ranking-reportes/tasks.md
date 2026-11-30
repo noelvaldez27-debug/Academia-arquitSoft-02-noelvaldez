@@ -13,4 +13,4 @@
 - [x] 7. Implementar reportes, exportación, autorización y OpenAPI (CA-RR04).
 - [x] 8. Validar flujos con Jest, Docker Compose, regresión, tiempos y cobertura (CA-RR05).
 - [x] 9. Cerrar el módulo con evidencias y verificar [GitHub Actions para `5458167`](https://github.com/noelvaldez27-debug/Academia-arquitSoft-02-noelvaldez/actions/runs/45663589106).
-- [ ] 10. Limitar reportes docentes al único curso principal y sedes actualmente vinculadas; asegurar que desvinculación corte acceso futuro y snapshots históricos permanezcan intactos. Añadir pruebas de autorización y OpenAPI si cambia el contrato. RF34, RC15.
+- [x] 10. Limitar reportes docentes al único curso principal y sedes actualmente vinculadas; asegurar que desvinculación corte acceso futuro y snapshots históricos permanezcan intactos. Añadir pruebas de autorización y OpenAPI si cambia el contrato. RF34, RC15. También exige cuenta docente activa. Pruebas focalizadas incluidas en la regresión backend 65/65; build backend aprobado. HTTP local no verificable por `connect EACCES 127.0.0.1`.

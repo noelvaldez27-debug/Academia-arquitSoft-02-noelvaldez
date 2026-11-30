@@ -1,4 +1,5 @@
 import { RolUsuario, AlcanceAdministrador } from '../dominio';
+import type { AlcanceDocente } from '../dominio/docente-repository';
 
 /**
  * DTO público de usuario para interacción con otros módulos (CA-U07).
@@ -25,4 +26,6 @@ export interface UsuarioPublicoDTO {
  */
 export interface ServicioConsultaUsuarios {
   consultarPorId(id: string): Promise<UsuarioPublicoDTO | null>;
+  consultarAlcanceDocente(id: string): Promise<AlcanceDocente | null>;
+  listarDocentesPorCurso(cursoId: string): Promise<string[]>;
 }

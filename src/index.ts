@@ -41,7 +41,7 @@ const resultados = new ResultadosModule(pool, rendicion.examenesFinalizados, usu
   crearConsultaNombresCursos(pool, cacheConsultas));
 rendicion.iniciarTrabajos(resultados.consultas.contarCalificados);
 const rankings = new RankingReportesModule(pool, rendicion.consultasReportes, resultados.consultas,
-  usuariosModule.middlewareAutenticacion, bancoPreguntas.cursosAsignados);
+  usuariosModule.middlewareAutenticacion, usuariosModule.servicioConsultaUsuarios);
 rankings.iniciarTrabajos();
 
 function configurarIaAnalitica() {
@@ -56,7 +56,8 @@ function configurarIaAnalitica() {
 }
 const analitica = new AnaliticaModule(pool, usuariosModule.middlewareAutenticacion,
   { ...resultados.consultas, paraAnalitica: resultados.resultadosParaAnalitica },
-  bancoPreguntas.cursosAsignados, configurarIaAnalitica(), cacheConsultas);
+  usuariosModule.servicioConsultaUsuarios.consultarAlcanceDocente.bind(usuariosModule.servicioConsultaUsuarios),
+  configurarIaAnalitica(), cacheConsultas);
 
 const app = crearApp({
   rutasUsuarios: usuariosModule.router,

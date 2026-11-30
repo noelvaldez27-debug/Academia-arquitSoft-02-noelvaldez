@@ -29,17 +29,26 @@ it('permite al administrador de sede consultar solo el catálogo compartido, sin
   const actor = { id: 'sede-1', permiso: 'sede' as const };
   await expect(caso.cursos(actor, { pagina: 1, limite: 20, q: '' }))
     .resolves.toMatchObject({ datos: [{ id: 'algebra', nombre: 'Álgebra' }] });
-  expect(() => caso.separatas(actor, '', '', { pagina: 1, limite: 20, q: '' })).toThrow();
+  await expect(caso.separatas(actor, '', '', { pagina: 1, limite: 20, q: '' })).rejects.toThrow();
   expect(separatas).not.toHaveBeenCalled();
 });
 
 it('acota la consulta de separatas al docente autenticado y permite la revisión general', async () => {
   const separatas = jest.fn().mockResolvedValue([]);
-  const caso = new ConsultarCatalogosBanco({ separatas, cursos: jest.fn(), simulacros: jest.fn(), docentes: jest.fn() });
+  const caso = new ConsultarCatalogosBanco({ separatas, cursos: jest.fn(), simulacros: jest.fn(), docentes: jest.fn() },
+    async () => true);
   const opciones = { pagina: 1, limite: 20, q: '' };
   await caso.separatas({ id: '5', permiso: 'docente' }, 'curso', 'TEXTO_EXTRAIDO', opciones);
   expect(separatas).toHaveBeenCalledWith('5', 'curso', 'TEXTO_EXTRAIDO', opciones);
   await caso.separatas({ id: '6', permiso: 'general' }, '', '', opciones);
   expect(separatas).toHaveBeenLastCalledWith(null, '', '', opciones);
-  expect(() => caso.separatas({ id: '7', permiso: 'ninguno' }, '', '', opciones)).toThrow();
+  await expect(caso.separatas({ id: '7', permiso: 'ninguno' }, '', '', opciones)).rejects.toThrow();
+});
+
+it('deniega al docente sin sedes activas antes de consultar separatas', async () => {
+  const separatas = jest.fn().mockResolvedValue([]);
+  const caso = new ConsultarCatalogosBanco({ separatas, cursos: jest.fn(), simulacros: jest.fn(), docentes: jest.fn() });
+  await expect(caso.separatas({ id: '5', permiso: 'docente' }, '', '', { pagina: 1, limite: 20, q: '' }))
+    .rejects.toMatchObject({ tipo: 'acceso' });
+  expect(separatas).not.toHaveBeenCalled();
 });

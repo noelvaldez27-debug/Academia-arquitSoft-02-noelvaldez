@@ -36,5 +36,9 @@ Catálogo canónico en orden alfabético: Álgebra, Anatomía, Aritmética, Biol
 
 Cada docente posee una cuenta y un curso principal único. La relación con sedes es separada y admite una o más; el curso es el mismo en todas. AS gestiona solo sus vínculos; AG puede administrar todos y modificar curso principal. La migración preserva identificadores e historial y aborta sin modificar si encuentra cursos múltiples no resolubles de forma inequívoca. Operaciones de Banco respetan el curso, y consultas académicas la sede autorizada.
 
+Para la autorización docente, Banco consulta el puerto público de Usuarios; no lee `usuarios` ni mantiene una segunda asignación de curso. El acceso docente requiere el curso principal coincidente y al menos una sede activa. El catálogo/banco de preguntas sigue compartido por curso, conforme al modelo actual que no particiona preguntas por sede. La gestión del curso principal y de vínculos de sede pertenece a Usuarios; las rutas heredadas de asignación de docentes a cursos no deben mutar `asignaciones_docentes_banco` después de la migración.
+
 - **CA-BP07:** catálogo compartido, con 17 cursos oficiales ordenados alfabéticamente, sin duplicar identidades normalizadas; su seed es idempotente y gestión restringida a AG.
 - **CA-BP08:** curso principal único por docente y asignaciones de sede independientes. Las rutas de gestión de catálogo/asignaciones comprueban rol en backend. Docente opera únicamente en el curso asignado y ámbitos de sede permitidos; banco y referencias históricos no se duplican ni eliminan.
+
+Implementación task52: Banco consume exclusivamente el puerto `ServicioConsultaUsuarios` para resolver docentes del curso y su alcance. Acciones de creación/revisión de separatas y consulta de catálogos validan cuenta activa, curso principal y al menos un vínculo de sede vigente; sin el estado activo o la sede se deniega el acceso. Rendición y Resultados mantienen los controles postulante existentes.

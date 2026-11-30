@@ -14,7 +14,7 @@ interface DetalleCiclo extends Ciclo {
   porSede: (ConteoCiclo & { sedeId: string; sedeNombre: string })[];
   porCarrera: (ConteoCiclo & { carrera: string })[];
 }
-interface Usuario { id: string; nombre: string; dni: string | null; correo: string; rol: string; activo: boolean; sedeId: string | null; carrera: string | null; condicion?: 'MATRICULADO' | 'LIBRE' | null; estado?: 'ACTIVO' | 'ARCHIVADO' | 'INACTIVO'; ciclos?: { id: string; nombre: string; vinculado: boolean }[] }
+interface Usuario { id: string; nombre: string; dni: string | null; correo: string; rol: string; activo: boolean; sedeId: string | null; carrera: string | null; cursoPrincipalId?: string | null; sedes?: Sede[]; condicion?: 'MATRICULADO' | 'LIBRE' | null; estado?: 'ACTIVO' | 'ARCHIVADO' | 'INACTIVO'; ciclos?: { id: string; nombre: string; vinculado: boolean }[] }
 interface Pagina { usuarios: Usuario[]; total: number; pagina: number; limite: number }
 interface OpcionesEstudiantes { carreras: string[]; ciclos: { id: string; nombre: string }[] }
 interface HistorialCredenciales {
@@ -60,7 +60,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
   const { sesion, solicitar } = usarSesion();
   const general = sesion?.perfil === 'general';
   const parametrosIniciales = new URLSearchParams(window.location.search);
-  const [rol, cambiarRol] = useState('POSTULANTE');
+  const [rol, cambiarRol] = useState(seccion === 'docentes' ? 'DOCENTE' : 'POSTULANTE');
   const [sede, cambiarSede] = useState(() => general ? parametrosIniciales.get('sedeId') ?? '' : '');
   const [archivados, cambiarArchivados] = useState(false);
   const [busqueda, buscar] = useState('');
@@ -75,6 +75,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
   const [sedes, cambiarSedes] = useState<Sede[]>();
   const [ciclos, cambiarCiclos] = useState<Ciclo[]>();
   const [cursos, cambiarCursos] = useState<Curso[]>();
+  const [sedeDocenteNueva, cambiarSedeDocenteNueva] = useState('');
   const [opcionesEstudiantes, cambiarOpcionesEstudiantes] = useState<OpcionesEstudiantes>();
   const [verDetalles, abrirDetalles] = useState<Usuario>();
   const [abrirRegistro, establecerAbrirRegistro] = useState(false);
@@ -102,10 +103,12 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
   const [cargandoDetalleCiclo, ocuparDetalleCiclo] = useState(false);
   const [errorDetalleCiclo, cambiarErrorDetalleCiclo] = useState('');
   const mutacion = useRef(false);
-  const controla = seccion === 'usuarios' || seccion === 'estudiantes';
+  const controla = seccion === 'usuarios' || seccion === 'estudiantes' || seccion === 'docentes';
+  const soloDocentes = seccion === 'docentes';
   const necesitaOpcionesEstudiantes = seccion === 'estudiantes' || (seccion === 'usuarios' && rol === 'POSTULANTE');
   const necesitaCatalogoCursos = controla && rol === 'DOCENTE';
   const estudiantes = rol === 'POSTULANTE';
+  useEffect(() => { cambiarSedeDocenteNueva(''); }, [verDetalles?.id]);
   useEffect(() => {
     const control = new AbortController();
     const cargar = necesitaOpcionesEstudiantes
@@ -117,10 +120,9 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
       : necesitaCatalogoCursos
       ? Promise.all([
         solicitar<Sede[]>(api + '/sedes', { signal: control.signal }),
-        solicitar<Ciclo[]>(api + '/ciclos', { signal: control.signal }),
         solicitar<PaginaCursos>('/api/banco-preguntas/cursos?pagina=1&limite=100', { signal: control.signal }),
-      ]).then(([s, c, catalogo]) => {
-        cambiarSedes(s); cambiarCiclos(c); cambiarCursos(catalogo.datos); cargarOpcionesListas(true);
+      ]).then(([s, catalogo]) => {
+        cambiarSedes(s); cambiarCursos(catalogo.datos); cargarOpcionesListas(true);
       })
       : Promise.all([
         solicitar<Sede[]>(api + '/sedes', { signal: control.signal }),
@@ -202,7 +204,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
         existente: 'La cuenta ya estaba vinculada a este ciclo.',
       } as Record<string, string>)[creado.cicloResultado ?? ''] ?? textoResultado;
       cambiarRecuperacion(undefined);
-      if (controla && rol === 'ADMINISTRADOR') establecerAbrirRegistro(false);
+      if (controla && (rol === 'ADMINISTRADOR' || rol === 'DOCENTE')) establecerAbrirRegistro(false);
       formulario.reset();
     }, () => textoResultado);
   }
@@ -306,7 +308,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
     {!sedes && !error && <Estado tipo="carga">Cargando catálogos…</Estado>}
     {controla && <>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {general && <Selector nombre="rol" etiqueta="Tipo de usuario" opciones={opciones} valor={rol} onChange={v => actualizarFiltro(() => { cambiarTipoUsuario(v); cambiarArchivados(false); cambiarRecuperacion(undefined); })} />}
+        {general && !soloDocentes && <Selector nombre="rol" etiqueta="Tipo de usuario" opciones={opciones} valor={rol} onChange={v => actualizarFiltro(() => { cambiarTipoUsuario(v); cambiarArchivados(false); cambiarRecuperacion(undefined); })} />}
         {general && <Selector nombre="filtroSede" etiqueta="Sede" opciones={sedesOpciones} vacio="Todas las sedes" valor={sede} onChange={v => actualizarFiltro(() => cambiarSede(v))} />}
         {estudiantes && <>
           <Selector nombre="filtroCarrera" etiqueta="Carrera" opciones={(opcionesEstudiantes?.carreras ?? []).map(v => ({ valor: v, texto: v }))} vacio="Todas las carreras" valor={carreraFiltro} onChange={v => actualizarFiltro(() => cambiarCarreraFiltro(v))} />
@@ -318,8 +320,9 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
         {rol === 'ADMINISTRADOR' && <Selector nombre="filtroEstado" etiqueta="Estado" opciones={[{ valor: 'ACTIVO', texto: 'Activo' }, { valor: 'INACTIVO', texto: 'Inactivo' }]} vacio="Todos los estados" valor={estadoFiltro} onChange={v => actualizarFiltro(() => cambiarEstadoFiltro(v))} />}
         <Selector nombre="limite" etiqueta="Registros por página" opciones={[10, 15, 25, 50, 100].map(n => ({ valor: String(n), texto: String(n) }))} valor={String(limite)} onChange={v => actualizarFiltro(() => cambiarLimite(Number(v)))} />
       </div>
-      {(estudiantes || (general && rol === 'ADMINISTRADOR')) && <div className="flex flex-wrap gap-3">
+      {(estudiantes || (general && rol === 'ADMINISTRADOR') || rol === 'DOCENTE') && <div className="flex flex-wrap gap-3">
         {estudiantes && <Boton className="w-fit" onClick={() => { cambiarRecuperacion(undefined); establecerAbrirRegistro(true); }}>Registrar estudiante</Boton>}
+        {rol === 'DOCENTE' && <Boton className="w-fit" onClick={() => establecerAbrirRegistro(true)}>Registrar docente</Boton>}
         {general && rol === 'ADMINISTRADOR' && <Boton className="w-fit" onClick={() => establecerAbrirRegistro(true)}>Registrar administrador de sede</Boton>}
         {datos && datos.usuarios.some(u => seleccion.includes(u.id)) && <Boton className="boton-secundario" disabled={ocupado} onClick={() => archivar(datos.usuarios.filter(u => seleccion.includes(u.id)).map(u => u.id))}>Archivar seleccionados ({datos.usuarios.filter(u => seleccion.includes(u.id)).length})</Boton>}
       </div>}
@@ -339,7 +342,8 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
               <td className="p-3"><div className="flex flex-wrap gap-2">
                 {estudiantes && <Boton className="boton-secundario" onClick={() => abrirDetalles(u)}>Detalles</Boton>}
                 {rol === 'ADMINISTRADOR' && <Boton className="boton-secundario" onClick={() => abrirDetalles(u)}>Detalles</Boton>}
-                {rol === 'DOCENTE' && !estudiantes && u.id !== sesion?.id && !archivados &&
+                {rol === 'DOCENTE' && !estudiantes && <Boton className="boton-secundario" onClick={() => abrirDetalles(u)}>Detalles</Boton>}
+                {rol === 'DOCENTE' && general && !estudiantes && u.id !== sesion?.id && !archivados &&
                   <Boton className="boton-secundario" disabled={ocupado} onClick={() =>
                     void operar(async () => { await solicitar(api + '/' + u.id + '/' + (u.activo ? 'desactivar' : 'reactivar'), { method: 'PATCH' }); }, 'Estado actualizado.')
                   }>{u.activo ? 'Desactivar' : 'Reactivar'}</Boton>}
@@ -358,7 +362,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
         </div>
       </>}
     </>}
-    <Ventana abierta={Boolean(verDetalles)} titulo={verDetalles?.rol === 'ADMINISTRADOR' ? 'Detalles del administrador de sede' : 'Detalles del estudiante'} cerrar={() => abrirDetalles(undefined)}>
+    <Ventana abierta={Boolean(verDetalles)} titulo={verDetalles?.rol === 'ADMINISTRADOR' ? 'Detalles del administrador de sede' : verDetalles?.rol === 'DOCENTE' ? 'Detalles del docente' : 'Detalles del estudiante'} cerrar={() => abrirDetalles(undefined)}>
       {verDetalles?.rol === 'ADMINISTRADOR' ? <div className="grid gap-3">
         <dl className="grid gap-2 sm:grid-cols-2"><div><dt className="font-semibold">Nombre</dt><dd>{verDetalles.nombre}</dd></div><div><dt className="font-semibold">Correo</dt><dd>{verDetalles.correo}</dd></div><div><dt className="font-semibold">Sede</dt><dd>{(sedes ?? []).find(s => String(s.id) === String(verDetalles.sedeId))?.nombre ?? '—'}</dd></div><div><dt className="font-semibold">Estado</dt><dd>{verDetalles.activo ? 'Activo' : 'Inactivo'}</dd></div></dl>
         {general && verDetalles.id !== sesion?.id && verDetalles.sedeId != null && <Boton className="boton-secundario" disabled={ocupado} onClick={() => {
@@ -369,6 +373,13 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
           }, 'Estado actualizado.');
         }}>{verDetalles.activo ? 'Desactivar administrador' : 'Reactivar administrador'}</Boton>}
         <p>El administrador gestiona su propia contraseña desde Mi cuenta.</p>
+      </div> : verDetalles?.rol === 'DOCENTE' ? <div className="grid gap-3">
+        <dl className="grid gap-2 sm:grid-cols-2"><div><dt className="font-semibold">Nombre</dt><dd>{verDetalles.nombre}</dd></div><div><dt className="font-semibold">DNI</dt><dd>{verDetalles.dni ?? '—'}</dd></div><div><dt className="font-semibold">Correo</dt><dd>{verDetalles.correo}</dd></div><div><dt className="font-semibold">Estado de cuenta</dt><dd>{verDetalles.activo ? 'Activo' : 'Inactivo'}</dd></div><div><dt className="font-semibold">Curso principal</dt><dd>{(cursos ?? []).find(c => c.id === verDetalles.cursoPrincipalId)?.nombre ?? '—'}</dd></div></dl>
+        <section aria-label="Sedes del docente"><h3 className="font-semibold">Sedes vinculadas</h3>{verDetalles.sedes?.length ? <ul className="list-disc pl-5">{verDetalles.sedes.map(s => <li key={s.id}>{s.nombre}{(general || String(s.id) === String(sesion?.sedeId)) && <Boton className="boton-secundario ml-2" disabled={ocupado} onClick={() => void operar(async () => { await solicitar(api + '/' + verDetalles.id + '/sedes/' + s.id, { method: 'DELETE' }); abrirDetalles({ ...verDetalles, sedes: verDetalles.sedes?.filter(v => v.id !== s.id) }); }, 'Vínculo de sede retirado.')}>{general ? 'Retirar vínculo' : 'Retirar vínculo de mi sede'}</Boton>}</li>)}</ul> : <p>Sin sedes vinculadas.</p>}</section>
+        {!verDetalles.sedes?.some(s => String(s.id) === String(sesion?.sedeId)) && !general && sesion?.sedeId && <Boton disabled={ocupado} onClick={() => void operar(async () => { await solicitar(api + '/' + verDetalles.id + '/sedes', { method: 'PUT', datos: {} }); const propia = sedesVisibles.find(s => String(s.id) === String(sesion?.sedeId)); if (propia) abrirDetalles({ ...verDetalles, sedes: [...(verDetalles.sedes ?? []), propia] }); }, 'Docente vinculado a mi sede.')}>Vincular a mi sede</Boton>}
+        {general && <form onSubmit={e => { e.preventDefault(); if (!sedeDocenteNueva) return; const sedeVinculada = sedes?.find(s => String(s.id) === sedeDocenteNueva); void operar(async () => { await solicitar(api + '/' + verDetalles.id + '/sedes', { method: 'PUT', datos: { sedeId: sedeDocenteNueva } }); if (sedeVinculada) abrirDetalles({ ...verDetalles, sedes: [...(verDetalles.sedes ?? []).filter(s => s.id !== sedeVinculada.id), sedeVinculada] }); cambiarSedeDocenteNueva(''); }, 'Docente vinculado a la sede.'); }} className="flex flex-wrap items-end gap-2"><Selector nombre="sedeVinculoDocente" etiqueta="Vincular a otra sede" opciones={(sedes ?? []).filter(s => !verDetalles.sedes?.some(v => String(v.id) === String(s.id))).map(s => ({ valor: s.id, texto: s.nombre }))} valor={sedeDocenteNueva} onChange={cambiarSedeDocenteNueva} vacio="Selecciona una sede" requerido /><Boton disabled={ocupado || !sedeDocenteNueva}>Vincular sede</Boton></form>}
+        {general && <form onSubmit={e => { e.preventDefault(); const cursoPrincipalId = String(new FormData(e.currentTarget).get('cursoPrincipalId') ?? ''); void operar(async () => { await solicitar(api + '/' + verDetalles.id + '/curso-principal', { method: 'PATCH', datos: { cursoPrincipalId } }); abrirDetalles({ ...verDetalles, cursoPrincipalId }); }, 'Curso principal actualizado.'); }} className="flex flex-wrap items-end gap-2"><Selector nombre="cursoPrincipalId" etiqueta="Cambiar curso principal" opciones={(cursos ?? []).map(c => ({ valor: c.id, texto: c.nombre }))} inicial={verDetalles.cursoPrincipalId ?? undefined} requerido /><Boton disabled={ocupado || !cursos?.length}>Guardar curso</Boton></form>}
+        {general && <p>El estado global de esta cuenta solo se administra desde esta pantalla.</p>}
       </div> : verDetalles && <div className="grid gap-3">
         <dl className="grid gap-2 sm:grid-cols-2"><div><dt className="font-semibold">Nombre</dt><dd>{verDetalles.nombre}</dd></div><div><dt className="font-semibold">DNI</dt><dd>{verDetalles.dni ?? '—'}</dd></div><div><dt className="font-semibold">Correo</dt><dd>{verDetalles.correo}</dd></div><div><dt className="font-semibold">Sede</dt><dd>{(sedes ?? []).find(s => String(s.id) === String(verDetalles.sedeId))?.nombre ?? '—'}</dd></div><div><dt className="font-semibold">Carrera</dt><dd>{verDetalles.carrera ?? '—'}</dd></div><div><dt className="font-semibold">Estado</dt><dd>{verDetalles.estado ?? (verDetalles.activo ? 'ACTIVO' : 'INACTIVO')}</dd></div></dl>
         <p>Condición académica: {verDetalles.condicion ?? (verDetalles.ciclos?.some(c => c.vinculado) ? 'MATRICULADO' : 'Sin indicar')}</p><div><h3 className="font-semibold">Ciclos</h3>{verDetalles.ciclos?.length ? <ul className="list-disc pl-5">{verDetalles.ciclos.map(c => <li key={c.id}>{c.nombre} · {c.vinculado ? 'Vinculado' : 'Desvinculado'}</li>)}</ul> : <p>Sin ciclos registrados.</p>}</div>
@@ -504,7 +515,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
         </>}
       </div>}
     </Ventana>
-    {(controla && rol === 'DOCENTE' && general || seccion === 'sedes' || (seccion === 'ciclos' && general)) && sedes && ciclos && <form aria-label={controla && rol === 'DOCENTE' ? 'Registrar docente' : undefined} key={seccion + rol + (recuperar?.id ?? '')} onSubmit={enviar} className="grid max-w-xl gap-4 rounded-xl border border-slate-200 bg-white p-5">
+    {(seccion === 'sedes' || (seccion === 'ciclos' && general)) && sedes && ciclos && <form key={seccion + rol + (recuperar?.id ?? '')} onSubmit={enviar} className="grid max-w-xl gap-4 rounded-xl border border-slate-200 bg-white p-5">
       <h2 className="text-lg font-bold">{controla ? estudiantes ? 'Registrar o recuperar estudiante' : rol === 'DOCENTE' ? 'Registrar docente' : 'Registrar administrador de sede' : seccion === 'ciclos' ? 'Nuevo ciclo' : 'Nueva sede'}</h2>
       <Campo id="gestion-nombre" name="nombre" etiqueta="Nombre" defaultValue={recuperar?.nombre} maxLength={120} required />
       {controla && rol !== 'ADMINISTRADOR' && <Campo id="gestion-dni" name="dni" etiqueta="DNI" defaultValue={recuperar?.dni ?? undefined} readOnly={Boolean(recuperar)} inputMode="numeric" pattern="[0-9]{8}" required />}
@@ -519,7 +530,6 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
           vacio={ciclosOpciones.length === 1 ? undefined : 'Selecciona un ciclo'}
           inicial={ciclosOpciones.length === 1 ? ciclosOpciones[0].valor : undefined} requerido />
       </>}
-      {controla && rol === 'DOCENTE' && general && <Selector nombre="cursoPrincipalId" etiqueta="Curso principal" opciones={(cursos ?? []).map(c => ({ valor: c.id, texto: c.nombre }))} vacio="Selecciona un curso" requerido />}
       {seccion === 'ciclos' && <>
         <Campo id="gestion-inicio" name="iniciaEl" etiqueta="Fecha de inicio" type="date" required />
         <Campo id="gestion-fin" name="terminaEl" etiqueta="Fecha de fin" type="date" required />
@@ -527,6 +537,15 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
       {recuperar && <Boton type="button" className="boton-secundario" onClick={() => cambiarRecuperacion(undefined)}>Cancelar recuperación</Boton>}
       <Boton type="submit" disabled={ocupado || (estudiantes && ciclosOpciones.length === 0)}>{ocupado ? 'Guardando…' : 'Guardar registro'}</Boton>
     </form>}
+    <Ventana abierta={abrirRegistro && rol === 'DOCENTE'} titulo="Registrar docente" cerrar={() => establecerAbrirRegistro(false)}>
+      <p>Selecciona un curso oficial inicial. Al reutilizar un DNI, el curso debe coincidir y no se cambiarán las credenciales existentes.</p>
+      <form aria-label="Registrar docente" onSubmit={enviar} className="grid gap-4">
+        <Campo id="docente-nombre" name="nombre" etiqueta="Nombre" maxLength={120} required />
+        <Campo id="docente-dni" name="dni" etiqueta="DNI" inputMode="numeric" pattern="[0-9]{8}" required />
+        <Selector nombre="cursoPrincipalId" etiqueta="Curso principal" opciones={(cursos ?? []).map(c => ({ valor: c.id, texto: c.nombre }))} vacio="Selecciona un curso" requerido />
+        <Boton type="submit" disabled={ocupado || !cursos?.length}>{ocupado ? 'Guardando…' : 'Guardar docente'}</Boton>
+      </form>
+    </Ventana>
     <Ventana abierta={Boolean(entrega && cargarEntrega)} titulo="Entrega temporal de credenciales" cerrar={() => { cambiarEntrega(undefined); cambiarCargarEntrega(false); }}>
       <p>La descarga de credenciales está limitada al administrador responsable y a un solo uso.</p>
       <p>El registro se completó. Esta descarga aparece una sola vez.</p>

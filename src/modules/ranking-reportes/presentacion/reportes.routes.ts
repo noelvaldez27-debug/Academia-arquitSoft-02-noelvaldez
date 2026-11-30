@@ -8,7 +8,7 @@ export function crearRutasReportes(caso: ConsultarReporteUseCase,
   tipoExcel: string): Router {
   const router = Router();
   router.get('/:simulacroId/reportes/cursos/:cursoId', responderRanking(req =>
-    caso.docente(actorRanking(req), String(req.params.simulacroId), String(req.params.cursoId))));
+    caso.docente(actorRanking(req), String(req.params.simulacroId), String(req.params.cursoId), filtro(req, 'sedeId'))));
   router.get('/:simulacroId/reportes/:tipo', responderRanking(async (req, res) => {
     const tipo = tipoReporte(req.params.tipo);
     const formato = filtro(req, 'formato');

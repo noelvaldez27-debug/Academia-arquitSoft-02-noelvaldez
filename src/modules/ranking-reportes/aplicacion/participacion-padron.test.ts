@@ -2,7 +2,7 @@ import { ConsultarReporteUseCase } from './consultar-reporte.use-case';
 import type { ProyeccionRanking } from '../dominio/proyeccion-ranking';
 
 test('CA-VS03 sede sin inscritos tiene cero real y una tasa no aplicable', async () => {
-  const consultar = new ConsultarReporteUseCase(async () => null, async () => [], async () => []);
+  const consultar = new ConsultarReporteUseCase(async () => null, async () => null, async () => []);
   const informe = await consultar.administrativo({ rol: 'sede', id: 'a', sedeId: '1' }, 's', {}, 'participacion');
   expect(informe).toMatchObject({ resumen: { inscritos: 0, participantes: 0, noParticipantes: 0,
     porcentajeParticipacion: null, enCurso: 0, finalizados: 0, calificados: 0 } });
@@ -20,7 +20,7 @@ test('CA-VS03 el grupo del reporte usa carrera y sede del padrón, incluso cuand
     calificaciones: [{ examenId: 'e1', puntajeCentesimos: 100000, correctas: 1, incorrectas: 0, omitidas: 0, porCurso: [] }],
     ambitos: [],
   } satisfies ProyeccionRanking;
-  const consultar = new ConsultarReporteUseCase(async () => proyeccion, async () => [], async () => [
+  const consultar = new ConsultarReporteUseCase(async () => proyeccion, async () => null, async () => [
     { postulanteId: 'p1', sedeId: '1', carrera: 'MEDICINA', condicion: null },
     { postulanteId: 'p2', sedeId: '1', carrera: 'MEDICINA', condicion: null },
   ]);

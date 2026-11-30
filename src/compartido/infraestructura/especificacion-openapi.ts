@@ -467,9 +467,9 @@ export const especificacionOpenApi = {
     },
     '/api/usuarios/docentes': {
       post: {
-        summary: 'Registrar docente',
+        summary: 'Registrar o vincular docente',
         description:
-          'Registra un docente con nombre, DNI y curso principal del catálogo oficial. Requiere rol Administrador General. Genera credenciales automáticas con formato dni@sofia.edu y hash de contraseña.',
+          'AG crea una cuenta docente y elige su curso inicial; AS también puede crearla eligiendo el curso oficial y el servidor vincula automáticamente la sede autenticada. Si el DNI ya pertenece a un docente, el curso debe coincidir y AS solo crea el vínculo de su sede sin modificar nombre, curso ni credenciales. Genera credenciales automáticamente solo para cuenta nueva.',
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
@@ -490,7 +490,7 @@ export const especificacionOpenApi = {
         responses: {
           '500': { description: 'Error interno del servidor' },
           '201': {
-            description: 'Docente registrado exitosamente',
+            description: 'Cuenta docente creada o vinculada a la sede del administrador de sede; no devuelve credenciales.',
             content: {
               'application/json': {
                 schema: {
@@ -501,6 +501,8 @@ export const especificacionOpenApi = {
                     dni: { type: 'string' },
                     correo: { type: 'string' },
                     rol: { type: 'string', example: 'DOCENTE' },
+                    cursoPrincipalId: { type: 'string' },
+                    sedeVinculadaId: { type: 'string', nullable: true },
                     activo: { type: 'boolean' },
                   },
                 },
@@ -514,11 +516,58 @@ export const especificacionOpenApi = {
             description: 'Acceso no autorizado (token ausente o expirado)',
           },
           '403': {
-            description: 'Acceso denegado (requiere Administrador General)',
+            description: 'Acceso denegado (requiere administrador general o de sede con sede asignada)',
           },
           '409': {
             description: 'Conflicto: el DNI ya se encuentra registrado',
           },
+        },
+      },
+    },
+    '/api/usuarios/docentes/{id}/sedes': {
+      put: {
+        summary: 'Vincular docente a una sede',
+        description: 'AG indica la sede; AS vincula exclusivamente a la sede autenticada y no puede cambiarla mediante el cuerpo. Una relación activa duplicada no crea una segunda fila.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: { required: false, content: { 'application/json': { schema: {
+          type: 'object', properties: { sedeId: { type: 'string', pattern: '^[1-9][0-9]*$' } },
+        } } } },
+        responses: {
+          '200': { description: 'Vínculo creado o ya vigente' }, '400': { description: 'Sede inválida' },
+          '401': { description: 'Acceso no autenticado' }, '403': { description: 'Fuera del alcance autorizado' },
+          '404': { description: 'Docente o sede no encontrados' },
+        },
+      },
+    },
+    '/api/usuarios/docentes/{id}/sedes/{sedeId}': {
+      delete: {
+        summary: 'Desvincular docente de una sede',
+        description: 'AG puede terminar cualquier vínculo; AS únicamente el de su sede autenticada. La fila se conserva con fecha de desvinculación.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'sedeId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': { description: 'Vínculo terminado' }, '401': { description: 'Acceso no autenticado' },
+          '403': { description: 'Fuera del alcance autorizado' }, '404': { description: 'Docente, sede o vínculo no encontrados' },
+        },
+      },
+    },
+    '/api/usuarios/docentes/{id}/curso-principal': {
+      patch: {
+        summary: 'Cambiar curso principal del docente',
+        description: 'Solo AG; valida el identificador con el catálogo oficial de Banco y no modifica las sedes ni credenciales del docente.',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['cursoPrincipalId'], properties: { cursoPrincipalId: { type: 'string' } },
+        } } } },
+        responses: {
+          '200': { description: 'Curso principal actualizado' }, '400': { description: 'Curso oficial inválido' },
+          '401': { description: 'Acceso no autenticado' }, '403': { description: 'Solo AG puede cambiar el curso' },
+          '404': { description: 'Docente no encontrado' },
         },
       },
     },

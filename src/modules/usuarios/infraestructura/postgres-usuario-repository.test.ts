@@ -407,6 +407,7 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
     expect(query.mock.calls[0][1]).toEqual(['DOCENTE', 3]);
     expect(query.mock.calls[1][0]).toContain('AS "cursoPrincipalId"');
     expect(query.mock.calls[1][0]).toContain("AS sedes");
+    expect(query.mock.calls[1][0]).toContain('WHERE ds.docente_id = u.id AND ds.desvinculado_en IS NULL AND ds.sede_id = $2');
   });
 
   it('clasifica estado con membresía vigente y no etiqueta una recuperación posterior como archivada', async () => {
