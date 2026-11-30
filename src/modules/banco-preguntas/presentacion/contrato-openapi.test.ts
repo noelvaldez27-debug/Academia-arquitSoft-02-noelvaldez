@@ -39,6 +39,9 @@ test('CA-BP06 el Swagger servido documenta todas las operaciones reales de Banco
 test('la API distingue administrador general, de sede y docente en las operaciones protegidas', async () => {
   const query = jest.fn(async (sql: string) => {
     if (sql.includes('FROM cursos_banco')) return { rows: [{ id: 'curso', nombre: 'Matemática' }] };
+    if (sql.includes('FROM usuarios u LEFT JOIN docentes_sedes ds')) return { rows: [{
+      docenteId: '1', cursoPrincipalId: 'curso', activo: true, sedesActivas: ['2'],
+    }] };
     return { rows: [] };
   });
   const pool = { query, connect: async () => ({ query, release: jest.fn() }) } as unknown as Pool;
@@ -54,7 +57,8 @@ test('la API distingue administrador general, de sede y docente en las operacion
     next();
   });
   const guardar = jest.fn().mockResolvedValue('separata');
-  const modulo = new BancoPreguntasModule(pool, usuarios.middlewareAutenticacion, { guardar, obtener: jest.fn() }, 20);
+  const modulo = new BancoPreguntasModule(pool, usuarios.middlewareAutenticacion, { guardar, obtener: jest.fn() }, 20,
+    usuarios.servicioConsultaUsuarios);
   const app = crearApp({ rutasBancoPreguntas: modulo.rutas });
   const curso = prefijo + '/cursos';
   const subida = curso + '/curso/separatas';
