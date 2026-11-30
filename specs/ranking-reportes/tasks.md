@@ -14,3 +14,5 @@
 - [x] 8. Validar flujos con Jest, Docker Compose, regresión, tiempos y cobertura (CA-RR05).
 - [x] 9. Cerrar el módulo con evidencias y verificar [GitHub Actions para `5458167`](https://github.com/noelvaldez27-debug/Academia-arquitSoft-02-noelvaldez/actions/runs/45663589106).
 - [x] 10. Limitar reportes docentes al único curso principal y sedes actualmente vinculadas; asegurar que desvinculación corte acceso futuro y snapshots históricos permanezcan intactos. Añadir pruebas de autorización y OpenAPI si cambia el contrato. RF34, RC15. También exige cuenta docente activa. Pruebas focalizadas incluidas en la regresión backend 65/65; build backend aprobado. HTTP local no verificable por `connect EACCES 127.0.0.1`.
+
+Regresión consolidada posterior: Jest backend completo aprobó 119 suites y 569 pruebas; incluye rutas HTTP. La arquitectura quedó verificada sin importaciones desde el caso de uso de reportes hacia el módulo Usuarios; el caso de uso conserva su proyección de alcance estructural y el puerto real se inyecta en la composición.

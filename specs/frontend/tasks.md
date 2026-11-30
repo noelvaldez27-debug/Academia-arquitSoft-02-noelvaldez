@@ -21,9 +21,9 @@
 
 ### Adenda aprobada HU25–HU29
 
-- [ ] F1.6. Completar gestión de administradores con tabla, búsqueda/estado/paginación, sede, alta y detalles en ventanas; acciones solo autorizadas y paridad por sede. RF29/RF30, CA-U19/U21.
+- [x] F1.6. Completar gestión de administradores con tabla, búsqueda/estado/paginación, sede, alta y detalles en ventanas; acciones solo autorizadas y paridad por sede. RF29/RF30, CA-U19/U21. Implementada como task46 de Usuarios. Evidencia ya registrada: backend 34/34 en 2 suites; frontend `gestion.test.tsx` 3/3; builds backend/frontend aprobados; fixtures sintéticos verificaron Hana/Urin/Central, filtros, alta y cambio de estado autorizado. No se ejecutaron E2E, PostgreSQL real ni pruebas manuales para task46.
 - [x] F1.7. Completar interfaz de ciclo con detalle accesible, definiciones de métricas, estadísticas reales y filtradas, navegación al padrón conservando ciclo/sede; controles de crear/cerrar solo AG y diálogos responsivos. RF31, CA-U20/U22/U23. Validación enfocada: Jest de gestión y aplicación 21/21; compilación TypeScript/Vite aprobada. Sin E2E ni validación manual en esta tarea.
-- [x] F1.8. Añadir Gestión de Docentes al menú AG/AS, formularios y detalles con curso oficial inicial, consulta/edición posterior de curso solo AG, sedes autorizadas y acciones de vínculo por permisos; aislamiento AS aplicado por el servicio, búsqueda y tabla compacta. Reutilizar el curso al vincular un DNI existente sin rotar credenciales. RF32/RF34, CA-U25/U26. Validación: `gestion.test.tsx` 8/8; build TypeScript/Vite aprobado. La prueba HTTP de integración permanece pendiente por restricción loopback del sandbox.
+- [x] F1.8. Añadir Gestión de Docentes al menú AG/AS, formularios y detalles con curso oficial inicial, consulta/edición posterior de curso solo AG, sedes autorizadas y acciones de vínculo por permisos; aislamiento AS aplicado por el servicio, búsqueda y tabla compacta. Reutilizar el curso al vincular un DNI existente sin rotar credenciales. RF32/RF34, CA-U25/U26. Validación focalizada previa: `gestion.test.tsx` 8/8 y build aprobado. La regresión backend consolidada posterior aprobó las suites HTTP; Playwright consolidado verificó el destino Docentes para AG/AS en escritorio y móvil.
 - [x] F1.9. Quitar condición manual en altas y presentar estado de cuenta, matrícula y ciclo como conceptos distintos; mostrar MATRICULADO solo con evidencia de membresía, limpiar mensajes y secretos al abandonar contexto. RF30/RF33, CA-U20/U24. Jest de gestión 6/6; compilación TypeScript/Vite aprobada.
 
 - [x] F1.4a. Adenda al padrón: página inicial 15, tamaños 10/15/25/50/100, orden PostgreSQL A–Z por nombre completo con ID secundario; tabla de altura limitada con scroll interno, cabecera fija, paginación debajo y uso amplio/responsivo del ancho. Conservar filtros y acciones aprobados. Trazabilidad: HU23, RF27, AC09, CA-U15/U16.
@@ -64,6 +64,12 @@ Revisión siguiente tras 0/4 del usuario: la causa de foco persistente estaba en
   - [x] F6.2a. Validar el ciclo sintético integral, navegación por rol, OpenAPI y regresión local.
   - [x] F6.2b. Registrar cobertura, mediciones preliminares, brechas y protocolo AC06.
   - [ ] F6.2c. Incorporar los resultados reales de AC06 y verificar su criterio de aceptación.
+
+### Validación consolidada de mejoras de Usuarios/Docentes
+
+Playwright afectado (`usuarios.spec.ts`, `navegacion.spec.ts`, `banco.spec.ts`): primer resultado 14/18, con cuatro fallos por un conteo de menú obsoleto tras añadir Docentes a AG/AS. Actualizada la lista de destinos para incluir y recorrer Docentes; repetición aprobada 18/18 en 32.4 s (escritorio y móvil). Los tres recorridos de usuarios y ambos de Banco aprobaron en ambos perfiles de viewport. El historial de fallos permanece arriba.
+
+Evidencia E2E previa aportada por el usuario se conserva: 32/32 Playwright, 16 escritorio y 16 móvil. Las pruebas usan API simulada/datos sintéticos. AC06 humana y AC03 de capacidad siguen pendientes.
 
 ## Mantenimiento de pruebas E2E
 
