@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 
 const perfiles = [
-  { ruta: 'general', rol: 'ADMINISTRADOR', sedeId: null, destinos: ['Usuarios', 'Cargas Excel', 'Sedes',
+  { ruta: 'general', rol: 'ADMINISTRADOR', sedeId: null, destinos: ['Usuarios', 'Docentes', 'Cargas Excel', 'Sedes',
     'Ciclos académicos', 'Banco de preguntas', 'Separatas', 'Simulacros', 'Reportes', 'Analítica', 'Mi cuenta'] },
-  { ruta: 'sede', rol: 'ADMINISTRADOR', sedeId: '1', destinos: ['Estudiantes', 'Cargas Excel', 'Ciclos académicos',
+  { ruta: 'sede', rol: 'ADMINISTRADOR', sedeId: '1', destinos: ['Estudiantes', 'Docentes', 'Cargas Excel', 'Ciclos académicos',
     'Reportes', 'Analítica', 'Mi cuenta'] },
   { ruta: 'docente', rol: 'DOCENTE', sedeId: null, destinos: ['Separatas', 'Desempeño del grupo', 'Mi cuenta'] },
   { ruta: 'postulante', rol: 'POSTULANTE', sedeId: '1', destinos: ['Simulacros', 'Mi nota', 'Mi posición',
