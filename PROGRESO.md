@@ -10,7 +10,7 @@
 | # | Módulo | Estado |
 | --- | --- | --- |
 | 0 | Base del proyecto (Dockerfile, docker-compose, .env.example, CI con Jest) | terminado |
-| 1 | Gestión de Usuarios | mejoras 53–57 implementadas; integración PostgreSQL de alta docente multisedes pendiente. |
+| 1 | Gestión de Usuarios | mejoras 53–57 implementadas; integración PostgreSQL de alta docente multisedes aprobada en `evalua_net_test`. |
 | 2 | Banco de Preguntas | tasks16–18 implementadas; migración 027 verificada en PostgreSQL aislado. |
 | 3 | Rendición de Examen | base terminada; adenda task12 implementada. |
 | 4 | Procesamiento de Resultados | base terminada; adenda task10 implementada. |
@@ -459,3 +459,8 @@ El formulario AG requiere una o más sedes junto al curso oficial único; AS no 
 Validaciones ejecutadas: backend Jest focalizado de caso de uso/repositorio/OpenAPI, 16 aprobados, 3 suites (40 pruebas filtradas por el patrón); Supertest del registro docente 2/2 aprobadas, 46 filtradas, con loopback autorizado; frontend `gestion.test.tsx` y `cliente-rest.test.ts` 17/17 en 2 suites; compilaciones backend TypeScript y frontend TypeScript/Vite aprobadas; `git diff --check` aprobado. Una primera ejecución de HTTP dentro del sandbox falló por `connect EACCES 127.0.0.1`; la corrida autorizada focalizada pasó. La integración PostgreSQL de CA-U30 fue actualizada, pero no ejecutada: `USUARIOS_TEST_DATABASE_URL` no está configurada. Comando para validación aislada: `npm test -- --runInBand src/modules/usuarios/infraestructura/postgres-docente-repository.integration.test.ts` usando `evalua_net_test`. No se modificaron bases, migraciones, Docker ni `.env`; no se ejecutó Playwright ni prueba manual.
 
 Tareas Usuarios 56, Frontend F1.10 y F1.11 quedan implementadas y validadas con pruebas sintéticas, dejando la integración PostgreSQL multisedes pendiente de ejecución externa y AC06 pendiente de evaluación humana. No se crea migración porque el esquema vigente ya admite múltiples vínculos históricos en `docentes_sedes`. Siguiente tarea SDD: Banco 16, limitar alta/listado docente de Separatas al curso asignado y verificar el rechazo backend de curso diferente. AC03/AC06 siguen pendientes; Sprint 2 permanece abierto.
+
+### Actualización posterior · integración PostgreSQL Usuarios 56
+El usuario ejecutó `src/modules/usuarios/infraestructura/postgres-docente-repository.integration.test.ts` en `evalua_net_test`: PASS, CA-U26, 1/1 suite y 1/1 prueba, 533 ms el caso y 7.542 s total; PostgreSQL healthy y variables temporales eliminadas. Aunque el nombre del test cita CA-U26, sus aserciones también cubren la persistencia multisedes e idempotencia de CA-U30: crea una cuenta con sedes 2 y 3, repite ambos vínculos, comprueba los estados `YA_VINCULADO` y confirma que permanecen dos vínculos activos; además verifica que se conserve el registro histórico al desvincular. La ruta de reutilización de DNI y credenciales se cubre en pruebas de caso de uso ya aprobadas. Se cierra la validación PostgreSQL pendiente de Usuarios56. No se modificó la base operativa ni se ejecutó una migración.
+
+Esperar las nuevas reglas de negocio del usuario; antes de implementarlas, actualizar primero el análisis del sistema. AC03 y AC06 continúan pendientes, Sprint 2 sigue abierto y Sprint 3 no iniciado.

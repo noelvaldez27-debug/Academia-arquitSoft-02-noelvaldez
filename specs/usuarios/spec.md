@@ -255,6 +255,9 @@ Esta revisión conserva CA-U15–CA-U26 y agrega criterios de presentación y va
 
 La evidencia de código y pruebas para esta adenda se incorporará por tarea; AC06 humana, PostgreSQL real cuando aplique y pruebas manuales de usuario permanecerán diferenciadas.
 
+### Evidencia PostgreSQL de CA-U30 / Usuarios 56
+El usuario ejecutó `postgres-docente-repository.integration.test.ts` en la base aislada `evalua_net_test`: PASS, 1/1 suite, 1/1 prueba, 533 ms de caso y 7.542 s total. El nombre del test cita CA-U26 por las verificaciones de alcance/curso/historial, pero el cuerpo también comprueba CA-U30: crea un docente con dos sedes, vuelve a solicitar vínculos ya activos, verifica respuesta idempotente y confirma que no se duplican filas. También comprueba que al desvincular una sede se conserva su fila histórica. El escenario de reuso por DNI y conservación de credenciales se cubre por las pruebas focalizadas de aplicación. No se modificó la base operativa ni se aplicaron migraciones; PostgreSQL estaba healthy y las variables temporales se eliminaron.
+
 ### Contrato de consulta de sedes propias (HU32/RF38)
 
 El docente autenticado puede consultar únicamente las sedes activas vinculadas a su propia cuenta mediante `GET /api/usuarios/docentes/mis-sedes`. El endpoint no admite un identificador de usuario y no reemplaza ni amplía el catálogo administrativo `GET /api/usuarios/sedes`.
