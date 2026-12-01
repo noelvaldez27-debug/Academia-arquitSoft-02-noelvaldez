@@ -385,22 +385,15 @@ export const especificacionOpenApi = {
     '/api/usuarios/estudiantes/{id}/condicion': {
       patch: {
         tags: ['Usuarios'],
-        summary: 'Actualizar la condición académica de un postulante',
+        summary: 'Rechazar cambios manuales de condición académica (ruta heredada)',
+        description: 'Ruta heredada conservada para responder de forma explícita a clientes anteriores. La condición deriva de la membresía del ciclo y nunca se modifica mediante esta operación.',
+        deprecated: true,
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
-        requestBody: {
-          required: true,
-          content: { 'application/json': { schema: {
-            type: 'object', required: ['condicion'],
-            properties: { condicion: { type: 'string', enum: ['MATRICULADO', 'LIBRE'] } },
-          } } },
-        },
         responses: {
-          '204': { description: 'Condición actualizada' },
-          '400': { description: 'Identificador o condición inválida' },
+          '409': { description: 'La condición se deriva de la membresía del ciclo; no se aplicó ningún cambio' },
           '401': { description: 'Autenticación requerida' },
-          '403': { description: 'Se requiere un administrador autorizado' },
-          '404': { description: 'Postulante no encontrado en el ámbito autorizado' },
+          '403': { description: 'Operación no autorizada' },
         },
       },
     },

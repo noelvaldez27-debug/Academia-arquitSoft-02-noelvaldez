@@ -25,7 +25,6 @@ interface HistorialCredenciales {
 interface PasswordTemporal { passwordTemporal: string; venceEn: string; nombre: string }
 const api = '/api/usuarios';
 const opciones = [{ valor: 'POSTULANTE', texto: 'Estudiantes' }, { valor: 'DOCENTE', texto: 'Docentes' }, { valor: 'ADMINISTRADOR', texto: 'Administradores' }];
-const condiciones = [{ valor: 'MATRICULADO', texto: 'Matriculado' }, { valor: 'LIBRE', texto: 'Libre' }];
 const mensaje = (error: unknown) => error instanceof Error ? error.message : 'No se pudo completar la operación.';
 
 function StudentRegistrationForm({ ciclos, general, sedes, sedeAsignada, recuperar, ocupado, onSubmit }:
@@ -80,7 +79,6 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
   const [verDetalles, abrirDetalles] = useState<Usuario>();
   const [abrirRegistro, establecerAbrirRegistro] = useState(false);
   const [confirmarArchivo, establecerConfirmarArchivo] = useState<string[]>();
-  const [confirmarCambioCondicion, establecerCambioCondicion] = useState<{ usuario: Usuario; condicion: string }>();
   const [seleccion, seleccionar] = useState<string[]>([]);
   const [error, cambiarError] = useState('');
   const [exito, cambiarExito] = useState('');
@@ -263,7 +261,6 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
     abrirDetalles(undefined);
     establecerAbrirRegistro(false);
     establecerConfirmarArchivo(undefined);
-    establecerCambioCondicion(undefined);
     cambiarRol(valor);
   }
 
@@ -384,7 +381,6 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
       </div> : verDetalles && <div className="grid gap-3">
         <dl className="grid gap-2 sm:grid-cols-2"><div><dt className="font-semibold">Nombre</dt><dd>{verDetalles.nombre}</dd></div><div><dt className="font-semibold">DNI</dt><dd>{verDetalles.dni ?? '—'}</dd></div><div><dt className="font-semibold">Correo</dt><dd>{verDetalles.correo}</dd></div><div><dt className="font-semibold">Sede</dt><dd>{(sedes ?? []).find(s => String(s.id) === String(verDetalles.sedeId))?.nombre ?? '—'}</dd></div><div><dt className="font-semibold">Carrera</dt><dd>{verDetalles.carrera ?? '—'}</dd></div><div><dt className="font-semibold">Estado</dt><dd>{verDetalles.estado ?? (verDetalles.activo ? 'ACTIVO' : 'INACTIVO')}</dd></div></dl>
         <p>Condición académica: {verDetalles.condicion ?? (verDetalles.ciclos?.some(c => c.vinculado) ? 'MATRICULADO' : 'Sin indicar')}</p><div><h3 className="font-semibold">Ciclos</h3>{verDetalles.ciclos?.length ? <ul className="list-disc pl-5">{verDetalles.ciclos.map(c => <li key={c.id}>{c.nombre} · {c.vinculado ? 'Vinculado' : 'Desvinculado'}</li>)}</ul> : <p>Sin ciclos registrados.</p>}</div>
-        {verDetalles.activo && <form onSubmit={e => { e.preventDefault(); const condicion = new FormData(e.currentTarget).get('condicion'); establecerCambioCondicion({ usuario: verDetalles, condicion: String(condicion) }); }} className="flex items-end gap-2"><Selector nombre="condicion" etiqueta="Condición académica" opciones={condiciones} inicial={verDetalles.condicion ?? undefined} vacio="Sin indicar" /><Boton disabled={ocupado}>Guardar condición</Boton></form>}
         {verDetalles.activo && <Boton className="boton-secundario" disabled={ocupado} onClick={() => archivar([verDetalles.id])}>Archivar estudiante</Boton>}
         {verDetalles.activo && <>
           <Boton className="boton-secundario" disabled={ocupado} onClick={() => {
@@ -427,10 +423,6 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
     <Ventana abierta={Boolean(confirmarArchivo)} titulo="Confirmar archivado" cerrar={() => establecerConfirmarArchivo(undefined)}>
       <p>Se archivarán {confirmarArchivo?.length ?? 0} cuenta(s), se invalidarán sus sesiones y se conservará el historial académico. No se borrarán registros.</p>
       <div className="flex flex-wrap gap-2"><Boton disabled={ocupado} onClick={() => { const ids = confirmarArchivo ?? []; void operar(async () => { await solicitar(api + '/estudiantes/archivar', { method: 'POST', datos: { ids } }); establecerConfirmarArchivo(undefined); abrirDetalles(undefined); }, 'Archivo completado.'); }}>Confirmar archivado</Boton><Boton className="boton-secundario" disabled={ocupado} onClick={() => establecerConfirmarArchivo(undefined)}>Cancelar</Boton></div>
-    </Ventana>
-    <Ventana abierta={Boolean(confirmarCambioCondicion)} titulo="Confirmar cambio de condición" cerrar={() => establecerCambioCondicion(undefined)}>
-      <p>Se actualizará la condición académica de {confirmarCambioCondicion?.usuario.nombre}.</p>
-      <div className="flex gap-2"><Boton disabled={ocupado} onClick={() => { const cambio = confirmarCambioCondicion; if (!cambio) return; void operar(async () => { await solicitar(api + '/estudiantes/' + cambio.usuario.id + '/condicion', { method: 'PATCH', datos: { condicion: cambio.condicion } }); establecerCambioCondicion(undefined); abrirDetalles({ ...cambio.usuario, condicion: cambio.condicion as 'MATRICULADO' | 'LIBRE' }); }, 'Condición actualizada.'); }}>Confirmar cambio</Boton><Boton className="boton-secundario" onClick={() => establecerCambioCondicion(undefined)}>Cancelar</Boton></div>
     </Ventana>
     <Ventana abierta={Boolean(restablecerPara)} titulo={`Restablecer contraseña${restablecerPara ? ' de ' + restablecerPara.nombre : ''}`} cerrar={() => { prepararRestablecimiento(undefined); confirmarIdentidad(false); }}>
       <p>El estudiante deberá cambiar esta contraseña temporal al iniciar sesión. Se mostrará una sola vez.</p>

@@ -61,6 +61,14 @@ describe('Contrato HTTP publicado en OpenAPI (ADR-008, CA-U07)', () => {
     expect(alta?.responses?.['400']?.description).toContain('condición se deriva del ciclo');
   });
 
+  it('documenta el rechazo de la ruta heredada de cambio manual de condición', () => {
+    const operacion = especificacionOpenApi.paths['/api/usuarios/estudiantes/{id}/condicion']?.patch;
+    expect(operacion?.deprecated).toBe(true);
+    expect(Object.hasOwn(operacion ?? {}, 'requestBody')).toBe(false);
+    expect(operacion?.responses).toHaveProperty('409');
+    expect(operacion?.responses?.['409']?.description).toContain('no se aplicó ningún cambio');
+  });
+
   it('documenta el alcance docente compartido, vínculo por sede y curso solo AG', () => {
     const alta = especificacionOpenApi.paths['/api/usuarios/docentes']?.post;
     expect(alta?.description).toContain('AS también puede crearla');

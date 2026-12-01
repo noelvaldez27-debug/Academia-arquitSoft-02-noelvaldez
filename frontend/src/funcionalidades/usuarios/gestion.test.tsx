@@ -68,15 +68,10 @@ it('consulta historial vacío y muestra una sola vez el secreto tras confirmar i
   await usuario.click(within(historial).getByRole('button', { name: 'Cerrar Historial de credenciales de Estudiante Sintético' }));
   expect(abrirHistorial).toHaveFocus();
 
-  const selectorCondicion = within(detalle).getByLabelText('Condición académica');
-  await usuario.selectOptions(selectorCondicion, 'LIBRE');
-  expect(selectorCondicion).toHaveValue('LIBRE');
-  await usuario.click(within(detalle).getByRole('button', { name: 'Guardar condición' }));
-  const confirmarCambio = screen.getByRole('dialog', { name: 'Confirmar cambio de condición' });
-  await usuario.click(within(confirmarCambio).getByRole('button', { name: 'Confirmar cambio' }));
-  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/estudiantes/21/condicion', {
-    method: 'PATCH', datos: { condicion: 'LIBRE' },
-  });
+  expect(within(detalle).queryByLabelText('Condición académica')).not.toBeInTheDocument();
+  expect(within(detalle).queryByRole('button', { name: 'Guardar condición' })).not.toBeInTheDocument();
+  expect(within(detalle).getByText('Condición académica: MATRICULADO')).toBeVisible();
+  expect(solicitar).not.toHaveBeenCalledWith('/api/usuarios/estudiantes/21/condicion', expect.anything());
 
   await usuario.click(within(detalle).getByRole('button', { name: 'Restablecer contraseña' }));
   const dialogo = screen.getByRole('dialog', { name: 'Restablecer contraseña de Estudiante Sintético' });

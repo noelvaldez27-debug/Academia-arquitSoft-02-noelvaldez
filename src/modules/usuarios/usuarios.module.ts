@@ -218,11 +218,12 @@ export class UsuariosModule {
     const entregas = new PostgresEntregaCredenciales(config.pool, provisionales);
     this.router.use(crearRutasEntregaCredenciales(this.middlewareAutenticacion, entregas.descargar.bind(entregas)));
     this.router.use(crearRutasArchivado(this.middlewareAutenticacion, archivado?.ejecutar.bind(archivado)));
-    const cambiarCondicion = new CambiarCondicionUseCase((id, condicion, sede) =>
-      usuarioRepo.cambiarCondicion(id, condicion, sede));
+    const cambiarCondicion = new CambiarCondicionUseCase();
     this.router.patch('/estudiantes/:id/condicion', this.middlewareAutenticacion.autenticar, async (req, res) => {
-      const estado = await cambiarCondicion.ejecutar(req.usuario, String(req.params.id), req.body?.condicion);
-      res.sendStatus(estado);
+      const estado = cambiarCondicion.ejecutar(req.usuario);
+      res.status(estado).json({ error: estado === 409
+        ? 'La condición académica se deriva de la membresía del ciclo y no admite cambios manuales.'
+        : 'Operación no autorizada.' });
     });
     const cargas = new PostgresCargaMasivaRepository(config.pool);
     this.router.use(crearRutasCargaMasiva(

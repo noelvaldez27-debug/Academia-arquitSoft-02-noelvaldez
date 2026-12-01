@@ -1,5 +1,4 @@
 import { Pool } from 'pg';
-import type { CondicionPostulante } from '../dominio/usuario';
 import type { EmisionProvisional } from '../dominio/emision-provisional';
 import {
   Usuario,
@@ -41,15 +40,6 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
          AND NOT EXISTS (
            SELECT 1 FROM auditoria_postulantes WHERE postulante_id = $1 AND operacion = 'ARCHIVADO'
          )`, [id, version],
-    );
-    return rowCount === 1;
-  }
-
-  async cambiarCondicion(id: string, condicion: CondicionPostulante, sedeId: string | null): Promise<boolean> {
-    const { rowCount } = await this.pool.query(
-      `UPDATE usuarios SET condicion = $2, actualizado_en = CURRENT_TIMESTAMP
-       WHERE id = $1 AND rol = 'POSTULANTE' AND ($3::integer IS NULL OR sede_id = $3)`,
-      [id, condicion, sedeId],
     );
     return rowCount === 1;
   }

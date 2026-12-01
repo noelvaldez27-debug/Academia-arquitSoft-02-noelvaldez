@@ -513,3 +513,8 @@ Estas son observaciones manuales aún no corregidas ni verificadas por automatiz
 Implementada la presentación compacta y adaptable del detalle sin cambiar sus agregados. La ruta AG usa Usuarios existente y pasa rol/ciclo/sede; el servidor recibe los filtros al abrir el padrón. AS no ve selector de sede ni distribución redundante de una sola sede. La ventana del ciclo mantiene cierre/acción accesibles y limita el scroll al cuerpo; el cambio es optativo en `Ventana` para no alterar otras ventanas.
 
 Validación real local: `gestion.test.tsx` 9/9 y compilación TypeScript/Vite aprobadas. No se ejecutaron E2E, integración PostgreSQL ni validación manual. Se conserva pendiente AC06 humana. Próxima tarea: Usuarios 54.
+
+### Usuarios 54 — condición académica de solo lectura
+Se corrigió una mutación real: el endpoint heredado actualizaba `usuarios.condicion` directamente. La UI ya no ofrece ese control, el caso de uso ahora rechaza la solicitud sin un puerto de escritura y el repositorio ya no implementa el UPDATE. OpenAPI mantiene el path deprecated y describe el 409 seguro. La condición registrada y los snapshots se conservan; el vínculo al ciclo sigue siendo el origen de la matrícula.
+
+Pruebas reales: caso de uso 1/1; OpenAPI dirigido 1/1 (33 filtradas); Jest de gestión 9/9; builds backend/frontend aprobados. Suite HTTP de rutas no disponible por `connect EACCES 127.0.0.1`; validación manual queda pendiente. Se cierra task54, AC06 continúa abierto. Siguiente paso: task55.
