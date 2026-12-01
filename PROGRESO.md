@@ -416,3 +416,8 @@ Las 36 volúmenes nombrados de esos proyectos y el volumen anónimo de Redis Cac
 
 ## Registro de observaciones manuales posteriores
 Se añadieron HU30–HU32, RF35–RF38, CA-U27–U30 y tareas nuevas sin alterar el historial completado. La evidencia de las 12 observaciones es de pruebas manuales reportadas por el usuario; no se consideran aún corregidas. Pendientes de implementación: diálogo/navegación de ciclo, condición de solo lectura y ruta de padrón; filtros/tabla/vínculos y alta docente multisedes; alcance de docente en Separatas, Ranking y Analítica. AC03 (capacidad) y AC06 (usabilidad humana) continúan pendientes. No se ejecutaron pruebas ni se modificaron datos o servicios en esta etapa documental.
+
+### Implementación de Usuarios 53 · ciclo y padrón
+La navegación AG desde detalle ahora usa la ruta existente `/panel/general/usuarios`, indica `rol=POSTULANTE` y conserva `cicloId`/`sedeId`; AS conserva su pantalla y alcance. El padrón usa esos parámetros en su consulta paginada. El detalle de ciclo presenta tablas compactas y oculta la distribución por sede cuando el resultado está limitado a una sola sede. La ventana usa cabecera y cierre visibles, cuerpo desplazable y acción inferior fija; las demás ventanas conservan su scroll previo.
+
+Evidencia de esta sesión: `frontend/src/funcionalidades/usuarios/gestion.test.tsx` 9/9 aprobadas y `npm run build` (TypeScript/Vite) aprobado. Sin E2E, PostgreSQL ni validación manual en esta tarea. La tarea 53 queda completa; siguiente paso: tarea 54, condición académica solo de lectura y rechazo backend de mutación manual.

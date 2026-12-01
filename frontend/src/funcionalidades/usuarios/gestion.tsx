@@ -237,7 +237,8 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
     if (!detalleCiclo) return;
     const query = new URLSearchParams({ cicloId: detalleCiclo.id });
     if (general && sedeDetalleCiclo) query.set('sedeId', sedeDetalleCiclo);
-    navegar?.('/panel/' + (sesion?.perfil ?? 'sede') + '/estudiantes?' + query);
+    if (general) query.set('rol', 'POSTULANTE');
+    navegar?.((general ? '/panel/general/usuarios' : '/panel/sede/estudiantes') + '?' + query);
     cerrarDetalleCiclo();
   }
 
@@ -472,7 +473,8 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
           }}>Cerrar ciclo</Boton>}
         </div>
       </li>)}</ul> : <Estado>No hay ciclos registrados.</Estado>)}
-    <Ventana abierta={Boolean(detalleCicloId)} titulo="Detalle del ciclo académico" cerrar={cerrarDetalleCiclo}>
+    <Ventana abierta={Boolean(detalleCicloId)} titulo="Detalle del ciclo académico" cerrar={cerrarDetalleCiclo} cuerpoDesplazable
+      pie={navegar && detalleCiclo ? <Boton onClick={irAlPadronDelCiclo}>Abrir padrón de estudiantes</Boton> : undefined}>
       {detalleCicloId && <div className="grid gap-4">
         {cargandoDetalleCiclo && <Estado tipo="carga">Consultando métricas del ciclo…</Estado>}
         {errorDetalleCiclo && <Estado tipo="error">{errorDetalleCiclo}</Estado>}
@@ -487,17 +489,13 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
               <div className="rounded-lg bg-slate-100 p-3"><dt className="font-semibold">Archivados en este ciclo</dt><dd>{detalleCiclo.matricula.archivados}</dd></div>
             </dl>
           </section>
-          <section aria-labelledby="distribucion-sede-titulo" className="grid gap-2">
+          {(general && !sedeDetalleCiclo && detalleCiclo.porSede.length > 1) && <section aria-labelledby="distribucion-sede-titulo" className="grid gap-2">
             <h3 id="distribucion-sede-titulo" className="font-semibold">Distribución por sede</h3>
-            {detalleCiclo.porSede.length ? <ul className="grid gap-2">{detalleCiclo.porSede.map(item => <li key={item.sedeId} className="rounded border border-slate-200 p-3">
-              <strong>{item.sedeNombre}</strong> · {item.total} matrículas · {item.activos} activas · {item.archivados} archivadas
-            </li>)}</ul> : <p>Sin matrículas en este alcance.</p>}
-          </section>
+            {detalleCiclo.porSede.length ? <div className="overflow-x-auto"><table className="w-full border-collapse text-left text-sm"><thead><tr><th scope="col" className="border-b p-2">Sede</th><th scope="col" className="border-b p-2">Matrículas</th><th scope="col" className="border-b p-2">Activas</th><th scope="col" className="border-b p-2">Archivadas</th></tr></thead><tbody>{detalleCiclo.porSede.map(item => <tr key={item.sedeId}><th scope="row" className="border-b p-2 font-medium">{item.sedeNombre}</th><td className="border-b p-2">{item.total}</td><td className="border-b p-2">{item.activos}</td><td className="border-b p-2">{item.archivados}</td></tr>)}</tbody></table></div> : <p>Sin matrículas en este alcance.</p>}
+          </section>}
           <section aria-labelledby="distribucion-carrera-titulo" className="grid gap-2">
             <h3 id="distribucion-carrera-titulo" className="font-semibold">Distribución por carrera</h3>
-            {detalleCiclo.porCarrera.length ? <ul className="grid gap-2">{detalleCiclo.porCarrera.map(item => <li key={item.carrera} className="rounded border border-slate-200 p-3">
-              <strong>{item.carrera}</strong> · {item.total} matrículas · {item.activos} activas · {item.archivados} archivadas
-            </li>)}</ul> : <p>Sin matrículas en este alcance.</p>}
+            {detalleCiclo.porCarrera.length ? <div className="overflow-x-auto"><table className="w-full border-collapse text-left text-sm"><thead><tr><th scope="col" className="border-b p-2">Carrera</th><th scope="col" className="border-b p-2">Matrículas</th><th scope="col" className="border-b p-2">Activas</th><th scope="col" className="border-b p-2">Archivadas</th></tr></thead><tbody>{detalleCiclo.porCarrera.map(item => <tr key={item.carrera}><th scope="row" className="border-b p-2 font-medium">{item.carrera}</th><td className="border-b p-2">{item.total}</td><td className="border-b p-2">{item.activos}</td><td className="border-b p-2">{item.archivados}</td></tr>)}</tbody></table></div> : <p>Sin matrículas en este alcance.</p>}
           </section>
           <details className="rounded border border-slate-200 p-3">
             <summary className="cursor-pointer font-semibold">Cómo se calculan las métricas</summary>
@@ -508,10 +506,6 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
               <li>La distribución por carrera y sede cuenta las membresías del ciclo sin duplicarlas por eventos de auditoría.</li>
             </ul>
           </details>
-          <div className="flex flex-wrap gap-2">
-            {navegar && <Boton onClick={irAlPadronDelCiclo}>Abrir padrón de estudiantes</Boton>}
-            <Boton className="boton-secundario" onClick={cerrarDetalleCiclo}>Cerrar detalle</Boton>
-          </div>
         </>}
       </div>}
     </Ventana>

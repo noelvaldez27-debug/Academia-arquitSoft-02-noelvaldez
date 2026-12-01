@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { usarSesion } from '../../app/sesion';
 import { GestionUsuarios } from './gestion';
@@ -298,14 +298,20 @@ it('muestra detalle accesible de ciclo, filtra por sede y navega al padrón con 
   const dialogo = await screen.findByRole('dialog', { name: 'Detalle del ciclo académico' });
   expect(within(dialogo).getByText('Ciclo de prueba')).toBeVisible();
   expect(within(dialogo).getByText('8', { selector: 'dd' })).toBeVisible();
+  expect(within(dialogo).getAllByRole('table')).toHaveLength(2);
+  expect(within(dialogo).getByRole('row', { name: 'Hana 5 3 1' })).toBeVisible();
+  expect(within(dialogo).getByRole('row', { name: 'MEDICINA 8 5 2' })).toBeVisible();
+  expect(within(dialogo).getByText('Cómo se calculan las métricas').closest('details')).not.toHaveAttribute('open');
+  expect(within(dialogo).queryByRole('button', { name: 'Cerrar detalle' })).not.toBeInTheDocument();
+  expect(within(dialogo).getByRole('button', { name: 'Abrir padrón de estudiantes' }).parentElement).toHaveClass('sticky');
+  expect(dialogo.querySelector('.overflow-y-auto')).toBeInTheDocument();
   await usuario.click(within(dialogo).getByText('Cómo se calculan las métricas'));
   expect(within(dialogo).getByText(/Matrículas históricas cuenta una vez cada estudiante/)).toBeVisible();
-  expect(within(dialogo).getAllByRole('listitem').some(item => item.textContent?.includes('Hana') && item.textContent.includes('5 matrículas · 3 activas · 1 archivadas'))).toBe(true);
-  expect(within(dialogo).getAllByRole('listitem').some(item => item.textContent?.includes('MEDICINA') && item.textContent.includes('8 matrículas · 5 activas · 2 archivadas'))).toBe(true);
   await usuario.selectOptions(within(dialogo).getByLabelText('Sede para consultar'), '3');
-  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/ciclos/' + cicloSintetico.id + '/detalle?sedeId=3', expect.anything());
+  await waitFor(() => expect(solicitar).toHaveBeenCalledWith('/api/usuarios/ciclos/' + cicloSintetico.id + '/detalle?sedeId=3', expect.anything()));
+  expect(within(dialogo).queryByRole('heading', { name: 'Distribución por sede' })).not.toBeInTheDocument();
   await usuario.click(within(dialogo).getByRole('button', { name: 'Abrir padrón de estudiantes' }));
-  expect(navegar).toHaveBeenCalledWith('/panel/general/estudiantes?cicloId=' + cicloSintetico.id + '&sedeId=3');
+  expect(navegar).toHaveBeenCalledWith('/panel/general/usuarios?cicloId=' + cicloSintetico.id + '&sedeId=3&rol=POSTULANTE');
   expect(screen.queryByRole('dialog', { name: 'Detalle del ciclo académico' })).not.toBeInTheDocument();
 });
 
@@ -332,7 +338,27 @@ it('limita el detalle de ciclos al administrador de sede y oculta las mutaciones
   await usuario.click(screen.getByRole('button', { name: 'Ver detalle del ciclo' }));
   const dialogo = await screen.findByRole('dialog', { name: 'Detalle del ciclo académico' });
   expect(within(dialogo).queryByLabelText('Sede para consultar')).not.toBeInTheDocument();
+  expect(within(dialogo).queryByRole('heading', { name: 'Distribución por sede' })).not.toBeInTheDocument();
+  expect(within(dialogo).getAllByRole('table')).toHaveLength(1);
   expect(solicitar).toHaveBeenCalledWith('/api/usuarios/ciclos/' + cicloSintetico.id + '/detalle', expect.anything());
   await usuario.click(within(dialogo).getByRole('button', { name: 'Abrir padrón de estudiantes' }));
   expect(navegar).toHaveBeenCalledWith('/panel/sede/estudiantes?cicloId=' + cicloSintetico.id);
+});
+
+it('aplica ciclo y sede recibidos al abrir Usuarios como administrador general', async () => {
+  jest.mocked(usarSesion).mockReturnValue({
+    solicitar, sesion: { id: '9', sedeId: null, perfil: 'general', nombre: 'Administración general sintética', token: 'token', cambioInicial: false, vence: Date.now() + 60_000 },
+    vencida: false, aviso: '', salir: jest.fn(), completarCambio: jest.fn(), ingresar: jest.fn(), configurarSalida: jest.fn(),
+  });
+  const rutaAnterior = window.location.href;
+  window.history.replaceState({}, '', '/panel/general/usuarios?cicloId=' + cicloSintetico.id + '&sedeId=3&rol=POSTULANTE');
+  try {
+    render(<GestionUsuarios seccion="usuarios" />);
+    await waitFor(() => expect(solicitar).toHaveBeenCalledWith(
+      '/api/usuarios?rol=POSTULANTE&pagina=1&limite=15&sedeId=3&cicloId=' + cicloSintetico.id, expect.anything(),
+    ));
+  } finally {
+    const ruta = new URL(rutaAnterior);
+    window.history.replaceState({}, '', ruta.pathname + ruta.search);
+  }
 });

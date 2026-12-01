@@ -38,8 +38,9 @@ export function Estado({ tipo = 'info', children }: { tipo?: 'info' | 'error' | 
   return <p className={`estado estado-${tipo}`} role={tipo === 'error' ? 'alert' : 'status'}>{children}</p>;
 }
 
-export function Ventana({ abierta, titulo, cerrar, children, clase = '' }: {
+export function Ventana({ abierta, titulo, cerrar, children, clase = '', cuerpoDesplazable = false, pie }: {
   abierta: boolean; titulo: string; cerrar: () => void; children: ReactNode; clase?: string;
+  cuerpoDesplazable?: boolean; pie?: ReactNode;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const focoAnterior = useRef<HTMLElement | null>(null);
@@ -61,8 +62,12 @@ export function Ventana({ abierta, titulo, cerrar, children, clase = '' }: {
   }, [abierta]);
   return <dialog ref={dialogo} aria-label={titulo} onCancel={evento => { evento.preventDefault(); cierre.current(); }}
     onClose={() => { cierre.current(); }}
-    className={`m-auto max-h-[min(90dvh,48rem)] w-[min(96vw,48rem)] overflow-y-auto rounded-xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/50 ${clase}`}>
-    <div className="grid gap-4 p-5"><header className="flex items-start justify-between gap-4"><h2 className="text-lg font-bold">{titulo}</h2>
-      <button type="button" className="boton boton-secundario" onClick={() => cierre.current()} aria-label={`Cerrar ${titulo}`}>Cerrar</button></header>{children}</div>
+    className={`m-auto max-h-[min(90dvh,48rem)] w-[min(96vw,48rem)] ${cuerpoDesplazable ? 'overflow-hidden' : 'overflow-y-auto'} rounded-xl border border-slate-200 bg-white p-0 shadow-2xl backdrop:bg-slate-950/50 ${clase}`}>
+    <div className={cuerpoDesplazable ? 'flex max-h-[min(90dvh,48rem)] min-h-0 flex-col' : 'grid gap-4 p-5'}>
+      <header className={cuerpoDesplazable ? 'sticky top-0 z-10 flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 bg-white p-5' : 'flex items-start justify-between gap-4'}><h2 className="text-lg font-bold">{titulo}</h2>
+        <button type="button" className="boton boton-secundario" onClick={() => cierre.current()} aria-label={`Cerrar ${titulo}`}>Cerrar</button></header>
+      {cuerpoDesplazable ? <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">{children}</div> : children}
+      {pie && <footer className={cuerpoDesplazable ? 'sticky bottom-0 z-10 shrink-0 border-t border-slate-200 bg-white p-4' : ''}>{pie}</footer>}
+    </div>
   </dialog>;
 }

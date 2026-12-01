@@ -128,7 +128,8 @@ Validación E2E final confirmada: 4/4 focalizadas en 12.1 s; Playwright completo
   - [x] El antecedente `connect EACCES 127.0.0.1` queda como limitación histórica de este sandbox, no como validación pendiente. Pruebas manuales reales quedan para el usuario. No se tocó PostgreSQL operativo, Docker ni `.env`.
 
 ## Adenda de tareas por observaciones manuales (implementación pendiente)
-- [ ] 53. Simplificar diálogo y navegación del detalle de ciclos con agregados compactos, acciones fijas y filtros efectivos por perfil. CA-U27, RF35.
+- [x] 53. Simplificar diálogo y navegación del detalle de ciclos con agregados compactos, acciones fijas y filtros efectivos por perfil. CA-U27, RF35.
+  - [x] Evidencia: `gestion.test.tsx` 9/9 y build frontend TypeScript/Vite aprobados. Se verificaron tablas de sede/carrera, métricas y explicación contraída, distribución redundante oculta en vista de una sede, acción inferior, ruta `/panel/general/usuarios` y consulta del padrón con `cicloId`/`sedeId`; la consulta AS conserva el alcance obligatorio. Sin PostgreSQL, E2E ni prueba manual en esta tarea.
 - [ ] 54. Retirar cualquier mutación manual de condición académica en presentación, aplicación y OpenAPI; probar que matrícula deriva de ciclo y que los snapshots históricos permanecen. CA-U28, RF33.
 - [ ] 55. Completar filtros/tabla de docentes y corregir el cliente de vínculo para usar el endpoint OpenAPI existente, sin rutas redundantes. CA-U29, RF36.
 - [ ] 56. Requerir selección de una o más sedes en alta AG, persistir cuenta/vínculos de forma atómica y preservar reglas DNI/curso/AS; presentar errores seguros dentro del diálogo. CA-U30, RF37.
