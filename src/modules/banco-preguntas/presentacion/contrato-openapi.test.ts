@@ -44,6 +44,7 @@ test('CA-BP06 el Swagger servido documenta todas las operaciones reales de Banco
   await request(app).post(prefijo + '/simulacros/prueba/publicar').expect(401);
   await request(app).get(prefijo + '/mi-curso/sedes').expect(401);
   await request(app).get(prefijo + '/mi-curso/simulacros?sedeId=4').expect(401);
+  await request(app).get(prefijo + '/simulacros/prueba/cuadernillo.pdf').expect(401);
   expect(pool.query).not.toHaveBeenCalled();
 });
 

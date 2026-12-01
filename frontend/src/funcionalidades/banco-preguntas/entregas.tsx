@@ -112,6 +112,13 @@ export function GestionEntregas() {
     }, 'Documento original descargado.');
   }
 
+  async function descargarCuadernillo() {
+    await operar(async () => {
+      const blob = await solicitar<Blob>(banco + `/simulacros/${encodeURIComponent(simulacroId)}/cuadernillo.pdf`, { formato: 'archivo' });
+      descargar(blob, 'cuadernillo.pdf');
+    }, 'Cuadernillo descargado.');
+  }
+
   async function validar(propuesta: Propuesta, evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     const clave = String(new FormData(evento.currentTarget).get('correcta') ?? '');
@@ -163,6 +170,8 @@ export function GestionEntregas() {
       {opcionesAdmin?.error && <Estado tipo="error">No se pudieron consultar los simulacros disponibles.</Estado>}
       <Selector nombre="simulacroAdministrador" etiqueta="Simulacro" vacio="Selecciona un simulacro de tu alcance"
         valor={simulacroId} opciones={opcionesSimulacro} onChange={valor => { elegirSimulacro(valor); elegirCurso(''); }} />
+      {simulacroId && <Boton type="button" className="boton-secundario w-fit" disabled={ocupado}
+        onClick={() => void descargarCuadernillo()}>Descargar cuadernillo PDF</Boton>}
       {simulacroId && <Selector nombre="cursoBanco" etiqueta="Curso" vacio="Selecciona un curso"
         valor={cursoId} opciones={opcionesCurso} onChange={elegirCurso} />}
       {cursosAdmin?.error && <Estado tipo="error">No se pudo cargar el catálogo de cursos.</Estado>}

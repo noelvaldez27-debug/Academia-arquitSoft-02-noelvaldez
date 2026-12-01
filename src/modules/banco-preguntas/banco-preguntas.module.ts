@@ -27,6 +27,10 @@ import { PostgresEntregaPreguntasRepository } from './infraestructura/postgres-e
 import { SubirEntregaPreguntasUseCase } from './aplicacion/subir-entrega-preguntas.use-case';
 import { GestionarEntregasPreguntasUseCase } from './aplicacion/gestionar-entregas-preguntas.use-case';
 import { crearRutasEntregas } from './presentacion/entregas.routes';
+import { PostgresCuadernilloRepository } from './infraestructura/postgres-cuadernillo-repository';
+import { PdfKitGeneradorCuadernillo } from './infraestructura/pdfkit-generador-cuadernillo';
+import { DescargarCuadernilloUseCase } from './aplicacion/descargar-cuadernillo.use-case';
+import { crearRutasCuadernillo } from './presentacion/cuadernillo.routes';
 
 export class BancoPreguntasModule {
   readonly rutas;
@@ -107,6 +111,9 @@ export class BancoPreguntasModule {
       new SubirEntregaPreguntasUseCase(consultaUsuarios, entregas, almacen, randomUUID, maxBytes),
       new GestionarEntregasPreguntasUseCase(entregas, randomUUID, titularVigente, sedesTitulares, cursoPrincipal), maxBytes, auth, almacen,
     ));
+    this.rutas.use(crearRutasCuadernillo(new DescargarCuadernilloUseCase(
+      new PostgresCuadernilloRepository(pool), new PdfKitGeneradorCuadernillo(),
+    ), auth));
   }
 
   consultasVersionadas(transaccion: Pick<Pool, 'query'>,

@@ -238,4 +238,13 @@ export const rutasOpenApiBanco = {
   '/api/banco-preguntas/simulacros/{simulacroId}/publicar': {
     post: operacionBanco('Publicar una selección completa y congelar su versión como administrador', 200, ['simulacroId']),
   },
+  '/api/banco-preguntas/simulacros/{simulacroId}/cuadernillo.pdf': {
+    get: { ...operacionBanco('Descargar el cuadernillo por sede sin claves ni soluciones', 200, ['simulacroId']),
+      responses: {
+        200: { description: 'Cuadernillo de preguntas', content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } },
+        400: { description: 'Solicitud inválida' }, 401: { description: 'Sesión inválida o ausente' },
+        403: { description: 'Permiso insuficiente' }, 404: { description: 'Simulacro no encontrado' },
+        409: { description: 'El simulacro aún no tiene preguntas seleccionadas' }, 500: { description: 'Error interno' },
+      } },
+  },
 };

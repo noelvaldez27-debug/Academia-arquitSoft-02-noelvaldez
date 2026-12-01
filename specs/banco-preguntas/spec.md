@@ -126,3 +126,11 @@ La interfaz de entregas ofrece al docente únicamente sedes con vínculo titular
 Rutas de apoyo reflejadas en OpenAPI: GET /mi-curso/sedes, GET /mi-curso/simulacros?sedeId=... y GET /entregas/{id}/archivo. La descarga del original revalida el alcance y no serializa la ruta almacenada al cliente. Las opciones administrativas incluyen sedeId para filtrar; las opciones de selección no exponen claves.
 
 Evidencia de task27: backend focalizado 19/19 en 3 suites; contrato HTTP/OpenAPI 2/2; frontend 2/2; compilaciones backend y frontend aprobadas. Datos sintéticos y API simulada. Sin PostgreSQL real, Playwright ni validación manual; migraciones 029–032 no aplicadas a la base operativa. Task28 (cuadernillo PDF) y task29 (validación agrupada) siguen abiertas.
+
+### Banco task28 - cuadernillo PDF (implementación parcial)
+
+Se incorporó el puerto GeneradorCuadernillo, la consulta transaccional del alcance desde PostgreSQL, la selección vigente antes de publicar y el snapshot congelado después; el repositorio proyecta preguntas/alternativas sin correcta, y AG/AS reciben una descarga application/pdf con Cache-Control: no-store. La UI permite solicitarla para el simulacro seleccionado. OpenAPI registra la respuesta binaria.
+
+Evidencias reales: Jest de aplicación/repositorio/PDFKit 8/8 en 3 suites; contrato HTTP/OpenAPI 2/2; frontend de entregas y descarga 2/2; builds backend y frontend aprobados. No se hizo integración PostgreSQL real, Playwright, prueba manual ni aplicación de migraciones. La instalación de PDFKit reportó 21 vulnerabilidades en el árbol resultante y avisos de paquetes deprecados; no se ejecutó npm audit fix.
+
+Task28 permanece abierta: el modelo versiones_pregunta_banco.contenido no almacena adjuntos/referencias visuales por pregunta y el original puede contener claves o soluciones. No es seguro anexar el documento fuente entero al cuadernillo. La representación de imágenes/formato visual requiere ampliar el flujo de extracción/revisión y se documenta como brecha, no como funcionalidad aprobada. Task29 conserva pendientes la integración PostgreSQL aislada, regresión/E2E focalizadas y registro de migraciones no aplicadas.

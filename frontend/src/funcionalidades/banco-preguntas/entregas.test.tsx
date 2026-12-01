@@ -24,11 +24,15 @@ beforeEach(() => {
   idsSeleccionados = [];
   solicitar.mockReset();
   window.confirm = jest.fn(() => true);
+  URL.createObjectURL = jest.fn(() => 'blob:cuadernillo-sintetico');
+  URL.revokeObjectURL = jest.fn();
+  HTMLAnchorElement.prototype.click = jest.fn();
   solicitar.mockImplementation(async (ruta: string, opciones?: { method?: string; datos?: unknown }) => {
     if (ruta === '/api/banco-preguntas/mi-curso') return { id: 'algebra', nombre: 'Álgebra' };
     if (ruta === '/api/banco-preguntas/mi-curso/sedes') return [{ id: '4', nombre: 'Sede sintética' }];
     if (ruta === '/api/banco-preguntas/mi-curso/simulacros?sedeId=4') return [sim];
     if (ruta === '/api/banco-preguntas/simulacros/opciones?pagina=1&limite=100') return { datos: [sim], pagina: 1, hayMas: false };
+    if (ruta === '/api/banco-preguntas/simulacros/simulacro-sintetico/cuadernillo.pdf') return new Blob(['%PDF-sintetico']);
     if (ruta === '/api/banco-preguntas/cursos?pagina=1&limite=100') return { datos: [{ id: 'algebra', nombre: 'Álgebra' }], pagina: 1, hayMas: false };
     if (ruta === '/api/banco-preguntas/simulacros/simulacro-sintetico/cursos/algebra/candidatas') return {
       cantidad: 1, seleccion: idsSeleccionados.map(preguntaId => ({ preguntaId })), preguntas: [pregunta],
@@ -84,6 +88,10 @@ it('administrador de sede configura el cupo, selecciona exactamente una candidat
   render(<GestionEntregas />);
   await screen.findByRole('option', { name: /Primer simulacro/ });
   await user.selectOptions(await screen.findByLabelText('Simulacro'), sim.id);
+  await user.click(screen.getByRole('button', { name: 'Descargar cuadernillo PDF' }));
+  await waitFor(() => expect(solicitar).toHaveBeenCalledWith(
+    '/api/banco-preguntas/simulacros/simulacro-sintetico/cuadernillo.pdf', { formato: 'archivo' },
+  ));
   await screen.findByRole('option', { name: 'Álgebra' });
   await user.selectOptions(await screen.findByLabelText('Curso'), 'algebra');
   expect(await screen.findByText('¿Cuánto es 2 + 2?')).toBeVisible();
