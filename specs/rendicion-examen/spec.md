@@ -46,19 +46,23 @@ GET /api/v1/examenes/simulacros enumera intentos propios y simulacros nuevos cuy
 
 La opción del postulante incorporará el nombre guardado en Banco al listado ya filtrado por padrón e intentos propios. La consulta sigue utilizando el ID interno y conserva la elegibilidad, reanudación y fechas existentes; no consulta las tablas de Banco directamente.
 
-## Revisión de análisis: programación de simulacros por sede · RF43
+## Revisión aprobada de análisis: programación de simulacros por sede · RF43
 
-Se propone que cada configuración pertenezca a una sede e incluya curso/cantidad, responsables, plazo de entrega y ventanas de inicio/fin. Solo estudiantes habilitados de esa sede verían la prueba. El servidor sigue siendo autoridad para disponibilidad. Deben preservarse intento único, respuestas sincronizadas idempotentes, recuperación offline, cierre y versión común congelada. No asumir que la duración vigente basta para cubrir una ventana: la regla de inicio tardío/tiempo restante está pendiente. El flujo actual de publicación se adaptará después de acordar qué entregas permiten publicar y si se requiere que todas estén completas/validadas.
+Cada simulacro nuevo tiene una sede, ventana de inicio/fin, duración configurada, cantidades por curso y estado de publicación. AS administra únicamente su sede; AG conserva alcance global. Solo postulantes elegibles de la sede pueden iniciar. El servidor controla inicio y cierre. El plazo efectivo individual es el menor entre `inicio_del_intento + duración_configurada` y `fin_programado`; el ingreso tardío no extiende el fin. Si la ventana no abrió o ya terminó, no se crea ni expone un intento.
 
 - **CA-RE09 (aprobado):** la configuración y consulta aplican sede y curso en servidor; intentos de sedes distintas no comparten una misma prueba accidentalmente. La disponibilidad y fin efectivos obedecen a la ventana aprobada, y los invariantes CA-RE01–RE07 no cambian. El tiempo termina a la hora final; publicación requiere entrega completa y validada, y se mantienen ambas modalidades.
 
 ### CA-RE09 aprobado · ventana por sede, ingreso tardío y modalidad (RF43)
 
-La hora de inicio y fin pertenece al simulacro/sede y la autoridad temporal es el servidor. Quien ingresa tarde recibe únicamente el tiempo restante hasta la hora final; no hay extensión. Modalidades virtual e impresa se mantienen. Intento único, persistencia offline, sincronización idempotente, versión congelada, cierre automático, clave privada y puntuación permanecen inalterados. La publicación queda bloqueada hasta que Banco confirme todas las preguntas requeridas completas y validadas.
+La hora de inicio y fin pertenece al simulacro/sede y la autoridad temporal es el servidor. El vencimiento efectivo es `min(inicio_del_intento + duración_configurada, fin_programado)`; quien ingresa tarde recibe únicamente el tiempo restante hasta la hora final y no hay extensión. Modalidades virtual e impresa se mantienen sobre la misma versión congelada. Intento único, persistencia offline, sincronización idempotente, cierre automático, clave privada y puntuación permanecen inalterados. La publicación queda bloqueada hasta que Banco confirme todas las preguntas requeridas completas y validadas.
 
 ### Estado vigente de RF43 · análisis actualizado
 
-Se aprueba que cada simulacro pertenece a una sede y tiene ventanas controladas por servidor; solo estudiantes de la sede son elegibles. AS configura cantidades por curso y la publicación requiere que cada pregunta solicitada esté completa y validada. El ingreso tardío solo dispone del tiempo restante hasta la hora programada de finalización. Intento único, persistencia/idempotencia, recuperación, cierre, versión congelada y claves protegidas permanecen; modalidades virtual e impresa se conservan. En el diseño técnico se verifica duración frente a ventana. Los detalles de reemplazos/preguntas sobrantes se definen en Banco.
+Se aprueba que cada simulacro pertenece a una sede y tiene ventanas controladas por servidor; solo estudiantes elegibles de esa sede pueden iniciar. AS configura cantidades por curso y la publicación requiere que cada pregunta solicitada esté completa y validada. El vencimiento individual se limita al menor entre la duración desde el inicio y el fin programado. Intento único, persistencia/idempotencia, recuperación, cierre, versión congelada y claves protegidas permanecen; modalidades virtual e impresa se conservan. Los simulacros legados sin sede/ventana demostrable se preservan y no se habilitan por inferencia. Los detalles de reemplazos/preguntas sobrantes se definen en Banco.
+
+#### Diseño de persistencia e integración
+
+La programación se almacena en la configuración de simulacro propiedad de Banco, con inicio/fin `timestamptz`; la migración deja ventanas legadas nulas y no las publica automáticamente. Banco aplica alcance de escritura (AG global; AS solo su sede), cantidades/selección y congelamiento. Su puerto público proporciona a Rendición sede y ventana; Rendición no consulta tablas de Banco. Al iniciar, Rendición valida elegibilidad y ventana con reloj de servidor y persiste el vencimiento efectivo en el intento/snapshot. La programación queda inmutable desde que abre la ventana y los intentos iniciados conservan su vencimiento. Contratos de fecha usan ISO 8601.
 
 ### Adenda CA-RE02 · contenido visual de la versión congelada
 

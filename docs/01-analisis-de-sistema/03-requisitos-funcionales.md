@@ -102,13 +102,13 @@ Esta adenda revisa las reglas compartidas de Banco y configuración descritas an
 | RF40 | Administrar responsabilidades docentes por vínculo a sede: titular de teoría o seminarios/reforzamiento. Solo puede existir un titular activo por curso y sede; puede haber varios responsables de reforzamiento. El docente conserva una cuenta, DNI y curso principal únicos, con responsabilidades diferentes según sede. | HU29, HU34; CA-U31 |
 | RF41 | Mantener bancos de preguntas aislados lógicamente por sede, sin propagación automática entre Central, Hana y Urin. AG tiene alcance global; AS solo su sede; docentes solo el curso y sede autorizados por su vínculo y responsabilidad. El catálogo de 17 cursos sigue compartido. | HU34; CA-BP10 |
 | RF42 | Recibir documentos de preguntas para un simulacro/sede, procesarlos de manera asíncrona y mostrar estado real por curso/docente: pendiente, recibido, procesado, validado, incompleto o con error. La versión docente debe representar texto y elementos visuales de enunciado/alternativas (imágenes PNG/JPEG, fórmulas, tablas y diagramas). La extracción es una propuesta; el docente corrige los elementos no reconocidos y valida antes de incluirlos. La ruta es distinta de Separatas y generación desde material de estudio. | HU34; CA-BP11 |
-| RF43 | Configurar para cada simulacro una sede, nombre, cursos y cantidades, responsables, plazo de entrega, inicio y fin; programar/publicar según política que debe aprobarse. El servidor determina ventanas y elegibilidad; se conservan intento único, versión congelada, persistencia/sincronización idempotente, cierre automático y privacidad de claves. | HU35; CA-RE09 |
+| RF43 | Configurar para cada simulacro una sede, nombre, cursos y cantidades, responsables, plazo de entrega e inicio/fin programados. Publicar solo con todas las preguntas solicitadas completas y validadas. El servidor determina ventana y elegibilidad; el ingreso tardío solo recibe el tiempo hasta el fin programado. Se conservan intento único, versión congelada, persistencia/sincronización idempotente, cierre automático y privacidad de claves. | HU35; CA-RE09 |
 | RF44 | Generar un único cuadernillo imprimible por simulacro y sede, agrupado por curso y con numeración, cinco alternativas y sus elementos visuales versionados; nunca incluir claves, respuestas, documentos originales, soluciones ni explicaciones. El examen virtual consume el mismo contenido autorizado del snapshot congelado y tampoco recibe claves. AG puede consultar cualquier sede y AS solo la propia. | HU36; CA-BP12, CA-RE02 |
 | RF45 | Filtrar resultados, ranking, reportes y analítica por sede y simulacro autorizado, conservar historial y escala 0–1000, y no comparar puntajes de exámenes diferentes como si fueran el mismo. Los docentes se limitan a su curso, sedes y permisos vigentes. | HU37; CA-PR09, CA-RR07, CA-AE08 |
 
 No se asignará sede inventada a preguntas, entregas o simulacros históricos. Antes de una migración, se deberá clasificar procedencia con evidencia, conservar IDs, claves, snapshots e historial y dejar fuera de consultas por sede cualquier registro cuya propiedad no pueda determinarse hasta su resolución autorizada. La propuesta de tipo de vínculo docente-sede es un campo de asignación con restricción de un titular activo por (sede, curso); la migración de vínculos históricos necesita clasificación explícita y no puede inferir titulares.
 
-Las adendas RF40–RF45 y criterios asociados quedaron registrados en el historial de planificación; su estado vigente se aclara en la corrección siguiente. No asumir que todos los detalles de RF42–RF44 fueron aprobados.
+La nota anterior refleja el análisis previo a las aprobaciones explícitas siguientes y se conserva como historial. La frase que dejaba detalles de RF42–RF44 pendientes quedó sustituida por las decisiones registradas abajo.
 
 ### Registro histórico de resoluciones atribuidas a RF40–RF45 · sustituido abajo
 
@@ -122,11 +122,11 @@ RF44: se permite descargar el cuadernillo consolidado antes de la publicación, 
 
 Antes de publicar, el administrador puede reemplazar preguntas seleccionadas únicamente con preguntas validadas del mismo curso y sede. Modificar el contenido de una pregunta crea una versión nueva, que requiere validación docente; se conservan versiones anteriores, trazabilidad y preguntas históricas. La publicación congela la versión del simulacro. El docente puede entregar más preguntas que las requeridas; todas pasan por validación docente y el administrador selecciona explícitamente el número configurado. Las preguntas válidas sobrantes quedan disponibles solo en el banco de la sede de origen para futuros simulacros; no se agregan automáticamente ni se comparten entre sedes. No se permiten duplicados dentro del mismo simulacro ni superar la cantidad configurada.
 
-La migración conservará sin inferencia la sede de filas históricas ambiguas. Las reglas anteriores de RF40–45 se consideran aprobadas para análisis y SDD; las pruebas y contratos se incorporan en sus tareas, todavía no implementadas fuera del bloque Usuarios.
+La migración conservará sin inferencia la sede de filas históricas ambiguas. Las reglas RF40–45 están aprobadas; su implementación y validación se registran en tareas técnicas por módulo.
 
-### Reglas confirmadas y decisiones pendientes restantes
+### Reglas confirmadas y pendientes de implementación
 
-Esta corrección conserva las anotaciones previas como historial, pero reemplaza cualquier afirmación de que el usuario aprobó detalles que la solicitud actual lista como pendientes.
+Esta corrección conserva las anotaciones previas como historial y marca como vigente la aprobación explícita posterior de RF40–45.
 
 - **Confirmado:** responsabilidades docente por vínculo a sede (CA-U31/U32), titular/refuerzo y máximo un titular por curso/sede; banco lógicamente aislado por sede en PostgreSQL central, sin propagación automática y con catálogo compartido; AG supervisa globalmente sin seguimiento cotidiano; AS se limita a su sede, supervisa entregas y organiza/programa/publica simulacros; Central no recibe privilegios adicionales.
 - **RF42 aprobado:** solo titulares entregan preguntas para simulacros; refuerzo conserva Separatas/materiales y no entrega preguntas. Formatos iniciales Word y PDF, con imágenes, fórmulas y tablas. El docente proporciona las claves correctas y valida extracción; la IA no decide respuestas. No enviar documentos confidenciales a Gemini sin autorización; pruebas con simulación.
@@ -134,7 +134,7 @@ Esta corrección conserva las anotaciones previas como historial, pero reemplaza
 - **RF44 aprobado:** AG en su ámbito global y AS en su sede pueden descargar el cuadernillo consolidado, incluso antes de publicar. No contiene claves, respuestas correctas marcadas ni soluciones. Preguntas reutilizables en futuros simulacros de la misma sede.
 - **RF45 aprobado:** alcance por sede/simulacro, historia y escala 0–1000 preservadas, no comparar IDs distintos como el mismo examen y no asignar sedes arbitrariamente a datos históricos.
 
-RF40–RF45 y CA-U31/U32, CA-BP10–BP12, CA-RE09, CA-PR09, CA-RR07 y CA-AE08 quedan aprobados con las reglas explícitas anteriores. Solo quedan pendientes las reglas operativas específicas para reemplazos y preguntas sobrantes en Banco; no bloquean Usuarios. Esta confirmación autoriza continuar Usuarios, pero no implementar Banco ni Simulacros en este bloque.
+RF40–RF45 y CA-U31/U32, CA-BP10–BP12, CA-RE09, CA-PR09, CA-RR07 y CA-AE08 quedan aprobados. Las reglas de reemplazo y excedentes de Banco fueron aprobadas el 2026-12-01 y están especificadas en Banco 19; ya no son decisiones pendientes. Las tareas que quedan corresponden a implementación y validación, no a nuevas aprobaciones de negocio.
 
 ### Adenda de contenido visual aprobado por versión · Banco 28
 
