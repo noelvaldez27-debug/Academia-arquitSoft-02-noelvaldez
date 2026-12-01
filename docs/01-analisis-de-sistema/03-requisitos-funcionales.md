@@ -38,6 +38,10 @@
 | RF32 | El sistema debe compartir un catálogo idempotente de Álgebra, Anatomía, Aritmética, Biología, Cívica, Economía, Física, Geografía, Geometría, Historia del Perú, Historia Universal, Lenguaje, Literatura, Química, Razonamiento Matemático, Razonamiento Verbal y Trigonometría; solo el administrador general puede gestionarlo. |
 | RF33 | Una vinculación válida de estudiante a ciclo abierto establece la matrícula. Los registros individual y Excel, recuperaciones y vínculos existentes usan esta regla; nuevos registros no aceptan condición manual. Valores históricos explícitos se conservan y no se infieren en ciclos sin evidencia. |
 | RF34 | Un docente tiene una cuenta/DNI y exactamente un curso principal común a todas sus sedes vinculadas. El administrador de sede puede registrar la cuenta seleccionando el curso inicial oficial y gestiona solo el vínculo de su sede; solo el administrador general cambia posteriormente el curso o estado global y administra vínculos de cualquier sede. Reutilizar DNI no duplica cuenta ni credenciales y requiere curso coincidente. La separación de sede no borra historial ni credenciales. |
+| RF35 | El detalle de ciclo presentará métricas existentes y distribución compacta por sede/carrera sin duplicar información en la vista de una sede. Encabezado, cierre y acceso al padrón permanecerán accesibles mientras se desplaza el contenido. Abrir el padrón conservará los filtros efectivos: AG usa la pantalla existente de Usuarios/Estudiantes con ciclo y sede; AS usa su padrón limitado a su sede. |
+| RF36 | La gestión de docentes permitirá a AG buscar por nombre/DNI/correo y filtrar por sede, curso y estado; AS podrá buscar por esos datos y filtrar curso/estado sin seleccionar otras sedes. Filtros y orden estable por nombre/ID precederán a la paginación. Una cuenta aparecerá una sola vez. La tabla compacta mostrará solo datos resumidos autorizados; datos personales completos y acciones estarán en Detalles con controles según CA-U26. |
+| RF37 | El alta de docente por AG requerirá curso oficial único y una o más sedes elegidas; para AS la sede se deriva de la sesión. Validación de curso, DNI, permisos y vínculos se realizará también en backend y las escrituras iniciales serán atómicas. Un DNI existente se vincula solo si coincide el curso, sin duplicar cuenta, rotar credenciales ni crear vínculos repetidos. |
+| RF38 | El docente solo podrá operar separatas, desempeño y analítica para su curso principal y sus sedes vigentes. En Separatas y Desempeño, el curso se mostrará de solo lectura; los filtros de sede ofrecerán todas las sedes propias o una sede propia activa. Los simulacros se identificarán con nombres comprensibles, y temas/preguntas se limitarán al curso. Las API volverán a validar cada alcance. |
 
 ## Relación entre historias de usuario y requisitos funcionales
 
@@ -72,6 +76,9 @@
 | HU27 Derivar matrícula desde ciclo | RF01, RF21, RF22, RF33 |
 | HU28 Gestionar catálogo oficial | RF03, RF32 |
 | HU29 Gestionar docentes por sede y curso | RF19, RF20, RF23, RF24, RF34 |
+| HU30 Consultar ciclos y navegar al padrón | RF31, RF35 |
+| HU31 Gestionar docentes con filtros y alta multisedes | RF34, RF36, RF37 |
+| HU32 Consultar desempeño y separatas del curso asignado | RF34, RF38 |
 
 Las historias y requisitos HU25–HU29 / RF29–RF34 son adendas aprobadas en noviembre de 2026. Mantienen las decisiones previas como historial, pero sustituyen las reglas incompatibles de alcance docente, propiedad de ciclos y matrícula manual.
 ## Revisiones aprobadas para la etapa de validación del Sprint 2

@@ -22,3 +22,6 @@
 - [x] 15. Aplicar autorización por curso/sede al Banco y sus lecturas/escrituras docentes, conservar el banco compartido y actualizar OpenAPI/tests de integración. CA-BP08, RF34, RC15. Código y pruebas sintéticas verifican que solo un docente activo con curso y vínculo vigente obtiene acceso; sin vínculo o inactivo se deniega. `contrato-openapi.test.ts` aprobó 2/2 pruebas HTTP, incluyendo distinción de permisos AG/AS/docente y rutas protegidas; el fixture inyecta `ServicioConsultaUsuarios` y alcance activo. Build backend aprobado.
 
 Antes de la tarea que corresponda, registrar decisiones sobre el contrato de adjuntos, los extractores, la fiabilidad del consumidor y cualquier dependencia o variable de entorno nueva. No incluir claves o datos reales en las pruebas ni usar Gemini en CI.
+
+### Adenda por pruebas manuales (pendiente)
+- [ ] 16. Mostrar el curso único del docente como lectura en Separatas, ocultar selector general y rechazar en backend un curso manipulado, sin afectar la gestión del catálogo por AG. RF38, CA-BP08.

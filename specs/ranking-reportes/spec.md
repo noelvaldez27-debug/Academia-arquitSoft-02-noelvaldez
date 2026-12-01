@@ -74,3 +74,7 @@ Implementación task10/task52: la consulta vuelve a verificar el estado activo d
 ## Revisión aprobada de HU11
 
 Para simulacros nuevos, el padrón congelado al habilitar suministra el denominador por sede y carrera. Se conserva el significado de participación como intento iniciado. Si no existen inscritos, la tasa es null. Los datos legados sin padrón conservan los indicadores dependientes como no disponibles. La condición académica sigue disponible como dato y filtro histórico. Ver [CA-VS03](../validacion-sprint-2/spec.md).
+
+## Adenda aprobada · Desempeño docente simplificado
+
+El docente consulta únicamente su curso principal y sus sedes activas mediante el puerto público de Usuarios. El filtro permite consolidar todas las sedes propias o seleccionar una; nunca acepta una sede ajena. Simulacros se presentan por nombre y se filtran por autorización. Las agregaciones conservan las dimensiones históricas de curso/tema/pregunta y no recalculan clasificaciones con datos actuales.

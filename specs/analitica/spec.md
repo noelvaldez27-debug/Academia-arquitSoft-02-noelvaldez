@@ -77,3 +77,7 @@ La migración 015 incorpora el catálogo y verifica la asignación en la escritu
 - Banco de Preguntas posee el catálogo de temas y conserva el identificador y nombre con la pregunta congelada. Los cambios de nombre, clasificación o estado se mantienen separados de las versiones ya congeladas.
 - Rendición expone los cierres de intentos y su sede histórica mediante consultas por lote. Resultados expone páginas de calificaciones definitivas con filtro opcional por simulacro. Analítica usa los conteos ya calculados y conserva el puntaje original.
 - Los registros previos sin tema verificable contribuyen a las estadísticas por pregunta y curso cuando esos datos existen. Para los agregados por tema se muestran como no clasificados. Una sede histórica desconocida solo aparece en consultas sin filtro de sede y dentro de los permisos aplicables.
+
+## Adenda aprobada · interfaz de Analítica docente
+
+La vista docente muestra su curso principal como solo lectura, limita el filtro de sedes a sus vínculos vigentes y usa nombres comprensibles de simulacro. Las vistas por curso, tema y pregunta mantienen los snapshots y clasificaciones históricas; no se obtienen temas ni preguntas de otro curso. La UI simplifica entradas sin reemplazar controles de autorización del backend.

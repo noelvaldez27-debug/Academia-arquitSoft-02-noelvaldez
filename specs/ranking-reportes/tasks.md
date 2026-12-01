@@ -16,3 +16,6 @@
 - [x] 10. Limitar reportes docentes al único curso principal y sedes actualmente vinculadas; asegurar que desvinculación corte acceso futuro y snapshots históricos permanezcan intactos. Añadir pruebas de autorización y OpenAPI si cambia el contrato. RF34, RC15. También exige cuenta docente activa. Pruebas focalizadas incluidas en la regresión backend 65/65; build backend aprobado. HTTP local no verificable por `connect EACCES 127.0.0.1`.
 
 Regresión consolidada posterior: Jest backend completo aprobó 119 suites y 569 pruebas; incluye rutas HTTP. La arquitectura quedó verificada sin importaciones desde el caso de uso de reportes hacia el módulo Usuarios; el caso de uso conserva su proyección de alcance estructural y el puerto real se inyecta en la composición.
+
+### Adenda por pruebas manuales (pendiente)
+- [ ] 11. Simplificar la consulta docente de desempeño: curso principal único, filtro todas/una de sus sedes activas, simulacros legibles y límites de tema/pregunta por curso; conservar autorización y snapshots. HU32, RF38.

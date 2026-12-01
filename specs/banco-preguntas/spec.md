@@ -44,3 +44,7 @@ Para la autorización docente, Banco consulta el puerto público de Usuarios; no
 Implementación task52: Banco consume exclusivamente el puerto `ServicioConsultaUsuarios` para resolver docentes del curso y su alcance. Acciones de creación/revisión de separatas y consulta de catálogos validan cuenta activa, curso principal y al menos un vínculo de sede vigente; sin el estado activo o la sede se deniega el acceso. Rendición y Resultados mantienen los controles postulante existentes.
 
 Verificación de CA-BP08 (tarea 15): `contrato-openapi.test.ts` aprobó 2/2 pruebas HTTP con actores sintéticos AG, AS y docente. El fixture inyecta `ServicioConsultaUsuarios` y alcance activo; la ausencia de ese puerto conserva el comportamiento seguro de denegación. La integración PostgreSQL de Usuarios 52 confirmó curso único y vínculos históricos en `evalua_net_test`; no hubo cambios en la base operativa.
+
+## Adenda aprobada · restricción docente de Separatas
+
+En el flujo de Separatas, el docente ve su curso principal oficial como dato de solo lectura. No se solicitan otros cursos ni hay búsqueda/paginación de catálogo para ese perfil. El servidor debe rechazar cargas con curso distinto al obtenido del alcance público de Usuarios; AG conserva su gestión del catálogo completo. Se mantienen formato, límites, almacenamiento, procesamiento y revisión vigentes. Evidencia simulada no equivale a llamada real a Gemini.

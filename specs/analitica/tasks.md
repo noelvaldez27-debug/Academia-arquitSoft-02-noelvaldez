@@ -11,3 +11,6 @@
 - [x] 9. Limitar agregados docentes al curso principal único y sedes actualmente vinculadas; bloquear consultas tras desvinculación, mantener datos históricos y respetar el alcance de administrador de sede. Añadir casos de autorización/API. RF34, RC15. También requiere cuenta activa. Pruebas focalizadas incluidas en la regresión backend 65/65; build backend aprobado. HTTP local no verificable por `connect EACCES 127.0.0.1`.
 
 Regresión consolidada posterior: Jest backend completo aprobó 119 suites y 569 pruebas; incluye rutas HTTP. La arquitectura quedó verificada sin importaciones desde el caso de uso de Analítica hacia el módulo Usuarios; el caso de uso conserva su proyección de alcance estructural y el puerto real se inyecta en la composición.
+
+### Adenda por pruebas manuales (pendiente)
+- [ ] 10. Ajustar la interfaz de Analítica docente a curso principal único, simulacros autorizados y sedes vinculadas; mantener estadísticas y clasificación histórica por pregunta/tema, con vacíos claros. HU32, RF38.

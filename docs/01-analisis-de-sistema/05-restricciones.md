@@ -50,3 +50,10 @@ Las sedes Hana, Urin y Central utilizan la instancia centralizada compartida de 
 - El catálogo de cursos oficial es compartido. Los 17 nombres aprobados se comparan normalizando mayúsculas, tildes, espacios y abreviaturas conocidas. No se eliminan cursos, preguntas, temas, separatas ni snapshots.
 - Un docente mantiene cuenta y DNI únicos, un curso principal y vínculos a múltiples sedes. Al crear la cuenta, AS puede seleccionar el curso inicial del catálogo oficial y el servidor asigna su sede autenticada; después, solo AG puede cambiar el curso principal o el estado global. AS no cambia credenciales ni vínculos ajenos. Al quedar sin sedes, el docente no obtiene permisos académicos hasta vincularse de nuevo y se conserva el historial.
 - Toda migración de relaciones docente-curso/sede verifica previamente cardinalidades y conserva claves y referencias. Ante asignaciones múltiples de cursos incompatibles o duplicados de catálogo cuyo mapeo no sea inequívoco, falla antes de modificar datos y requiere resolver el conflicto con evidencia; nunca elige/elimina datos arbitrariamente.
+
+## Aclaraciones de interfaz derivadas de pruebas manuales · HU30–HU32
+
+- La condición académica se deriva exclusivamente de la membresía válida al ciclo; la gestión de Usuarios no ofrece mutaciones manuales para ese dato. Las instantáneas históricas permanecen intactas.
+- El alta docente de AG requiere al menos una sede seleccionada; la sede de AS siempre deriva del actor autenticado. Reutilizar DNI valida curso antes de vincular y preserva cuenta, credenciales e historial; altas y vínculos iniciales deben ser atómicos.
+- En el ciclo, navegación y conteos conservan alcance: AG puede aplicar filtros de ciclo/sede en la pantalla existente del padrón; AS solo consulta su propia sede. No se crean pantallas paralelas.
+- Docentes solo consultan y operan separatas, desempeño y analítica para su curso único y sedes vigentes. Las opciones visibles no sustituyen la validación de permisos en servidor.

@@ -243,3 +243,14 @@ El diseño conserva la base central PostgreSQL y las restricciones del backend a
 
 ### Validación de la adenda del padrón
 La adenda HU23/RF27/AC09/CA-U15/U16 quedó implementada y validada con Jest focalizado de backend 28/28 y frontend 17/17, y compilaciones de ambos proyectos aprobadas. El usuario confirmó por separado la validación PostgreSQL real y manual de la tarea 42 (22 estudiantes); no se repitió en esta adenda.
+
+## Adenda aprobada por observaciones manuales · HU30/HU31
+
+Esta revisión conserva CA-U15–CA-U26 y agrega criterios de presentación y validación, sin cambiar el catálogo de 17 cursos ni el modelo de cuenta/curso/sedes.
+
+- **CA-U27 Ciclo y navegación:** detalle muestra métricas vigentes y distribuciones compactas por sede y carrera (matrículas, cuentas activas, archivados), sin duplicar sede en una consulta ya limitada. La explicación inicia contraída. Cabecera/cierre y acción de navegación quedan visibles con desplazamiento central. AG navega a `/panel/general/usuarios` con rol Estudiantes y filtros efectivos de ciclo/sede; AS al padrón propio con ciclo y sede forzada. La API vuelve a aplicar permisos.
+- **CA-U28 Condición derivada:** condición del estudiante es solo lectura en detalles, registro y recuperación. No existe endpoint mutador de condición manual; membresía válida deriva matrícula, y datos históricos/snapshots no cambian.
+- **CA-U29 Gestión de docentes:** búsqueda por nombre/DNI/correo. AG filtra sede, curso y estado; AS filtra curso y estado sin selector de sedes ajenas. PostgreSQL filtra y ordena antes de paginar; cada cuenta aparece una vez. Tabla resumida omite DNI/correo y conduce a Detalles.
+- **CA-U30 Alta y acciones docentes:** AG registra con uno o más vínculos de sede; AS registra con sede derivada. Cuenta nueva y vínculos son atómicos. DNI existente requiere curso coincidente y vínculo no duplicado. Errores seguros se muestran en el diálogo, conservando el formulario abierto y sus valores. Las acciones mantienen permisos CA-U26.
+
+La evidencia de código y pruebas para esta adenda se incorporará por tarea; AC06 humana, PostgreSQL real cuando aplique y pruebas manuales de usuario permanecerán diferenciadas.

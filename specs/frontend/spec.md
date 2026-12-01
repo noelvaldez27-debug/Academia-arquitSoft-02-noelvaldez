@@ -178,3 +178,13 @@ La vista de ciclos muestra detalle con fechas, estado, métricas definidas y dis
 La sección Docentes está disponible a AG y AS. Tiene búsqueda de nombre/DNI, filtro por curso, estado y sede (sede solo AG), con curso único de un catálogo oficial ordenado de 17 cursos. AS gestiona exclusivamente el vínculo propio y no obtiene datos de otras sedes. Registro y detalles se presentan en modales sin acciones incrustadas por fila.
 
 El alta o vínculo de estudiante ya no ofrece selector de condición: el ciclo abierto obligatorio establece la matrícula. La interfaz distingue estado de cuenta, condición y ciclo, conserva valores históricos explícitos y no inventa datos.
+
+## Adenda aprobada de UX por observaciones manuales · HU30–HU32
+
+- Detalle de ciclo usa encabezado/cierre y pie de acciones persistentes, con desplazamiento solo en el cuerpo; distribución compacta por sede/carrera conserva los cálculos actuales. AS no ve totales de otras sedes. Navegación conserva filtros aplicados en las rutas existentes.
+- La condición del estudiante se presenta como solo lectura. No hay selector de condición en Detalles, registro o recuperación; el alta mantiene ciclo obligatorio.
+- Docentes AG/AS usan filtros y tabla compacta conforme a CA-U29. DNI y correo quedan dentro de Detalles. Los controles de vínculo, curso y estado se muestran según CA-U26; el diálogo presenta errores seguros y conserva valores.
+- Alta AG requiere curso único y selección de al menos una sede; AS no selecciona sede. El curso del docente en Separatas y Desempeño es informativo y no editable. Solo se ofrecen sedes propias vigentes y simulacros con nombres útiles. El servidor conserva la autorización como autoridad final.
+- La ruta de vínculo de AG debe coincidir exactamente con `/api/usuarios/docentes/{id}/sedes` de Express/OpenAPI. No se agregan rutas alias.
+
+Estas especificaciones no acreditan usabilidad AC06: las pruebas automatizadas con API simulada y datos ficticios se reportan separadas de la validación manual del usuario.
