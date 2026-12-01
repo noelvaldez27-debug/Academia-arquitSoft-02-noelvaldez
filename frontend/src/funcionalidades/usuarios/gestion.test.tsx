@@ -102,9 +102,11 @@ it('consulta historial vacío y muestra una sola vez el secreto tras confirmar i
   await usuario.type(registroDocente.getByLabelText('DNI'), '87654321');
   await usuario.selectOptions(registroDocente.getByLabelText('Curso principal'), 'curso-sintetico');
   await usuario.click(registroDocente.getByRole('checkbox', { name: 'Sede sintética' }));
+  await usuario.selectOptions(registroDocente.getByLabelText('Tipo en Sede sintética'), 'TITULAR_TEORIA');
   await usuario.click(registroDocente.getByRole('button', { name: 'Guardar docente' }));
   expect(solicitar).toHaveBeenCalledWith('/api/usuarios/docentes', {
-    method: 'POST', datos: { nombre: 'Docente Sintético', dni: '87654321', cursoPrincipalId: 'curso-sintetico', sedeIds: ['2'] },
+    method: 'POST', datos: { nombre: 'Docente Sintético', dni: '87654321', cursoPrincipalId: 'curso-sintetico',
+      asignacionesSede: [{ sedeId: '2', tipoAsignacion: 'TITULAR_TEORIA' }] },
     mensajeValidacionSeguro: true, mensajeConflictoSeguro: true,
   });
 });
@@ -218,9 +220,11 @@ it('permite al administrador de sede registrar, consultar y vincular docentes so
   await usuario.type(within(registro).getByLabelText('Nombre'), 'Docente Nuevo Sintético');
   await usuario.type(within(registro).getByLabelText('DNI'), '70000002');
   await usuario.selectOptions(within(registro).getByLabelText('Curso principal'), 'curso-sintetico');
+  await usuario.selectOptions(within(registro).getByLabelText('Tipo de asignación'), 'SEMINARIO_REFUERZO');
   await usuario.click(within(registro).getByRole('button', { name: 'Guardar docente' }));
   expect(solicitar).toHaveBeenCalledWith('/api/usuarios/docentes', { method: 'POST', datos: {
     nombre: 'Docente Nuevo Sintético', dni: '70000002', cursoPrincipalId: 'curso-sintetico',
+    asignacionesSede: [{ tipoAsignacion: 'SEMINARIO_REFUERZO' }],
   }, mensajeValidacionSeguro: true, mensajeConflictoSeguro: true });
   expect(await screen.findByRole('button', { name: 'Detalles' })).toBeVisible();
   await usuario.click(screen.getByRole('button', { name: 'Detalles' }));
@@ -228,8 +232,9 @@ it('permite al administrador de sede registrar, consultar y vincular docentes so
   expect(within(detalle).getByText('Álgebra')).toBeVisible();
   expect(within(detalle).getByRole('button', { name: 'Vincular a mi sede' })).toBeVisible();
   expect(within(detalle).queryByRole('button', { name: 'Desactivar docente' })).not.toBeInTheDocument();
+  await usuario.selectOptions(within(detalle).getByLabelText('Tipo en mi sede'), 'TITULAR_TEORIA');
   await usuario.click(within(detalle).getByRole('button', { name: 'Vincular a mi sede' }));
-  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/docentes/71/sedes', { method: 'PUT', datos: {} });
+  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/docentes/71/sedes', { method: 'PUT', datos: { tipoAsignacion: 'TITULAR_TEORIA' } });
   expect(await within(detalle).findByText('Hana')).toBeVisible();
   await usuario.click(within(detalle).getByRole('button', { name: 'Retirar vínculo de mi sede' }));
   expect(solicitar).toHaveBeenCalledWith('/api/usuarios/docentes/71/sedes/2', { method: 'DELETE' });
@@ -260,6 +265,8 @@ it('CA-U30 exige una o más sedes AG y conserva el formulario ante un conflicto 
   expect(solicitar).not.toHaveBeenCalledWith('/api/usuarios/docentes', expect.anything());
   await usuario.click(within(registro).getByRole('checkbox', { name: 'Central' }));
   await usuario.click(within(registro).getByRole('checkbox', { name: 'Hana' }));
+  await usuario.selectOptions(within(registro).getByLabelText('Tipo en Central'), 'TITULAR_TEORIA');
+  await usuario.selectOptions(within(registro).getByLabelText('Tipo en Hana'), 'SEMINARIO_REFUERZO');
   await usuario.click(within(registro).getByRole('button', { name: 'Guardar docente' }));
   expect(await within(registro).findByRole('alert')).toHaveTextContent('El DNI ya pertenece a otro curso principal.');
   expect(within(registro).getByLabelText('Nombre')).toHaveValue('Docente Sintético');
@@ -268,7 +275,8 @@ it('CA-U30 exige una o más sedes AG y conserva el formulario ante un conflicto 
   expect(within(registro).getByRole('checkbox', { name: 'Central' })).toBeChecked();
   expect(within(registro).getByRole('checkbox', { name: 'Hana' })).toBeChecked();
   expect(solicitar).toHaveBeenCalledWith('/api/usuarios/docentes', expect.objectContaining({ method: 'POST',
-    datos: { nombre: 'Docente Sintético', dni: '70000003', cursoPrincipalId: 'curso-sintetico', sedeIds: ['2', '3'] },
+    datos: { nombre: 'Docente Sintético', dni: '70000003', cursoPrincipalId: 'curso-sintetico',
+      asignacionesSede: [{ sedeId: '2', tipoAsignacion: 'TITULAR_TEORIA' }, { sedeId: '3', tipoAsignacion: 'SEMINARIO_REFUERZO' }] },
     mensajeValidacionSeguro: true, mensajeConflictoSeguro: true,
   }));
 });
@@ -277,7 +285,7 @@ it('reserva al administrador general el cambio de curso y la gestión del estado
   const usuario = userEvent.setup();
   const docente = { id: '71', nombre: 'Docente Sintético', dni: '70000001', correo: '70000001@sofia.edu',
     rol: 'DOCENTE', activo: true, sedeId: null, carrera: null, cursoPrincipalId: 'curso-sintetico',
-    sedes: [{ id: '2', nombre: 'Hana' }] };
+    sedes: [{ id: '2', nombre: 'Hana', tipoAsignacion: 'TITULAR_TEORIA' }] };
   jest.mocked(usarSesion).mockReturnValue({
     solicitar, sesion: { id: '9', sedeId: null, perfil: 'general', nombre: 'Administración general sintética', token: 'token', cambioInicial: false, vence: Date.now() + 60_000 },
     vencida: false, aviso: '', salir: jest.fn(), completarCambio: jest.fn(), ingresar: jest.fn(), configurarSalida: jest.fn(),
@@ -296,8 +304,9 @@ it('reserva al administrador general el cambio de curso y la gestión del estado
   expect(solicitar).toHaveBeenCalledWith('/api/usuarios/docentes/71/curso-principal', { method: 'PATCH', datos: { cursoPrincipalId: 'curso-fisica' } });
   expect(within(detalle).getAllByText('Física').some(element => element.tagName === 'DD')).toBe(true);
   await usuario.selectOptions(within(detalle).getByLabelText('Vincular a otra sede'), '3');
+  await usuario.selectOptions(within(detalle).getByLabelText('Tipo en sede seleccionada'), 'SEMINARIO_REFUERZO');
   await usuario.click(within(detalle).getByRole('button', { name: 'Vincular sede' }));
-  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/docentes/71/sedes', { method: 'PUT', datos: { sedeId: '3' } });
+  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/docentes/71/sedes', { method: 'PUT', datos: { sedeId: '3', tipoAsignacion: 'SEMINARIO_REFUERZO' } });
   expect(await within(detalle).findByText('Urin')).toBeVisible();
   await usuario.click(within(detalle).getAllByRole('button', { name: 'Retirar vínculo' })[0]);
   expect(solicitar).toHaveBeenCalledWith('/api/usuarios/docentes/71/sedes/2', { method: 'DELETE' });
@@ -315,7 +324,7 @@ it('filtra docentes por curso y estado y muestra una fila compacta sin datos per
   });
   const docente = { id: '71', nombre: 'Profesor Ficticio', dni: '70000001', correo: '70000001@sofia.edu',
     rol: 'DOCENTE', activo: true, sedeId: null, carrera: null, cursoPrincipalId: 'curso-sintetico',
-    sedes: [{ id: '2', nombre: 'Hana' }, { id: '3', nombre: 'Urin' }] };
+    sedes: [{ id: '2', nombre: 'Hana', tipoAsignacion: 'TITULAR_TEORIA' }, { id: '3', nombre: 'Urin', tipoAsignacion: 'SEMINARIO_REFUERZO' }] };
   solicitar.mockImplementation(async (ruta: string) => {
     if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Hana' }, { id: '3', nombre: 'Urin' }];
     if (ruta.startsWith('/api/banco-preguntas/cursos')) return { datos: [{ id: 'curso-sintetico', nombre: 'Biología' }], pagina: 1, hayMas: false };
@@ -332,10 +341,38 @@ it('filtra docentes por curso y estado y muestra una fila compacta sin datos per
   expect(within(fila).queryByText('DNI 70000001')).not.toBeInTheDocument();
   expect(within(fila).queryByRole('button', { name: /Desactivar/ })).not.toBeInTheDocument();
   await usuario.selectOptions(screen.getByLabelText('Curso'), 'curso-sintetico');
+  await usuario.selectOptions(screen.getByLabelText('Tipo de asignación'), 'SEMINARIO_REFUERZO');
   await usuario.selectOptions(screen.getByLabelText('Estado de cuenta'), 'ACTIVO');
   await waitFor(() => expect(solicitar).toHaveBeenCalledWith(
-    '/api/usuarios?rol=DOCENTE&pagina=1&limite=15&cursoPrincipalId=curso-sintetico&estado=ACTIVO', expect.anything(),
+    '/api/usuarios?rol=DOCENTE&pagina=1&limite=15&cursoPrincipalId=curso-sintetico&tipoAsignacion=SEMINARIO_REFUERZO&estado=ACTIVO', expect.anything(),
   ));
+});
+
+it('clasifica explícitamente un vínculo docente legado desde Detalles y refleja el tipo guardado', async () => {
+  const usuario = userEvent.setup();
+  jest.mocked(usarSesion).mockReturnValue({
+    solicitar, sesion: { id: '9', sedeId: null, perfil: 'general', nombre: 'Administración general sintética', token: 'token', cambioInicial: false, vence: Date.now() + 60_000 },
+    vencida: false, aviso: '', salir: jest.fn(), completarCambio: jest.fn(), ingresar: jest.fn(), configurarSalida: jest.fn(),
+  });
+  const docente = { id: '73', nombre: 'Docente Legado Sintético', dni: '70000073', correo: '70000073@example.test',
+    rol: 'DOCENTE', activo: true, sedeId: null, carrera: null, cursoPrincipalId: 'curso-sintetico',
+    sedes: [{ id: '2', nombre: 'Hana', tipoAsignacion: 'PENDIENTE_CLASIFICACION' }] };
+  solicitar.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Hana' }];
+    if (ruta.startsWith('/api/banco-preguntas/cursos')) return { datos: [{ id: 'curso-sintetico', nombre: 'Álgebra' }], pagina: 1, hayMas: false };
+    if (ruta.startsWith('/api/usuarios?')) return { usuarios: [docente], total: 1, pagina: 1, limite: 15 };
+    return undefined;
+  });
+  render(<GestionUsuarios seccion="docentes" />);
+  await usuario.click(await screen.findByRole('button', { name: 'Detalles' }));
+  const detalle = screen.getByRole('dialog', { name: 'Detalles del docente' });
+  expect(within(detalle).getByText('Pendiente de clasificación')).toBeVisible();
+  await usuario.selectOptions(within(detalle).getByLabelText('Clasificar asignación'), 'SEMINARIO_REFUERZO');
+  await usuario.click(within(detalle).getByRole('button', { name: 'Clasificar' }));
+  await waitFor(() => expect(solicitar).toHaveBeenCalledWith('/api/usuarios/docentes/73/sedes/2/clasificar', {
+    method: 'PATCH', datos: { tipoAsignacion: 'SEMINARIO_REFUERZO' },
+  }));
+  expect(within(detalle).getByText('Reforzamiento', { selector: 'span' })).toBeVisible();
 });
 
 const cicloSintetico = { id: '11111111-1111-4111-8111-111111111111', nombre: 'Ciclo de prueba',

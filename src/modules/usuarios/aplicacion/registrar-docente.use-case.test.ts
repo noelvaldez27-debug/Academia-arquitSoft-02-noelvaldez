@@ -12,6 +12,7 @@ import {
   ErrorAccesoDenegado,
   ErrorNoAutenticado,
   SedeRepository,
+  TipoAsignacionDocente,
 } from '../dominio';
 import type { DocenteRepository } from '../dominio/docente-repository';
 
@@ -82,6 +83,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       consultarAlcance: jest.fn(), listarIdsPorCurso: jest.fn(), listarSedesActivas: jest.fn(),
       vincularSede: jest.fn().mockResolvedValue('VINCULADO'),
       vincularSedes: jest.fn().mockResolvedValue(true),
+      cambiarTipoAsignacion: jest.fn(), clasificarAsignacion: jest.fn(),
       desvincularSede: jest.fn(), cambiarCursoPrincipal: jest.fn(),
     };
     mockSedeRepository = {
@@ -100,13 +102,17 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
     rol: RolUsuario.Administrador,
     alcanceAdministrador: AlcanceAdministrador.General,
   };
+  const asignacionesGeneral = [
+    { sedeId: '2', tipoAsignacion: TipoAsignacionDocente.TitularTeoria },
+    { sedeId: '3', tipoAsignacion: TipoAsignacionDocente.SeminarioRefuerzo },
+  ];
 
   it('(CA-U03) debe permitir que el administrador general registre un docente válido', async () => {
     const cmd: RegistrarDocenteCommand = {
       nombre: 'Profesor Ricardo Palma',
       dni: '10203040',
       cursoPrincipalId: 'curso-sintetico',
-      sedeIds: ['2', '3'],
+      asignacionesSede: asignacionesGeneral,
       ejecutor: ejecutorAdminGeneral,
     };
 
@@ -122,15 +128,21 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
     expect(docente.carrera).toBeNull();
     expect(docente.cursoPrincipalId).toBe('curso-sintetico');
     expect(docente.activo).toBe(true);
-    expect(mockDocenteRepository.registrarNuevo).toHaveBeenCalledWith(expect.objectContaining({ rol: RolUsuario.Docente }), ['2', '3']);
+    expect(mockDocenteRepository.registrarNuevo).toHaveBeenCalledWith(
+      expect.objectContaining({ rol: RolUsuario.Docente }), asignacionesGeneral, ejecutorAdminGeneral.id);
     expect(mockUsuarioRepo.guardar).not.toHaveBeenCalled();
   });
 
   it('CA-U30 exige sedes para AG y rechaza IDs repetidos o inexistentes antes de crear cuenta', async () => {
     const base = { nombre: 'Docente Sintético', dni: '10203044', cursoPrincipalId: 'curso-sintetico', ejecutor: ejecutorAdminGeneral };
-    await expect(useCase.ejecutar(base)).rejects.toThrow('Selecciona al menos una sede');
-    await expect(useCase.ejecutar({ ...base, sedeIds: ['2', '2'] })).rejects.toThrow('selección de sedes');
-    await expect(useCase.ejecutar({ ...base, sedeIds: ['999'] })).rejects.toThrow('Sede no encontrada');
+    await expect(useCase.ejecutar(base)).rejects.toThrow('asignación académica válida');
+    await expect(useCase.ejecutar({ ...base, asignacionesSede: [
+      { sedeId: '2', tipoAsignacion: TipoAsignacionDocente.TitularTeoria },
+      { sedeId: '02', tipoAsignacion: TipoAsignacionDocente.SeminarioRefuerzo },
+    ] })).rejects.toThrow('asignación académica válida');
+    await expect(useCase.ejecutar({ ...base, asignacionesSede: [
+      { sedeId: '999', tipoAsignacion: TipoAsignacionDocente.TitularTeoria },
+    ] })).rejects.toThrow('Sede no encontrada');
     expect(mockDocenteRepository.registrarNuevo).not.toHaveBeenCalled();
   });
 
@@ -139,15 +151,16 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       correo: '20304053@sofia.edu', passwordHash: 'hash-preservado', cursoPrincipalId: 'curso-sintetico' });
     (mockUsuarioRepo.buscarPorDni as jest.Mock).mockResolvedValueOnce(existente);
     await expect(useCase.ejecutar({ nombre: 'Otro nombre', dni: '20304053', cursoPrincipalId: 'curso-sintetico',
-      sedeIds: ['2', '3'], ejecutor: ejecutorAdminGeneral })).resolves.toBe(existente);
-    expect(mockDocenteRepository.vincularSedes).toHaveBeenCalledWith('702', ['2', '3']);
+      asignacionesSede: asignacionesGeneral, ejecutor: ejecutorAdminGeneral })).resolves.toBe(existente);
+    expect(mockDocenteRepository.vincularSedes).toHaveBeenCalledWith('702', asignacionesGeneral, ejecutorAdminGeneral.id);
     expect(mockServicioHash.generarHash).not.toHaveBeenCalled();
     expect(mockDocenteRepository.registrarNuevo).not.toHaveBeenCalled();
   });
 
   it('CA-U30 impide que AS solicite una sede distinta a la asignada', async () => {
     await expect(useCase.ejecutar({ nombre: 'Docente Sintético', dni: '10203045', cursoPrincipalId: 'curso-sintetico',
-      sedeIds: ['2'], ejecutor: { id: 'as', rol: RolUsuario.Administrador, sedeId: '3', alcanceAdministrador: AlcanceAdministrador.Sede } }))
+      asignacionesSede: [{ sedeId: '2', tipoAsignacion: TipoAsignacionDocente.TitularTeoria }],
+      ejecutor: { id: 'as', rol: RolUsuario.Administrador, sedeId: '3', alcanceAdministrador: AlcanceAdministrador.Sede } }))
       .rejects.toThrow(ErrorAccesoDenegado);
     expect(mockDocenteRepository.registrarNuevo).not.toHaveBeenCalled();
   });
@@ -157,6 +170,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       nombre: 'Docente Prueba',
       dni: '10203041',
       cursoPrincipalId: 'curso-sintetico',
+      asignacionesSede: [{ tipoAsignacion: TipoAsignacionDocente.TitularTeoria }],
       ejecutor: {
         id: 'admin-sede-1',
         rol: RolUsuario.Administrador,
@@ -167,21 +181,25 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
     const creado = await useCase.ejecutar(cmd);
     expect(creado.id).toBe('docente-sede-701');
     expect(creado.cursoPrincipalId).toBe('curso-sintetico');
-    expect(mockDocenteRepository.registrarNuevo).toHaveBeenCalledWith(expect.objectContaining({ rol: RolUsuario.Docente }), ['3']);
+    expect(mockDocenteRepository.registrarNuevo).toHaveBeenCalledWith(expect.objectContaining({ rol: RolUsuario.Docente }),
+      [{ sedeId: '3', tipoAsignacion: TipoAsignacionDocente.TitularTeoria }], 'admin-sede-1');
     expect(mockUsuarioRepo.guardar).not.toHaveBeenCalled();
     expect(mockSedeRepository.buscarPorId).toHaveBeenCalledWith('3');
   });
 
   it('CA-U26 al reutilizar DNI con curso coincidente AS solo vincula sede y conserva cuenta/credenciales', async () => {
     const existente = await useCase.ejecutar({ nombre: 'Docente Original', dni: '20304051',
-      cursoPrincipalId: 'curso-sintetico', sedeIds: ['2'], ejecutor: ejecutorAdminGeneral });
+      cursoPrincipalId: 'curso-sintetico',
+      asignacionesSede: [{ sedeId: '2', tipoAsignacion: TipoAsignacionDocente.TitularTeoria }], ejecutor: ejecutorAdminGeneral });
     const vinculado = await useCase.ejecutar({ nombre: 'Nombre recibido', dni: '20304051',
-      cursoPrincipalId: 'curso-sintetico', ejecutor: { id: 'as', rol: RolUsuario.Administrador,
+      cursoPrincipalId: 'curso-sintetico', asignacionesSede: [{ tipoAsignacion: TipoAsignacionDocente.SeminarioRefuerzo }],
+      ejecutor: { id: 'as', rol: RolUsuario.Administrador,
         sedeId: '3', alcanceAdministrador: AlcanceAdministrador.Sede } });
     expect(vinculado.id).toBe(existente.id);
     expect(vinculado.passwordHash).toBe(existente.passwordHash);
     expect(vinculado.nombre).toBe('Docente Original');
-    expect(mockDocenteRepository.vincularSedes).toHaveBeenCalledWith(existente.id, ['3']);
+    expect(mockDocenteRepository.vincularSedes).toHaveBeenCalledWith(existente.id,
+      [{ sedeId: '3', tipoAsignacion: TipoAsignacionDocente.SeminarioRefuerzo }], 'as');
     expect(mockDocenteRepository.registrarNuevo).toHaveBeenCalledTimes(1);
   });
 
@@ -190,6 +208,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       correo: '20304052@sofia.edu', passwordHash: 'hash-existente', cursoPrincipalId: 'curso-distinto' });
     (mockUsuarioRepo.buscarPorDni as jest.Mock).mockResolvedValueOnce(existente);
     await expect(useCase.ejecutar({ nombre: 'Docente recibido', dni: '20304052', cursoPrincipalId: 'curso-sintetico',
+      asignacionesSede: [{ tipoAsignacion: TipoAsignacionDocente.TitularTeoria }],
       ejecutor: { id: 'as', rol: RolUsuario.Administrador, sedeId: '3', alcanceAdministrador: AlcanceAdministrador.Sede } }))
       .rejects.toThrow(ErrorConflicto);
     expect(mockDocenteRepository.vincularSede).not.toHaveBeenCalled();
@@ -227,7 +246,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       nombre: 'Docente Original',
       dni: '20304050',
       cursoPrincipalId: 'curso-sintetico',
-      sedeIds: ['2'],
+      asignacionesSede: [{ sedeId: '2', tipoAsignacion: TipoAsignacionDocente.TitularTeoria }],
       ejecutor: ejecutorAdminGeneral,
     });
 
@@ -235,10 +254,11 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
         nombre: 'Docente Repetido',
         dni: '20304050',
         cursoPrincipalId: 'curso-sintetico',
-        sedeIds: ['2'],
+        asignacionesSede: [{ sedeId: '2', tipoAsignacion: TipoAsignacionDocente.TitularTeoria }],
         ejecutor: ejecutorAdminGeneral,
       })).resolves.toMatchObject({ id: 'docente-sede-701', nombre: 'Docente Original' });
-    expect(mockDocenteRepository.vincularSedes).toHaveBeenCalledWith('docente-sede-701', ['2']);
+    expect(mockDocenteRepository.vincularSedes).toHaveBeenCalledWith('docente-sede-701',
+      [{ sedeId: '2', tipoAsignacion: TipoAsignacionDocente.TitularTeoria }], ejecutorAdminGeneral.id);
     expect(mockServicioHash.generarHash).toHaveBeenCalledTimes(1);
   });
 

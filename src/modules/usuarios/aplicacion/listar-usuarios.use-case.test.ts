@@ -7,6 +7,7 @@ import {
   ErrorAccesoDenegado,
   ResultadoPaginadoUsuarios,
   UsuarioListado,
+  TipoAsignacionDocente,
 } from '../dominio';
 
 describe('Caso de Uso: Listar Usuarios (RF23, CA-U10)', () => {
@@ -247,6 +248,21 @@ describe('Caso de Uso: Listar Usuarios (RF23, CA-U10)', () => {
     await expect(useCase.ejecutar({ rol: RolUsuario.Postulante, cursoPrincipalId: 'biologia', ejecutor: {
       id: '100', rol: RolUsuario.Administrador, alcanceAdministrador: AlcanceAdministrador.General,
     } })).rejects.toThrow('El curso principal solo se puede filtrar en docentes.');
+  });
+
+  it('aplica el tipo de asignación solo a docentes y conserva el aislamiento de sede', async () => {
+    mockUsuarioRepository.listar.mockResolvedValue({ usuarios: [], total: 0, pagina: 1, limite: 15 });
+    await useCase.ejecutar({ rol: RolUsuario.Docente, tipoAsignacion: TipoAsignacionDocente.SeminarioRefuerzo, ejecutor: {
+      id: '7', rol: RolUsuario.Administrador, alcanceAdministrador: AlcanceAdministrador.Sede, sedeId: '2',
+    } });
+    expect(mockUsuarioRepository.listar).toHaveBeenCalledWith(expect.objectContaining({
+      rol: RolUsuario.Docente, tipoAsignacion: TipoAsignacionDocente.SeminarioRefuerzo,
+      sedeId: '2', sedeVinculadaSoloId: '2',
+    }));
+    await expect(useCase.ejecutar({ rol: RolUsuario.Postulante,
+      tipoAsignacion: TipoAsignacionDocente.TitularTeoria, ejecutor: {
+        id: '100', rol: RolUsuario.Administrador, alcanceAdministrador: AlcanceAdministrador.General,
+      } })).rejects.toThrow('El tipo de asignación solo se puede filtrar en docentes.');
   });
 
   it('rechaza el estado archivado para roles no estudiantiles', async () => {

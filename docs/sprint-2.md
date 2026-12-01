@@ -583,3 +583,9 @@ El párrafo anterior conserva el estado de la fase previa; la confirmación más
 ### Confirmación de reglas y alcance vigente
 
 Las doce reglas enumeradas por el usuario están aprobadas. La Skill `evalua-net-ui` ahora aparece en el catálogo activo y se aplica con `docs/frontend/sistema-diseno.md`. Esta continuación implementa solo Usuarios 59–62; no Banco ni Simulacros.
+
+### Estado de implementación Usuarios 59–62
+
+Usuarios 59 y 61 / Frontend F1.12 se implementaron: tipo por vínculo docente-sede, alta y gestión por AG/AS, filtro, clasificación explícita de legados, cambio controlado de tipo, auditoría y contratos OpenAPI. Se conserva la asignación legada sin inferencia. Backend focalizado: 75/75 en 6 suites; Supertest focalizado posterior: filtro 1/1, alta CA-U30 1/1 y clasificación protegida 1/1. Frontend: gestión 11/11 más regresión de clasificación 1/1. Builds backend y frontend aprobados.
+
+Migración 028 e integración sintética están implementadas, pero Usuarios 60/62 no se cierran todavía: la variable de PostgreSQL aislado no está configurada, por tanto no se validó el esquema real ni se aplicó migración. No tocar base operativa ni contenedores. Pendiente: ejecutar `asignaciones-docente.integration.test.ts` en `evalua_net_test`; Playwright y validación manual también pendientes. Reemplazos y preguntas sobrantes se mantienen como detalle de Banco posterior; las doce reglas aprobadas no están pendientes. AC03 y AC06 continúan abiertos, Sprint 2 permanece abierto y Sprint 3 no iniciado.

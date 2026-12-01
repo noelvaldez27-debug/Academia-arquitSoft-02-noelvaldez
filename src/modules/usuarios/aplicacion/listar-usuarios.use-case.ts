@@ -6,6 +6,7 @@ import {
   ErrorValidacion,
   EstadoListadoEstudiante,
   UsuarioListado,
+  TipoAsignacionDocente,
 } from '../dominio';
 
 export interface EjecutorListado {
@@ -26,6 +27,7 @@ export interface ListarUsuariosQuery {
   cicloId?: string;
   estado?: EstadoListadoEstudiante;
   cursoPrincipalId?: string;
+  tipoAsignacion?: TipoAsignacionDocente;
   ejecutor?: EjecutorListado;
 }
 
@@ -96,6 +98,10 @@ export class ListarUsuariosUseCase {
     if (query.cursoPrincipalId && rolFiltro !== RolUsuario.Docente) {
       throw new ErrorValidacion('El curso principal solo se puede filtrar en docentes.');
     }
+    if (query.tipoAsignacion && (rolFiltro !== RolUsuario.Docente ||
+        !Object.values(TipoAsignacionDocente).includes(query.tipoAsignacion))) {
+      throw new ErrorValidacion('El tipo de asignación solo se puede filtrar en docentes.');
+    }
     if (query.carrera || query.cicloId || (query.estado && !rolFiltro)) rolFiltro = RolUsuario.Postulante;
 
     const pagina = Math.max(1, Math.floor(query.pagina || 1));
@@ -113,6 +119,7 @@ export class ListarUsuariosUseCase {
       ...(query.cicloId && { cicloId: query.cicloId }),
       ...(query.estado && { estado: query.estado }),
       ...(query.cursoPrincipalId && { cursoPrincipalId: query.cursoPrincipalId }),
+      ...(query.tipoAsignacion && { tipoAsignacion: query.tipoAsignacion }),
       ...(sedeVinculadaSoloId && { sedeVinculadaSoloId }),
     });
 

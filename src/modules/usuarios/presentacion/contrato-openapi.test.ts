@@ -54,6 +54,18 @@ describe('Contrato HTTP publicado en OpenAPI (ADR-008, CA-U07)', () => {
     expect(especificacionOpenApi.paths['/api/usuarios']?.get?.description).toContain('docentes vinculados a su sede');
   });
 
+  it('documenta el filtro y la asignación tipada por sede, incluida la clasificación explícita de legados', () => {
+    const parametros = especificacionOpenApi.paths['/api/usuarios']?.get?.parameters ?? [];
+    expect(parametros).toContainEqual(expect.objectContaining({ name: 'tipoAsignacion', in: 'query' }));
+    const alta = especificacionOpenApi.paths['/api/usuarios/docentes']?.post;
+    const asignaciones = alta?.requestBody?.content?.['application/json']?.schema?.properties?.asignacionesSede;
+    expect(asignaciones).toMatchObject({ type: 'array', minItems: 1 });
+    expect(asignaciones?.items?.properties?.tipoAsignacion?.enum).toEqual(['TITULAR_TEORIA', 'SEMINARIO_REFUERZO']);
+    expect(especificacionOpenApi.paths['/api/usuarios/docentes/{id}/sedes/{sedeId}/tipo']?.patch?.responses).toHaveProperty('409');
+    expect(especificacionOpenApi.paths['/api/usuarios/docentes/{id}/sedes/{sedeId}/clasificar']?.patch?.description)
+      .toContain('No infiere la responsabilidad histórica');
+  });
+
   it('documenta el detalle del ciclo, sus agregados y el alcance por sede', () => {
     const detalle = especificacionOpenApi.paths['/api/usuarios/ciclos/{id}/detalle']?.get;
     expect(detalle?.summary).toContain('agregados históricos');
@@ -81,7 +93,7 @@ describe('Contrato HTTP publicado en OpenAPI (ADR-008, CA-U07)', () => {
     const alta = especificacionOpenApi.paths['/api/usuarios/docentes']?.post;
     expect(alta?.description).toContain('AS también puede crearla');
     expect(alta?.description).toContain('al menos una sede');
-    expect(alta?.requestBody?.content?.['application/json']?.schema?.properties?.sedeIds).toMatchObject({ type: 'array', minItems: 1 });
+    expect(alta?.requestBody?.content?.['application/json']?.schema?.properties?.asignacionesSede).toMatchObject({ type: 'array', minItems: 1 });
     expect(alta?.description).toContain('curso debe coincidir');
     expect(especificacionOpenApi.paths['/api/usuarios/docentes/{id}/sedes']?.put?.description).toContain('sede autenticada');
     expect(especificacionOpenApi.paths['/api/usuarios/docentes/{id}/sedes/{sedeId}']?.delete?.description).toContain('fila se conserva');

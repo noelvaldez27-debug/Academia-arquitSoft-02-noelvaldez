@@ -470,12 +470,17 @@ export const especificacionOpenApi = {
             'application/json': {
               schema: {
                 type: 'object',
-                required: ['nombre', 'dni', 'cursoPrincipalId'],
+                required: ['nombre', 'dni', 'cursoPrincipalId', 'asignacionesSede'],
                 properties: {
                   nombre: { type: 'string', example: 'Profesor Ricardo Palma' },
                   dni: { type: 'string', example: '10203040' },
                   cursoPrincipalId: { type: 'string', description: 'ID de un curso oficial obtenido de GET /api/banco-preguntas/cursos.', example: 'algebra' },
-                  sedeIds: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', pattern: '^\\d+$' }, description: 'Obligatorio para AG: una o más sedes. AS no lo envía y recibe únicamente su sede autenticada.' },
+                  asignacionesSede: { type: 'array', minItems: 1, uniqueItems: true,
+                    items: { type: 'object', required: ['tipoAsignacion'], properties: {
+                      sedeId: { type: 'string', pattern: '^[1-9][0-9]*$', description: 'Obligatoria para AG; omitida para AS.' },
+                      tipoAsignacion: { type: 'string', enum: ['TITULAR_TEORIA', 'SEMINARIO_REFUERZO'] },
+                    } },
+                    description: 'AG proporciona al menos una asignación con sede y tipo. AS proporciona una sola asignación sin sedeId; el servidor usa exclusivamente su sede autenticada.' },
                 },
               },
             },
@@ -525,7 +530,10 @@ export const especificacionOpenApi = {
         security: [{ bearerAuth: [] }],
         responses: {
           '200': { description: 'Sedes activas propias', content: { 'application/json': { schema: {
-            type: 'array', items: { type: 'object', required: ['id', 'nombre'], properties: { id: { type: 'string' }, nombre: { type: 'string' } } },
+            type: 'array', items: { type: 'object', required: ['id', 'nombre', 'tipoAsignacion'], properties: {
+              id: { type: 'string' }, nombre: { type: 'string' },
+              tipoAsignacion: { type: 'string', enum: ['TITULAR_TEORIA', 'SEMINARIO_REFUERZO', 'PENDIENTE_CLASIFICACION'] },
+            } },
           } } } },
           '401': { description: 'Acceso no autenticado' }, '403': { description: 'Solo docentes autenticados' },
         },
@@ -534,16 +542,19 @@ export const especificacionOpenApi = {
     '/api/usuarios/docentes/{id}/sedes': {
       put: {
         summary: 'Vincular docente a una sede',
-        description: 'AG indica la sede; AS vincula exclusivamente a la sede autenticada y no puede cambiarla mediante el cuerpo. Una relación activa duplicada no crea una segunda fila.',
+        description: 'AG indica sede y tipo de asignación; AS vincula exclusivamente a su sede autenticada e indica el tipo. Repetir exactamente una relación es idempotente; un tipo distinto requiere cambio explícito.',
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
-        requestBody: { required: false, content: { 'application/json': { schema: {
-          type: 'object', properties: { sedeId: { type: 'string', pattern: '^[1-9][0-9]*$' } },
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['tipoAsignacion'], properties: {
+            sedeId: { type: 'string', pattern: '^[1-9][0-9]*$' },
+            tipoAsignacion: { type: 'string', enum: ['TITULAR_TEORIA', 'SEMINARIO_REFUERZO'] },
+          },
         } } } },
         responses: {
-          '200': { description: 'Vínculo creado o ya vigente' }, '400': { description: 'Sede inválida' },
+          '200': { description: 'Vínculo creado o ya vigente' }, '400': { description: 'Sede o tipo inválido' },
           '401': { description: 'Acceso no autenticado' }, '403': { description: 'Fuera del alcance autorizado' },
-          '404': { description: 'Docente o sede no encontrados' },
+          '404': { description: 'Docente o sede no encontrados' }, '409': { description: 'Tipo existente distinto o conflicto de titularidad' },
         },
       },
     },
@@ -560,6 +571,44 @@ export const especificacionOpenApi = {
           '200': { description: 'Vínculo terminado' }, '401': { description: 'Acceso no autenticado' },
           '403': { description: 'Fuera del alcance autorizado' }, '404': { description: 'Docente, sede o vínculo no encontrados' },
         },
+      },
+    },
+    '/api/usuarios/docentes/{id}/sedes/{sedeId}/tipo': {
+      patch: {
+        summary: 'Cambiar explícitamente el tipo de un vínculo docente-sede',
+        description: 'Cambia una asignación ya clasificada. AG puede actuar globalmente; AS únicamente en su propia sede. La unicidad de titular por curso/sede se valida en PostgreSQL.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'sedeId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['tipoAsignacion'], properties: {
+            tipoAsignacion: { type: 'string', enum: ['TITULAR_TEORIA', 'SEMINARIO_REFUERZO'] },
+          },
+        } } } },
+        responses: { '200': { description: 'Tipo actualizado' }, '400': { description: 'Tipo no válido' },
+          '401': { description: 'Acceso no autenticado' }, '403': { description: 'Fuera del alcance autorizado' },
+          '404': { description: 'Vínculo activo no encontrado' }, '409': { description: 'Conflicto de titularidad' } },
+      },
+    },
+    '/api/usuarios/docentes/{id}/sedes/{sedeId}/clasificar': {
+      patch: {
+        summary: 'Clasificar explícitamente un vínculo docente-sede legado',
+        description: 'Asigna el tipo elegido por AG o por AS dentro de su sede a un vínculo pendiente de clasificación. No infiere la responsabilidad histórica.',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string' } },
+          { name: 'sedeId', in: 'path', required: true, schema: { type: 'string' } },
+        ],
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['tipoAsignacion'], properties: {
+            tipoAsignacion: { type: 'string', enum: ['TITULAR_TEORIA', 'SEMINARIO_REFUERZO'] },
+          },
+        } } } },
+        responses: { '200': { description: 'Vínculo legado clasificado' }, '400': { description: 'Tipo no válido' },
+          '401': { description: 'Acceso no autenticado' }, '403': { description: 'Fuera del alcance autorizado' },
+          '404': { description: 'Vínculo pendiente no encontrado' }, '409': { description: 'Conflicto de titularidad' } },
       },
     },
     '/api/usuarios/docentes/{id}/curso-principal': {
@@ -685,6 +734,8 @@ export const especificacionOpenApi = {
             description: 'Para estudiantes filtra estado académico; para administradores y docentes filtra el estado real de cuenta (ACTIVO/INACTIVO). ARCHIVADO aplica solo a estudiantes.'},
           { name: 'cursoPrincipalId', in: 'query', schema: { type: 'string', maxLength: 100 },
             description: 'Filtra docentes por su único curso principal oficial antes del conteo y la paginación.' },
+          { name: 'tipoAsignacion', in: 'query', schema: { type: 'string', enum: ['TITULAR_TEORIA', 'SEMINARIO_REFUERZO', 'PENDIENTE_CLASIFICACION'] },
+            description: 'Filtra docentes con al menos un vínculo activo del tipo indicado dentro de su alcance.' },
           {
             name: 'rol',
             in: 'query',

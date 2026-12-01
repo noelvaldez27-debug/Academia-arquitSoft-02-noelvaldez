@@ -283,6 +283,13 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
       whereSql += ` AND u.rol = 'DOCENTE' AND u.curso_principal_id = $${params.length}`;
     }
 
+    if (filtros?.tipoAsignacion) {
+      params.push(filtros.tipoAsignacion);
+      whereSql += ` AND u.rol = 'DOCENTE' AND EXISTS (
+        SELECT 1 FROM docentes_sedes ds_tipo WHERE ds_tipo.docente_id = u.id
+          AND ds_tipo.desvinculado_en IS NULL AND ds_tipo.tipo_asignacion = $${params.length})`;
+    }
+
     if (filtros?.q) {
       params.push(filtros.q);
       const termino = 'LOWER($' + params.length + '::text)';
@@ -321,7 +328,8 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
 
     const selectSql = `SELECT u.id, u.nombre, u.dni, u.correo, u.rol, u.activo, u.sede_id::text AS "sedeId",
                  u.carrera, u.condicion, u.alcance_administrador, u.curso_principal_id AS "cursoPrincipalId",
-                 COALESCE((SELECT json_agg(json_build_object('id', s.id::text, 'nombre', s.nombre) ORDER BY s.nombre, s.id)
+                 COALESCE((SELECT json_agg(json_build_object('id', s.id::text, 'nombre', s.nombre,
+                     'tipoAsignacion', ds.tipo_asignacion) ORDER BY s.nombre, s.id)
                    FROM docentes_sedes ds JOIN sedes s ON s.id = ds.sede_id
                    WHERE ds.docente_id = u.id AND ds.desvinculado_en IS NULL${filtrarSedesVinculadas}), '[]'::json) AS sedes,
                  CASE WHEN u.rol <> 'POSTULANTE' AND u.activo THEN 'ACTIVO'

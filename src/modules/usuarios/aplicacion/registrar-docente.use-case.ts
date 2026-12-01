@@ -10,7 +10,7 @@ import {
   ErrorNoEncontrado,
   SedeRepository,
 } from '../dominio';
-import type { DocenteRepository } from '../dominio/docente-repository';
+import { TipoAsignacionDocente, type AsignacionDocenteSede, type DocenteRepository } from '../dominio/docente-repository';
 import { GeneradorCredenciales } from './generar-credenciales';
 import { RegistrarDocenteCommand } from './registrar-docente.command';
 import { CatalogoCursosPort } from './catalogo-cursos.port';
@@ -57,33 +57,40 @@ export class RegistrarDocenteUseCase {
     }
 
     const cursoId = command.cursoPrincipalId.trim();
-    if (command.sedeIds !== undefined && (!Array.isArray(command.sedeIds) ||
-        command.sedeIds.some(id => typeof id !== 'string' || !/^\d+$/.test(id)) ||
-        new Set(command.sedeIds).size !== command.sedeIds.length)) {
-      throw new ErrorValidacion('La selección de sedes no es válida.');
+    if (!Array.isArray(command.asignacionesSede) || command.asignacionesSede.length === 0 ||
+        command.asignacionesSede.some(asignacion => !asignacion ||
+          (asignacion.sedeId !== undefined && normalizarIdSede(asignacion.sedeId) === null) ||
+          !esTipoAsignacionActiva(asignacion.tipoAsignacion)) ||
+        command.asignacionesSede.some((asignacion, indice, todas) => asignacion.sedeId !== undefined &&
+          todas.findIndex(otra => otra.sedeId !== undefined &&
+            normalizarIdSede(otra.sedeId) === normalizarIdSede(asignacion.sedeId)) !== indice)) {
+      throw new ErrorValidacion('Indica una asignación académica válida para cada sede.');
     }
-    let sedeIds: string[];
+    let asignaciones: AsignacionDocenteSede[];
     if (general) {
-      if (!Array.isArray(command.sedeIds) || command.sedeIds.length === 0) {
-        throw new ErrorValidacion('Selecciona al menos una sede para el docente.');
+      if (command.asignacionesSede.some(asignacion => asignacion.sedeId === undefined)) {
+        throw new ErrorValidacion('Selecciona una sede para cada asignación del docente.');
       }
-      sedeIds = command.sedeIds;
+      asignaciones = command.asignacionesSede.map(asignacion => ({
+        sedeId: normalizarIdSede(asignacion.sedeId)!, tipoAsignacion: asignacion.tipoAsignacion,
+      }));
     } else {
-      const sedePropia = String(command.ejecutor!.sedeId);
-      if (command.sedeIds?.some(id => String(id) !== sedePropia)) {
+      const sedePropia = normalizarIdSede(command.ejecutor!.sedeId);
+      if (!sedePropia || command.asignacionesSede.length !== 1 || command.asignacionesSede.some(a =>
+        a.sedeId !== undefined && normalizarIdSede(a.sedeId) !== sedePropia)) {
         throw new ErrorAccesoDenegado('El administrador de sede solo puede asignar su propia sede.');
       }
-      sedeIds = [sedePropia];
+      asignaciones = [{ sedeId: sedePropia, tipoAsignacion: command.asignacionesSede[0].tipoAsignacion }];
     }
-    for (const id of sedeIds) {
-      if (!await this.sedeRepository.buscarPorId(id)) throw new ErrorNoEncontrado('Sede no encontrada.');
+    for (const { sedeId } of asignaciones) {
+      if (!await this.sedeRepository.buscarPorId(sedeId)) throw new ErrorNoEncontrado('Sede no encontrada.');
     }
     const usuarioExistente = await this.usuarioRepository.buscarPorDni(command.dni.trim());
     if (usuarioExistente) {
       if (usuarioExistente.rol !== RolUsuario.Docente || usuarioExistente.cursoPrincipalId !== cursoId) {
         throw new ErrorConflicto('El DNI ya está registrado con un tipo de cuenta o curso principal distinto.');
       }
-      const vinculado = await this.docenteRepository.vincularSedes(usuarioExistente.id!, sedeIds);
+      const vinculado = await this.docenteRepository.vincularSedes(usuarioExistente.id!, asignaciones, command.ejecutor.id);
       if (!vinculado) throw new ErrorNoEncontrado('Docente no encontrado.');
       return usuarioExistente;
     }
@@ -98,6 +105,16 @@ export class RegistrarDocenteUseCase {
       cursoPrincipalId: cursoId,
     });
 
-    return this.docenteRepository.registrarNuevo(nuevoDocente, sedeIds);
+    return this.docenteRepository.registrarNuevo(nuevoDocente, asignaciones, command.ejecutor.id);
   }
+}
+
+function esTipoAsignacionActiva(valor: unknown): valor is AsignacionDocenteSede['tipoAsignacion'] {
+  return valor === TipoAsignacionDocente.TitularTeoria || valor === TipoAsignacionDocente.SeminarioRefuerzo;
+}
+
+function normalizarIdSede(valor: unknown): string | null {
+  if (typeof valor !== 'string' || !/^\d+$/.test(valor)) return null;
+  const id = Number(valor);
+  return Number.isSafeInteger(id) && id > 0 ? String(id) : null;
 }

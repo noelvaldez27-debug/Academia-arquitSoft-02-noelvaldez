@@ -1,6 +1,7 @@
 import { Usuario } from './usuario';
 import { RolUsuario } from './rol-usuario';
 import type { EmisionProvisional } from './emision-provisional';
+import type { TipoAsignacionDocente } from './docente-repository';
 
 export interface FiltrosListadoUsuarios {
   rol?: RolUsuario;
@@ -13,6 +14,7 @@ export interface FiltrosListadoUsuarios {
   cicloId?: string;
   estado?: EstadoListadoEstudiante;
   cursoPrincipalId?: string;
+  tipoAsignacion?: TipoAsignacionDocente;
   /** Cuando existe, limita los nombres de sedes incluidos en la fila al vínculo autorizado del actor. */
   sedeVinculadaSoloId?: string;
 }
@@ -38,7 +40,7 @@ export interface UsuarioListado {
   estado: EstadoListadoEstudiante;
   ciclos: CicloListadoEstudiante[];
   cursoPrincipalId?: string | null;
-  sedes?: { id: string; nombre: string }[];
+  sedes?: { id: string; nombre: string; tipoAsignacion?: TipoAsignacionDocente }[];
 }
 
 export interface ResultadoPaginadoUsuarios {

@@ -411,12 +411,23 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
     expect(query.mock.calls[1][1]).toEqual(['DOCENTE', 2, 'biologia', 15, 0]);
   });
 
+  it('filtra docentes por tipo de asignación antes del conteo y devuelve el tipo en cada sede', async () => {
+    const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '1' }] }).mockResolvedValueOnce({ rows: [] });
+    await new PostgresUsuarioRepository({ query }).listar({ rol: RolUsuario.Docente, sedeId: '3',
+      tipoAsignacion: 'SEMINARIO_REFUERZO' });
+    expect(query.mock.calls[0][0]).toContain("ds_tipo.tipo_asignacion = $3");
+    expect(query.mock.calls[0][1]).toEqual(['DOCENTE', 3, 'SEMINARIO_REFUERZO']);
+    expect(query.mock.calls[1][0]).toContain("'tipoAsignacion', ds.tipo_asignacion");
+    expect(query.mock.calls[1][0]).toContain('ds.tipo_asignacion');
+  });
+
   it('aísla el listado de docentes al vínculo de sede autenticado en PostgreSQL', async () => {
     const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '0' }] }).mockResolvedValueOnce({ rows: [] });
     await new PostgresUsuarioRepository({ query }).listar({ rol: RolUsuario.Docente, sedeId: '3', sedeVinculadaSoloId: '3' });
     expect(query.mock.calls[0][0]).toContain('EXISTS (SELECT 1 FROM docentes_sedes ds WHERE ds.docente_id = u.id AND ds.sede_id = $2 AND ds.desvinculado_en IS NULL)');
     expect(query.mock.calls[0][1]).toEqual(['DOCENTE', 3]);
     expect(query.mock.calls[1][0]).toContain('AS "cursoPrincipalId"');
+    expect(query.mock.calls[1][0]).toContain("'tipoAsignacion', ds.tipo_asignacion");
     expect(query.mock.calls[1][0]).toContain("AS sedes");
     expect(query.mock.calls[1][0]).toContain('WHERE ds.docente_id = u.id AND ds.desvinculado_en IS NULL AND ds.sede_id = $2');
   });

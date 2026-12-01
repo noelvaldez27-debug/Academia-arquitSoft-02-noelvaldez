@@ -14,7 +14,7 @@ interface DetalleCiclo extends Ciclo {
   porSede: (ConteoCiclo & { sedeId: string; sedeNombre: string })[];
   porCarrera: (ConteoCiclo & { carrera: string })[];
 }
-interface Usuario { id: string; nombre: string; dni: string | null; correo: string; rol: string; activo: boolean; sedeId: string | null; carrera: string | null; cursoPrincipalId?: string | null; sedes?: Sede[]; condicion?: 'MATRICULADO' | 'LIBRE' | null; estado?: 'ACTIVO' | 'ARCHIVADO' | 'INACTIVO'; ciclos?: { id: string; nombre: string; vinculado: boolean }[] }
+interface Usuario { id: string; nombre: string; dni: string | null; correo: string; rol: string; activo: boolean; sedeId: string | null; carrera: string | null; cursoPrincipalId?: string | null; sedes?: (Sede & { tipoAsignacion?: string })[]; condicion?: 'MATRICULADO' | 'LIBRE' | null; estado?: 'ACTIVO' | 'ARCHIVADO' | 'INACTIVO'; ciclos?: { id: string; nombre: string; vinculado: boolean }[] }
 interface Pagina { usuarios: Usuario[]; total: number; pagina: number; limite: number }
 interface OpcionesEstudiantes { carreras: string[]; ciclos: { id: string; nombre: string }[] }
 interface HistorialCredenciales {
@@ -25,6 +25,8 @@ interface HistorialCredenciales {
 interface PasswordTemporal { passwordTemporal: string; venceEn: string; nombre: string }
 const api = '/api/usuarios';
 const opciones = [{ valor: 'POSTULANTE', texto: 'Estudiantes' }, { valor: 'DOCENTE', texto: 'Docentes' }, { valor: 'ADMINISTRADOR', texto: 'Administradores' }];
+const tiposAsignacion = [{ valor: 'TITULAR_TEORIA', texto: 'Titular de teoría' }, { valor: 'SEMINARIO_REFUERZO', texto: 'Reforzamiento' }];
+const nombreTipoAsignacion = (tipo?: string) => tipo === 'TITULAR_TEORIA' ? 'Titular de teoría' : tipo === 'SEMINARIO_REFUERZO' ? 'Reforzamiento' : 'Pendiente de clasificación';
 const mensaje = (error: unknown) => error instanceof Error ? error.message : 'No se pudo completar la operación.';
 
 function StudentRegistrationForm({ ciclos, general, sedes, sedeAsignada, recuperar, ocupado, onSubmit }:
@@ -68,6 +70,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
   const [limite, cambiarLimite] = useState(15);
   const [carreraFiltro, cambiarCarreraFiltro] = useState('');
   const [cursoFiltro, cambiarCursoFiltro] = useState('');
+  const [tipoAsignacionFiltro, cambiarTipoAsignacionFiltro] = useState('');
   const [cicloFiltro, cambiarCicloFiltro] = useState(() => parametrosIniciales.get('cicloId') ?? '');
   const [estadoFiltro, cambiarEstadoFiltro] = useState('');
   const [datos, cambiarDatos] = useState<Pagina>();
@@ -160,6 +163,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
       ...(archivados && !estudiantes ? { archivados: 'true' } : {}), ...(termino && { q: termino }),
       ...(estudiantes && carreraFiltro && { carrera: carreraFiltro }), ...(estudiantes && cicloFiltro && { cicloId: cicloFiltro }),
       ...(rol === 'DOCENTE' && cursoFiltro && { cursoPrincipalId: cursoFiltro }),
+      ...(rol === 'DOCENTE' && tipoAsignacionFiltro && { tipoAsignacion: tipoAsignacionFiltro }),
       ...((estudiantes || rol === 'ADMINISTRADOR' || rol === 'DOCENTE') && estadoFiltro && { estado: estadoFiltro }) });
     const endpoint = api + '?' + query;
     void solicitar<Pagina>(endpoint, { signal: control.signal })
@@ -169,7 +173,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
       } })
       .catch(e => { if (!control.signal.aborted) cambiarError(mensaje(e)); });
     return () => control.abort();
-  }, [controla, opcionesListas, solicitar, rol, sede, pagina, limite, estudiantes, archivados, termino, carreraFiltro, cicloFiltro, cursoFiltro, estadoFiltro, version]);
+  }, [controla, opcionesListas, solicitar, rol, sede, pagina, limite, estudiantes, archivados, termino, carreraFiltro, cicloFiltro, cursoFiltro, tipoAsignacionFiltro, estadoFiltro, version]);
 
   async function operar(accion: () => Promise<void>, texto: string | (() => string), errorLocal?: (mensaje: string) => void) {
     if (mutacion.current) return;
@@ -191,11 +195,16 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
     evento.preventDefault();
     const formulario = evento.currentTarget;
     const datosFormulario = new FormData(formulario);
-    const campos = Object.fromEntries([...datosFormulario.entries()].filter(([nombre]) => nombre !== 'sedeIds'));
+    const campos = Object.fromEntries([...datosFormulario.entries()].filter(([nombre]) => nombre !== 'sedeIds' && nombre !== 'tipoAsignacion' && !nombre.startsWith('tipoSede-')));
     const valores: Record<string, unknown> = Object.fromEntries(Object.entries(campos).filter(([, valor]) => valor !== ''));
-    if (controla && rol === 'DOCENTE' && general) valores.sedeIds = datosFormulario.getAll('sedeIds').map(String);
+    if (controla && rol === 'DOCENTE') {
+      const asignaciones = general
+        ? datosFormulario.getAll('sedeIds').map(String).map(sedeId => ({ sedeId, tipoAsignacion: String(datosFormulario.get('tipoSede-' + sedeId) ?? '') }))
+        : [{ tipoAsignacion: String(datosFormulario.get('tipoAsignacion') ?? '') }];
+      valores.asignacionesSede = asignaciones;
+    }
     if (controla && estudiantes && !general) valores.sedeId = sesion?.sedeId ?? '';
-    if (controla && rol === 'DOCENTE' && general && (valores.sedeIds as string[]).length === 0) {
+    if (controla && rol === 'DOCENTE' && general && !(valores.asignacionesSede as {sedeId:string}[]).length) {
       establecerErrorRegistroDocente('Selecciona al menos una sede para el docente.');
       return;
     }
@@ -332,6 +341,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
         {rol === 'ADMINISTRADOR' && <Selector nombre="filtroEstado" etiqueta="Estado" opciones={[{ valor: 'ACTIVO', texto: 'Activo' }, { valor: 'INACTIVO', texto: 'Inactivo' }]} vacio="Todos los estados" valor={estadoFiltro} onChange={v => actualizarFiltro(() => cambiarEstadoFiltro(v))} />}
         {rol === 'DOCENTE' && <>
           <Selector nombre="filtroCursoDocente" etiqueta="Curso" opciones={(cursos ?? []).map(c => ({ valor: c.id, texto: c.nombre }))} vacio="Todos los cursos" valor={cursoFiltro} onChange={v => actualizarFiltro(() => cambiarCursoFiltro(v))} />
+          <Selector nombre="filtroTipoAsignacion" etiqueta="Tipo de asignación" opciones={[...tiposAsignacion, { valor: 'PENDIENTE_CLASIFICACION', texto: 'Pendiente de clasificación' }]} vacio="Todos los tipos" valor={tipoAsignacionFiltro} onChange={v => actualizarFiltro(() => cambiarTipoAsignacionFiltro(v))} />
           <Selector nombre="filtroEstadoDocente" etiqueta="Estado de cuenta" opciones={[{ valor: 'ACTIVO', texto: 'Activo' }, { valor: 'INACTIVO', texto: 'Inactivo' }]} vacio="Todos los estados" valor={estadoFiltro} onChange={v => actualizarFiltro(() => cambiarEstadoFiltro(v))} />
         </>}
         <Selector nombre="limite" etiqueta="Registros por página" opciones={[10, 15, 25, 50, 100].map(n => ({ valor: String(n), texto: String(n) }))} valor={String(limite)} onChange={v => actualizarFiltro(() => cambiarLimite(Number(v)))} />
@@ -389,18 +399,21 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
         <p>El administrador gestiona su propia contraseña desde Mi cuenta.</p>
       </div> : verDetalles?.rol === 'DOCENTE' ? <div className="grid gap-3">
         <dl className="grid gap-2 sm:grid-cols-2"><div><dt className="font-semibold">Nombre</dt><dd>{verDetalles.nombre}</dd></div><div><dt className="font-semibold">DNI</dt><dd>{verDetalles.dni ?? '—'}</dd></div><div><dt className="font-semibold">Correo</dt><dd>{verDetalles.correo}</dd></div><div><dt className="font-semibold">Estado de cuenta</dt><dd>{verDetalles.activo ? 'Activo' : 'Inactivo'}</dd></div><div><dt className="font-semibold">Curso principal</dt><dd>{(cursos ?? []).find(c => c.id === verDetalles.cursoPrincipalId)?.nombre ?? '—'}</dd></div></dl>
-        <section aria-label="Sedes del docente"><h3 className="font-semibold">Sedes vinculadas</h3>{verDetalles.sedes?.length ? <ul className="list-disc pl-5">{verDetalles.sedes.map(s => <li key={s.id}>{s.nombre}{(general || String(s.id) === String(sesion?.sedeId)) && <Boton className="boton-secundario ml-2" disabled={ocupado} onClick={() => {
+        <section aria-label="Sedes del docente"><h3 className="font-semibold">Sedes vinculadas</h3>{verDetalles.sedes?.length ? <ul className="grid gap-3">{verDetalles.sedes.map(s => <li key={s.id} className="rounded-lg border border-slate-200 p-3"><strong>{s.nombre}</strong><span className="ml-2 text-sm">{nombreTipoAsignacion(s.tipoAsignacion)}</span>{(general || String(s.id) === String(sesion?.sedeId)) && <form onSubmit={e => { e.preventDefault(); const tipoAsignacion = String(new FormData(e.currentTarget).get('tipoAsignacion') ?? ''); const pendiente = s.tipoAsignacion === 'PENDIENTE_CLASIFICACION';
+          void operar(async () => { await solicitar(api + '/docentes/' + verDetalles.id + '/sedes/' + s.id + (pendiente ? '/clasificar' : '/tipo'), { method: 'PATCH', datos: { tipoAsignacion } }); abrirDetalles({ ...verDetalles, sedes: verDetalles.sedes?.map(v => v.id === s.id ? { ...v, tipoAsignacion } : v) }); }, pendiente ? 'Asignación clasificada.' : 'Tipo de asignación actualizado.');
+        }} className="mt-2 flex flex-wrap items-end gap-2"><Selector nombre="tipoAsignacion" etiqueta={s.tipoAsignacion === 'PENDIENTE_CLASIFICACION' ? 'Clasificar asignación' : 'Tipo de asignación'} opciones={tiposAsignacion} vacio="Selecciona un tipo" inicial={s.tipoAsignacion === 'PENDIENTE_CLASIFICACION' ? undefined : s.tipoAsignacion} requerido /><Boton className="boton-secundario" disabled={ocupado}>{s.tipoAsignacion === 'PENDIENTE_CLASIFICACION' ? 'Clasificar' : 'Guardar tipo'}</Boton></form>}{(general || String(s.id) === String(sesion?.sedeId)) && <Boton className="boton-secundario mt-2" disabled={ocupado} onClick={() => {
           if (!window.confirm(`Retirar vínculo de ${s.nombre}? El docente conservará su cuenta e historial.`)) return;
           void operar(async () => { await solicitar(api + '/docentes/' + verDetalles.id + '/sedes/' + s.id, { method: 'DELETE' }); abrirDetalles({ ...verDetalles, sedes: verDetalles.sedes?.filter(v => v.id !== s.id) }); }, 'Vínculo de sede retirado.');
         }}>{general ? 'Retirar vínculo' : 'Retirar vínculo de mi sede'}</Boton>}</li>)}</ul> : <p>Sin sedes vinculadas.</p>}</section>
-        {!verDetalles.sedes?.some(s => String(s.id) === String(sesion?.sedeId)) && !general && sesion?.sedeId && <Boton disabled={ocupado} onClick={() => {
+        {!verDetalles.sedes?.some(s => String(s.id) === String(sesion?.sedeId)) && !general && sesion?.sedeId && <form onSubmit={e => { e.preventDefault(); const tipoAsignacion = String(new FormData(e.currentTarget).get('tipoAsignacion') ?? '');
           if (!window.confirm('Vincular este docente a tu sede? Tendrá acceso académico en ella.')) return;
-          void operar(async () => { await solicitar(api + '/docentes/' + verDetalles.id + '/sedes', { method: 'PUT', datos: {} }); const propia = sedesVisibles.find(s => String(s.id) === String(sesion?.sedeId)); if (propia) abrirDetalles({ ...verDetalles, sedes: [...(verDetalles.sedes ?? []), propia] }); }, 'Docente vinculado a mi sede.');
-        }}>Vincular a mi sede</Boton>}
+          void operar(async () => { await solicitar(api + '/docentes/' + verDetalles.id + '/sedes', { method: 'PUT', datos: { tipoAsignacion } }); const propia = sedesVisibles.find(s => String(s.id) === String(sesion?.sedeId)); if (propia) abrirDetalles({ ...verDetalles, sedes: [...(verDetalles.sedes ?? []), { ...propia, tipoAsignacion }] }); }, 'Docente vinculado a mi sede.');
+        }} className="flex flex-wrap items-end gap-2"><Selector nombre="tipoAsignacion" etiqueta="Tipo en mi sede" opciones={tiposAsignacion} vacio="Selecciona un tipo" requerido /><Boton disabled={ocupado}>Vincular a mi sede</Boton></form>}
         {general && <form onSubmit={e => { e.preventDefault(); if (!sedeDocenteNueva) return; const sedeVinculada = sedes?.find(s => String(s.id) === sedeDocenteNueva);
           if (!window.confirm(`Vincular el docente a ${sedeVinculada?.nombre ?? 'la sede seleccionada'}? Tendrá acceso académico allí.`)) return;
-          void operar(async () => { await solicitar(api + '/docentes/' + verDetalles.id + '/sedes', { method: 'PUT', datos: { sedeId: sedeDocenteNueva } }); if (sedeVinculada) abrirDetalles({ ...verDetalles, sedes: [...(verDetalles.sedes ?? []).filter(s => s.id !== sedeVinculada.id), sedeVinculada] }); cambiarSedeDocenteNueva(''); }, 'Docente vinculado a la sede.');
-        }} className="flex flex-wrap items-end gap-2"><Selector nombre="sedeVinculoDocente" etiqueta="Vincular a otra sede" opciones={(sedes ?? []).filter(s => !verDetalles.sedes?.some(v => String(v.id) === String(s.id))).map(s => ({ valor: s.id, texto: s.nombre }))} valor={sedeDocenteNueva} onChange={cambiarSedeDocenteNueva} vacio="Selecciona una sede" requerido /><Boton disabled={ocupado || !sedeDocenteNueva}>Vincular sede</Boton></form>}
+          const tipoAsignacion = String(new FormData(e.currentTarget).get('tipoAsignacion') ?? '');
+          void operar(async () => { await solicitar(api + '/docentes/' + verDetalles.id + '/sedes', { method: 'PUT', datos: { sedeId: sedeDocenteNueva, tipoAsignacion } }); if (sedeVinculada) abrirDetalles({ ...verDetalles, sedes: [...(verDetalles.sedes ?? []).filter(s => s.id !== sedeVinculada.id), { ...sedeVinculada, tipoAsignacion }] }); cambiarSedeDocenteNueva(''); }, 'Docente vinculado a la sede.');
+        }} className="flex flex-wrap items-end gap-2"><Selector nombre="sedeVinculoDocente" etiqueta="Vincular a otra sede" opciones={(sedes ?? []).filter(s => !verDetalles.sedes?.some(v => String(v.id) === String(s.id))).map(s => ({ valor: s.id, texto: s.nombre }))} valor={sedeDocenteNueva} onChange={cambiarSedeDocenteNueva} vacio="Selecciona una sede" requerido /><Selector nombre="tipoAsignacion" etiqueta="Tipo en sede seleccionada" opciones={tiposAsignacion} vacio="Selecciona un tipo" requerido /><Boton disabled={ocupado || !sedeDocenteNueva}>Vincular sede</Boton></form>}
         {general && <form onSubmit={e => { e.preventDefault(); const cursoPrincipalId = String(new FormData(e.currentTarget).get('cursoPrincipalId') ?? '');
           if (!window.confirm('Cambiar el curso principal afectará las operaciones académicas de este docente en todas sus sedes. ¿Continuar?')) return;
           void operar(async () => { await solicitar(api + '/docentes/' + verDetalles.id + '/curso-principal', { method: 'PATCH', datos: { cursoPrincipalId } }); abrirDetalles({ ...verDetalles, cursoPrincipalId }); }, 'Curso principal actualizado.');
@@ -565,8 +578,8 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
         <Campo id="docente-dni" name="dni" etiqueta="DNI" inputMode="numeric" pattern="[0-9]{8}" required />
         <Selector nombre="cursoPrincipalId" etiqueta="Curso principal" opciones={(cursos ?? []).map(c => ({ valor: c.id, texto: c.nombre }))} vacio="Selecciona un curso" requerido />
         {general ? <fieldset className="grid gap-2" aria-required="true"><legend className="text-sm font-semibold">Sedes del docente</legend>
-          {(sedes ?? []).map(s => <label key={s.id} className="flex items-center gap-2"><input type="checkbox" name="sedeIds" value={s.id} />{s.nombre}</label>)}
-        </fieldset> : <p className="text-sm text-slate-600">Se asignará exclusivamente a tu sede: {sedesVisibles[0]?.nombre ?? 'sede autenticada'}.</p>}
+          {(sedes ?? []).map(s => <div key={s.id} className="flex flex-wrap items-center gap-3"><label className="flex items-center gap-2"><input type="checkbox" name="sedeIds" value={s.id} />{s.nombre}</label><Selector nombre={'tipoSede-' + s.id} etiqueta={'Tipo en ' + s.nombre} opciones={tiposAsignacion} vacio="Selecciona un tipo" /></div>)}
+        </fieldset> : <><p className="text-sm text-slate-600">Se asignará exclusivamente a tu sede: {sedesVisibles[0]?.nombre ?? 'sede autenticada'}.</p><Selector nombre="tipoAsignacion" etiqueta="Tipo de asignación" opciones={tiposAsignacion} vacio="Selecciona un tipo" requerido /></>}
         {errorRegistroDocente && <p role="alert" className="text-sm text-red-700">{errorRegistroDocente}</p>}
         <Boton type="submit" disabled={ocupado || !cursos?.length}>{ocupado ? 'Guardando…' : 'Guardar docente'}</Boton>
       </form>

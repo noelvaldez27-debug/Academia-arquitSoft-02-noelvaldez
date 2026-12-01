@@ -14,6 +14,7 @@ import { ReactivarUsuarioUseCase } from '../aplicacion/reactivar-usuario.use-cas
 import { RegistrarAdministradorSedeUseCase } from '../aplicacion/registrar-administrador-sede.use-case';
 import { ListarSedesUseCase } from '../aplicacion/listar-sedes.use-case';
 import { CrearSedeUseCase } from '../aplicacion/crear-sede.use-case';
+import { GestionarDocentesUseCase } from '../aplicacion/gestionar-docentes.use-case';
 import { Sede } from '../dominio';
 import { ServicioToken, PayloadToken } from '../aplicacion/servicio-token.port';
 import {
@@ -41,6 +42,7 @@ describe('Rutas de Usuario (ADR-008, CA-U01, CA-U03, CA-U05, CA-U06)', () => {
   let mockRegistrarAdministradorSedeUseCase: Partial<RegistrarAdministradorSedeUseCase>;
   let mockListarSedesUseCase: Partial<ListarSedesUseCase>;
   let mockCrearSedeUseCase: Partial<CrearSedeUseCase>;
+  let mockGestionarDocentesUseCase: Partial<GestionarDocentesUseCase>;
   let mockServicioToken: Partial<ServicioToken>;
   let mockUsuarioRepo: Partial<UsuarioRepository>;
 
@@ -78,6 +80,10 @@ describe('Rutas de Usuario (ADR-008, CA-U01, CA-U03, CA-U05, CA-U06)', () => {
     mockCrearSedeUseCase = {
       ejecutar: jest.fn(),
     };
+    mockGestionarDocentesUseCase = {
+      vincularSede: jest.fn(), desvincularSede: jest.fn(), cambiarCursoPrincipal: jest.fn(),
+      cambiarTipoAsignacion: jest.fn(), clasificarAsignacion: jest.fn(),
+    };
     mockServicioToken = {
       verificarToken: jest.fn(),
     };
@@ -96,7 +102,8 @@ describe('Rutas de Usuario (ADR-008, CA-U01, CA-U03, CA-U05, CA-U06)', () => {
       mockReactivarUsuarioUseCase as ReactivarUsuarioUseCase,
       mockRegistrarAdministradorSedeUseCase as RegistrarAdministradorSedeUseCase,
       mockListarSedesUseCase as ListarSedesUseCase,
-      mockCrearSedeUseCase as CrearSedeUseCase
+      mockCrearSedeUseCase as CrearSedeUseCase,
+      mockGestionarDocentesUseCase as GestionarDocentesUseCase
     );
 
     const middleware = new MiddlewareAutenticacion(
@@ -107,6 +114,23 @@ describe('Rutas de Usuario (ADR-008, CA-U01, CA-U03, CA-U05, CA-U06)', () => {
     app = express();
     app.use(express.json());
     app.use('/api/usuarios', crearRutasUsuario(controller, middleware));
+  });
+
+  it('envía tipo y actor a la acción explícita de clasificación de vínculo', async () => {
+    const payload = { id: '900', rol: RolUsuario.Administrador,
+      alcanceAdministrador: AlcanceAdministrador.General };
+    (mockServicioToken.verificarToken as jest.Mock).mockResolvedValueOnce(payload);
+    (mockUsuarioRepo.buscarPorId as jest.Mock).mockResolvedValueOnce(Usuario.crearAdministradorGeneral({
+      id: '900', nombre: 'Admin Sintético', correo: '900@example.test', passwordHash: 'hash-ficticio',
+    }));
+    (mockGestionarDocentesUseCase.clasificarAsignacion as jest.Mock).mockResolvedValueOnce({
+      docenteId: '71', sedeId: '2', tipoAsignacion: 'TITULAR_TEORIA',
+    });
+    const res = await request(app).patch('/api/usuarios/docentes/71/sedes/2/clasificar')
+      .set('Authorization', 'Bearer token_admin_general').send({ tipoAsignacion: 'TITULAR_TEORIA' });
+    expect(res.status).toBe(200);
+    expect(mockGestionarDocentesUseCase.clasificarAsignacion).toHaveBeenCalledWith('71', '2', 'TITULAR_TEORIA',
+      expect.objectContaining({ id: '900', alcanceAdministrador: AlcanceAdministrador.General }));
   });
 
   describe('POST /api/usuarios/login', () => {
@@ -360,13 +384,19 @@ describe('Rutas de Usuario (ADR-008, CA-U01, CA-U03, CA-U05, CA-U06)', () => {
       const res = await request(app)
         .post('/api/usuarios/docentes')
         .set('Authorization', 'Bearer token_admin')
-        .send({ nombre: 'Profesor Ricardo', dni: '10203040', cursoPrincipalId: 'curso-sintetico', sedeIds: ['2', '3'] });
+        .send({ nombre: 'Profesor Ricardo', dni: '10203040', cursoPrincipalId: 'curso-sintetico', asignacionesSede: [
+          { sedeId: '2', tipoAsignacion: 'TITULAR_TEORIA' },
+          { sedeId: '3', tipoAsignacion: 'SEMINARIO_REFUERZO' },
+        ] });
 
       expect(res.status).toBe(201);
       expect(res.body.id).toBe('doc-nuevo');
       expect(res.body.correo).toBe('10203040@sofia.edu');
       expect(res.body.passwordHash).toBeUndefined();
-      expect(mockDocenteUseCase.ejecutar).toHaveBeenCalledWith(expect.objectContaining({ sedeIds: ['2', '3'] }));
+      expect(mockDocenteUseCase.ejecutar).toHaveBeenCalledWith(expect.objectContaining({ asignacionesSede: [
+        { sedeId: '2', tipoAsignacion: 'TITULAR_TEORIA' },
+        { sedeId: '3', tipoAsignacion: 'SEMINARIO_REFUERZO' },
+      ] }));
     });
 
     it('(CA-U30) permite que AS solicite el alta, dejando la sede bajo control del caso de uso', async () => {
@@ -396,7 +426,7 @@ describe('Rutas de Usuario (ADR-008, CA-U01, CA-U03, CA-U05, CA-U06)', () => {
         .send({ nombre: 'Profesor Ricardo', dni: '10203040', cursoPrincipalId: 'curso-sintetico' });
 
       expect(res.status).toBe(201);
-      expect(mockDocenteUseCase.ejecutar).toHaveBeenCalledWith(expect.objectContaining({ sedeIds: undefined,
+      expect(mockDocenteUseCase.ejecutar).toHaveBeenCalledWith(expect.objectContaining({ asignacionesSede: undefined,
         ejecutor: expect.objectContaining({ alcanceAdministrador: AlcanceAdministrador.Sede, sedeId: 'Hana' }) }));
     });
   });
@@ -658,18 +688,18 @@ describe('Rutas de Usuario (ADR-008, CA-U01, CA-U03, CA-U05, CA-U06)', () => {
       expect(res.body.usuarios[0].nombre).toBe('Alumno Test');
     });
 
-    it('acepta filtros de curso y estado en la consulta docente y conserva el actor de sede', async () => {
+    it('acepta filtros de curso, tipo y estado docente y conserva el actor de sede', async () => {
       (mockServicioToken.verificarToken as jest.Mock).mockResolvedValueOnce(mockAdminSedePayload);
       (mockUsuarioRepo.buscarPorId as jest.Mock).mockResolvedValueOnce(mockAdminSede);
       (mockListarUsuariosUseCase.ejecutar as jest.Mock).mockResolvedValueOnce({
         usuarios: [], total: 0, pagina: 1, limite: 15,
       });
       const res = await request(app)
-        .get('/api/usuarios?rol=DOCENTE&cursoPrincipalId=biologia&estado=ACTIVO')
+        .get('/api/usuarios?rol=DOCENTE&cursoPrincipalId=biologia&tipoAsignacion=SEMINARIO_REFUERZO&estado=ACTIVO')
         .set('Authorization', 'Bearer token_admin_sede');
       expect(res.status).toBe(200);
       expect(mockListarUsuariosUseCase.ejecutar).toHaveBeenCalledWith(expect.objectContaining({
-        rol: RolUsuario.Docente, cursoPrincipalId: 'biologia', estado: 'ACTIVO',
+        rol: RolUsuario.Docente, cursoPrincipalId: 'biologia', tipoAsignacion: 'SEMINARIO_REFUERZO', estado: 'ACTIVO',
         ejecutor: expect.objectContaining({ alcanceAdministrador: AlcanceAdministrador.Sede, sedeId: '1' }),
       }));
     });

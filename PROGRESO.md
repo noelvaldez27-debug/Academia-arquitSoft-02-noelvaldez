@@ -504,3 +504,11 @@ Secuencia tras aprobación: (1) cerrar Usuarios 59–62 ya autorizadas sin incor
 ### Corrección vigente tras aprobación de doce reglas · 1 de diciembre de 2026
 
 La confirmación más reciente del usuario aprueba las doce reglas de entrega, separatas, Word/PDF, claves/revisión humana, configuración/publicación, tiempo de ingreso, reutilización por sede, cuadernillo antes de publicar, modalidades, preservación histórica y confidencialidad/Gemini. Esto reemplaza como pendiente los mismos temas en esta nota anterior. Solo reemplazos y preguntas sobrantes quedan por definir en Banco, sin bloquear Usuarios. La Skill `evalua-net-ui` se encuentra ahora en el catálogo activo; aplicarla junto con `docs/frontend/sistema-diseno.md`. Continuar exclusivamente Usuarios 59–62.
+
+## Implementación autorizada — tipos de asignación docente por sede
+
+Usuarios 59 y 61 / Frontend F1.12 están implementadas y verificadas focalizadamente: captura y gestión explícita de TITULAR_TEORIA/SEMINARIO_REFUERZO por vínculo, permisos AG/AS, clasificación de legados, filtro de tipo, OpenAPI y mensajes de conflicto seguros. Se preservan cuenta/DNI/curso único, credenciales, relaciones históricas e idempotencia solo con tipo coincidente. Reemplazos y preguntas sobrantes son un pendiente de Banco, no bloquean Usuarios.
+
+Usuarios 60 tiene migración 028 y prueba de integración implementadas, pero sigue abierta hasta validación PostgreSQL aislada: vínculos previos quedan `PENDIENTE_CLASIFICACION` sin inferencia, y la ocupación única `(sede_id, curso_id)` es mantenida transaccionalmente. `USUARIOS_TEST_DATABASE_URL` no está configurada en este entorno; no se ejecutó PostgreSQL ni se aplicó la migración. No se tocó la base operativa.
+
+Evidencias ejecutadas por Codex: backend focalizado 75/75 en 6 suites (31 pruebas HTTP filtradas por loopback en sandbox); Supertest posterior: filtro 1/1, alta CA-U30 1/1 y clasificación protegida 1/1; frontend gestión 11/11 y nueva regresión de clasificación 1/1; builds backend y frontend aprobados. Sin Playwright ni prueba manual. Usuarios 62 permanece abierta hasta la integración PostgreSQL y consolidación; AC03/AC06 pendientes, Sprint 2 abierto y Sprint 3 no iniciado. Siguiente paso: validar la migración en `evalua_net_test`, luego cerrar Usuarios 60/62 si pasa y registrar evidencia; no aplicar a base operativa.

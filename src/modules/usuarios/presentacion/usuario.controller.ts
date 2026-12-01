@@ -88,12 +88,12 @@ export class UsuarioController {
 
   public registrarDocente = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { nombre, dni, cursoPrincipalId, sedeIds } = req.body ?? {};
+      const { nombre, dni, cursoPrincipalId, asignacionesSede } = req.body ?? {};
       const docente = await this.registrarDocenteUseCase.ejecutar({
         nombre,
         dni,
         cursoPrincipalId,
-        sedeIds,
+        asignacionesSede,
         ejecutor: req.usuario
           ? {
               id: req.usuario.id,
@@ -124,7 +124,7 @@ export class UsuarioController {
       if (!this.gestionarDocentesUseCase) throw new Error('Gestión de docentes no configurada.');
       const sedeId = typeof req.body?.sedeId === 'string' ? req.body.sedeId : undefined;
       const resultado = await this.gestionarDocentesUseCase.vincularSede(
-        req.params.id as string, sedeId, this.ejecutor(req),
+        req.params.id as string, sedeId, req.body?.tipoAsignacion, this.ejecutor(req),
       );
       res.status(200).json(resultado);
     } catch (error) {
@@ -149,6 +149,30 @@ export class UsuarioController {
       if (!this.gestionarDocentesUseCase) throw new Error('Gestión de docentes no configurada.');
       const resultado = await this.gestionarDocentesUseCase.cambiarCursoPrincipal(
         req.params.id as string, req.body?.cursoPrincipalId, this.ejecutor(req),
+      );
+      res.status(200).json(resultado);
+    } catch (error) {
+      this.manejarError(error, res);
+    }
+  };
+
+  public cambiarTipoAsignacionDocente = async (req: Request, res: Response): Promise<void> => {
+    try {
+      if (!this.gestionarDocentesUseCase) throw new Error('Gestión de docentes no configurada.');
+      const resultado = await this.gestionarDocentesUseCase.cambiarTipoAsignacion(
+        req.params.id as string, req.params.sedeId as string, req.body?.tipoAsignacion, this.ejecutor(req),
+      );
+      res.status(200).json(resultado);
+    } catch (error) {
+      this.manejarError(error, res);
+    }
+  };
+
+  public clasificarAsignacionDocente = async (req: Request, res: Response): Promise<void> => {
+    try {
+      if (!this.gestionarDocentesUseCase) throw new Error('Gestión de docentes no configurada.');
+      const resultado = await this.gestionarDocentesUseCase.clasificarAsignacion(
+        req.params.id as string, req.params.sedeId as string, req.body?.tipoAsignacion, this.ejecutor(req),
       );
       res.status(200).json(resultado);
     } catch (error) {
@@ -220,7 +244,7 @@ export class UsuarioController {
 
   public listarUsuarios = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { rol, sedeId, pagina, limite, archivados, q, carrera, cicloId, estado, cursoPrincipalId } = req.query;
+      const { rol, sedeId, pagina, limite, archivados, q, carrera, cicloId, estado, cursoPrincipalId, tipoAsignacion } = req.query;
       if (q !== undefined && (typeof q !== 'string' || q.trim().length > 160)) {
         res.status(400).json({ error: 'La búsqueda debe tener hasta 160 caracteres.' });
         return;
@@ -245,6 +269,10 @@ export class UsuarioController {
       if (cursoPrincipalId !== undefined && (typeof cursoPrincipalId !== 'string' ||
           cursoPrincipalId.trim().length === 0 || cursoPrincipalId.length > 100)) {
         res.status(400).json({ error: 'El curso principal solicitado no es válido.' });
+        return;
+      }
+      if (tipoAsignacion !== undefined && !['TITULAR_TEORIA', 'SEMINARIO_REFUERZO', 'PENDIENTE_CLASIFICACION'].includes(String(tipoAsignacion))) {
+        res.status(400).json({ error: 'El tipo de asignación solicitado no es válido.' });
         return;
       }
       if (cicloId !== undefined && (typeof cicloId !== 'string' ||
@@ -276,6 +304,7 @@ export class UsuarioController {
         ...(typeof cicloId === 'string' && { cicloId }),
         ...(typeof estado === 'string' && { estado: estado as 'ACTIVO' | 'ARCHIVADO' | 'INACTIVO' }),
         ...(typeof cursoPrincipalId === 'string' && { cursoPrincipalId }),
+        ...(typeof tipoAsignacion === 'string' && { tipoAsignacion: tipoAsignacion as import('../dominio').TipoAsignacionDocente }),
         ejecutor: req.usuario
           ? {
               id: req.usuario.id,

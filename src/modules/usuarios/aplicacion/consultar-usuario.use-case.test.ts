@@ -100,6 +100,7 @@ test('el puerto público expone solo el curso y sedes activas del alcance docent
     listarIdsPorCurso: jest.fn().mockResolvedValue(['701']),
     listarSedesActivas: jest.fn().mockResolvedValue([]),
     vincularSede: jest.fn(), vincularSedes: jest.fn(), desvincularSede: jest.fn(), cambiarCursoPrincipal: jest.fn(),
+    cambiarTipoAsignacion: jest.fn(), clasificarAsignacion: jest.fn(),
   };
   const caso = new ConsultarUsuarioUseCase({} as never, docenteRepository);
   await expect(caso.consultarAlcanceDocente('701')).resolves.toEqual(alcance);

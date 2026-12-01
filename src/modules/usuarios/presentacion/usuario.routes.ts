@@ -37,6 +37,10 @@ export function crearRutasUsuario(
     middleware.requerirRol(RolUsuario.Administrador), controller.vincularDocenteSede);
   router.delete('/docentes/:id/sedes/:sedeId', middleware.autenticar,
     middleware.requerirRol(RolUsuario.Administrador), controller.desvincularDocenteSede);
+  router.patch('/docentes/:id/sedes/:sedeId/tipo', middleware.autenticar,
+    middleware.requerirRol(RolUsuario.Administrador), controller.cambiarTipoAsignacionDocente);
+  router.patch('/docentes/:id/sedes/:sedeId/clasificar', middleware.autenticar,
+    middleware.requerirRol(RolUsuario.Administrador), controller.clasificarAsignacionDocente);
   router.patch('/docentes/:id/curso-principal', middleware.autenticar,
     middleware.requerirRol(RolUsuario.Administrador), controller.cambiarCursoPrincipalDocente);
 

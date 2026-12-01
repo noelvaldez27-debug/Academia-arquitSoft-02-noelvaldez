@@ -9,6 +9,7 @@ import {
   UsuarioRepository,
 } from '../dominio';
 import type { CatalogoCursosPort } from './catalogo-cursos.port';
+import { TipoAsignacionDocente, type TipoAsignacionDocenteActivo } from '../dominio/docente-repository';
 
 export interface EjecutorGestionDocentes {
   id: string;
@@ -25,12 +26,13 @@ export class GestionarDocentesUseCase {
     private readonly catalogo: CatalogoCursosPort,
   ) {}
 
-  async vincularSede(docenteId: string, sedeSolicitada: string | undefined, ejecutor?: EjecutorGestionDocentes) {
+  async vincularSede(docenteId: string, sedeSolicitada: string | undefined, tipoAsignacion: unknown, ejecutor?: EjecutorGestionDocentes) {
     const actor = this.administrador(ejecutor);
     const sedeId = this.resolverSede(actor, sedeSolicitada);
+    const tipo = this.tipo(tipoAsignacion);
     await this.verificarDocente(docenteId);
     if (!await this.sedes.buscarPorId(sedeId)) throw new ErrorNoEncontrado('Sede no encontrada.');
-    const resultado = await this.docentes.vincularSede(docenteId.trim(), sedeId);
+    const resultado = await this.docentes.vincularSede(docenteId.trim(), sedeId, tipo, actor.id);
     if (!resultado) throw new ErrorNoEncontrado('Docente no encontrado.');
     return { docenteId: docenteId.trim(), sedeId, resultado };
   }
@@ -40,7 +42,7 @@ export class GestionarDocentesUseCase {
     const sedeId = this.resolverSede(actor, sedeSolicitada);
     await this.verificarDocente(docenteId);
     if (!await this.sedes.buscarPorId(sedeId)) throw new ErrorNoEncontrado('Sede no encontrada.');
-    const desvinculado = await this.docentes.desvincularSede(docenteId.trim(), sedeId);
+    const desvinculado = await this.docentes.desvincularSede(docenteId.trim(), sedeId, actor.id);
     if (!desvinculado) throw new ErrorNoEncontrado('No existe un vínculo activo para ese docente y sede.');
     return { docenteId: docenteId.trim(), sedeId, desvinculado: true };
   }
@@ -57,6 +59,35 @@ export class GestionarDocentesUseCase {
     const actualizado = await this.docentes.cambiarCursoPrincipal(docenteId.trim(), cursoId.trim());
     if (!actualizado) throw new ErrorNoEncontrado('Docente no encontrado.');
     return { docenteId: docenteId.trim(), cursoPrincipalId: cursoId.trim() };
+  }
+
+  async cambiarTipoAsignacion(docenteId: string, sedeSolicitada: string | undefined, tipoAsignacion: unknown, ejecutor?: EjecutorGestionDocentes) {
+    const actor = this.administrador(ejecutor);
+    const sedeId = this.resolverSede(actor, sedeSolicitada);
+    const tipo = this.tipo(tipoAsignacion);
+    await this.verificarDocente(docenteId);
+    if (!await this.sedes.buscarPorId(sedeId)) throw new ErrorNoEncontrado('Sede no encontrada.');
+    const cambiado = await this.docentes.cambiarTipoAsignacion(docenteId.trim(), sedeId, tipo, actor.id);
+    if (!cambiado) throw new ErrorNoEncontrado('No existe una asignación clasificada activa para ese docente y sede.');
+    return { docenteId: docenteId.trim(), sedeId, tipoAsignacion: tipo };
+  }
+
+  async clasificarAsignacion(docenteId: string, sedeSolicitada: string | undefined, tipoAsignacion: unknown, ejecutor?: EjecutorGestionDocentes) {
+    const actor = this.administrador(ejecutor);
+    const sedeId = this.resolverSede(actor, sedeSolicitada);
+    const tipo = this.tipo(tipoAsignacion);
+    await this.verificarDocente(docenteId);
+    if (!await this.sedes.buscarPorId(sedeId)) throw new ErrorNoEncontrado('Sede no encontrada.');
+    const clasificado = await this.docentes.clasificarAsignacion(docenteId.trim(), sedeId, tipo, actor.id);
+    if (!clasificado) throw new ErrorNoEncontrado('No existe una asignación pendiente de clasificación para ese docente y sede.');
+    return { docenteId: docenteId.trim(), sedeId, tipoAsignacion: tipo };
+  }
+
+  private tipo(valor: unknown): TipoAsignacionDocenteActivo {
+    if (valor !== TipoAsignacionDocente.TitularTeoria && valor !== TipoAsignacionDocente.SeminarioRefuerzo) {
+      throw new ErrorValidacion('Selecciona un tipo de asignación académica válido.');
+    }
+    return valor;
   }
 
   private administrador(ejecutor?: EjecutorGestionDocentes): EjecutorGestionDocentes {
