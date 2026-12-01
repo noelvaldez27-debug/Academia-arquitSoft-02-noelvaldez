@@ -70,6 +70,8 @@ pruebaPostgres('migraci√≥n de Banco conserva legados sin sede y restringe versi√
     await cliente.query(outbox);
     const congelamiento = await readFile(path.resolve(process.cwd(), 'migraciones/031_congelar_seleccion_simulacro.sql'), 'utf8');
     await cliente.query(congelamiento);
+    const textoExtraido = await readFile(path.resolve(process.cwd(), 'migraciones/032_texto_extraido_entrega_preguntas.sql'), 'utf8');
+    await cliente.query(textoExtraido);
 
     const legada = await cliente.query(`
       SELECT p.sede_id, v.sede_id AS version_sede, v.estado, v.contenido

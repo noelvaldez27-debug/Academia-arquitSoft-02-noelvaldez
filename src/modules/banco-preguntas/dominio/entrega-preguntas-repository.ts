@@ -32,7 +32,7 @@ export interface EntregaPreguntasRepository {
   buscar(id: string): Promise<EntregaPregunta | null>;
   listar(sedeIds: string[], simulacroId: string): Promise<EntregaPregunta[]>;
   reclamarParaProceso(id: string): Promise<EntregaPregunta | null>;
-  guardarPropuestas(id: string, propuestas: PropuestaEntregaPregunta[]): Promise<void>;
+  guardarPropuestas(id: string, propuestas: PropuestaEntregaPregunta[], textoExtraido?: string): Promise<void>;
   marcarError(id: string, motivoSeguro: string): Promise<void>;
   guardarVersionNueva(version: VersionPregunta): Promise<void>;
   validarVersion(preguntaId: string, numeroVersion: number, docenteId: string, fecha: Date): Promise<VersionPregunta>;

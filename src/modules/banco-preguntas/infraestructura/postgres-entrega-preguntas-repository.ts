@@ -90,7 +90,7 @@ export class PostgresEntregaPreguntasRepository implements EntregaPreguntasRepos
     return transaccionBanco(this.bd as Pool, async tx => {
       const { rows } = await tx.query<EntregaPregunta>(
         `UPDATE entregas_preguntas SET estado = 'EN_PROCESO', motivo_error = NULL
-         WHERE id = $1 AND estado IN ('RECIBIDA', 'ERROR')
+         WHERE id = $1 AND estado IN ('RECIBIDA', 'EN_PROCESO', 'ERROR')
          RETURNING id, sede_id::text AS "sedeId", curso_id AS "cursoId", simulacro_id AS "simulacroId",
                    docente_id AS "docenteId", archivo, mime, clave_idempotencia AS "claveIdempotencia",
                    huella_sha256 AS "huellaSha256", estado, motivo_error AS "motivoError"`, [id],
@@ -99,7 +99,7 @@ export class PostgresEntregaPreguntasRepository implements EntregaPreguntasRepos
     });
   }
 
-  async guardarPropuestas(id: string, propuestas: PropuestaEntregaPregunta[]): Promise<void> {
+  async guardarPropuestas(id: string, propuestas: PropuestaEntregaPregunta[], textoExtraido?: string): Promise<void> {
     await transaccionBanco(this.bd as Pool, async tx => {
       const { rows } = await tx.query<{ estado: string }>(
         'SELECT estado FROM entregas_preguntas WHERE id = $1 FOR UPDATE', [id],
@@ -124,7 +124,10 @@ export class PostgresEntregaPreguntasRepository implements EntregaPreguntasRepos
           }
         }
       }
-      await tx.query("UPDATE entregas_preguntas SET estado = 'PENDIENTE_REVISION' WHERE id = $1", [id]);
+      await tx.query(
+        `UPDATE entregas_preguntas SET estado = 'PENDIENTE_REVISION', texto_extraido = COALESCE($2, texto_extraido)
+          WHERE id = $1`, [id, textoExtraido ?? null],
+      );
     });
   }
 
