@@ -71,16 +71,22 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
     };
 
     mockDocenteRepository = {
-      registrarNuevo: jest.fn().mockImplementation(async usuario => Usuario.crearDocente({
+      registrarNuevo: jest.fn().mockImplementation(async usuario => {
+        const creado = Usuario.crearDocente({
         id: 'docente-sede-701', nombre: usuario.nombre, dni: usuario.dni!, correo: usuario.correo,
         passwordHash: usuario.passwordHash, cursoPrincipalId: usuario.cursoPrincipalId!, activo: usuario.activo,
-      })),
+        });
+        usuariosEnMemoria.push(creado);
+        return creado;
+      }),
       consultarAlcance: jest.fn(), listarIdsPorCurso: jest.fn(),
       vincularSede: jest.fn().mockResolvedValue('VINCULADO'),
+      vincularSedes: jest.fn().mockResolvedValue(true),
       desvincularSede: jest.fn(), cambiarCursoPrincipal: jest.fn(),
     };
     mockSedeRepository = {
-      guardar: jest.fn(), buscarPorId: jest.fn().mockResolvedValue({ id: '3', nombre: 'Hana' }),
+      guardar: jest.fn(), buscarPorId: jest.fn().mockImplementation(async (id: string) =>
+        ['2', '3'].includes(id) ? { id, nombre: id === '2' ? 'Central' : 'Hana' } : null),
       buscarPorNombre: jest.fn(), listarTodas: jest.fn(),
     };
 
@@ -100,6 +106,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       nombre: 'Profesor Ricardo Palma',
       dni: '10203040',
       cursoPrincipalId: 'curso-sintetico',
+      sedeIds: ['2', '3'],
       ejecutor: ejecutorAdminGeneral,
     };
 
@@ -115,7 +122,34 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
     expect(docente.carrera).toBeNull();
     expect(docente.cursoPrincipalId).toBe('curso-sintetico');
     expect(docente.activo).toBe(true);
-    expect(mockUsuarioRepo.guardar).toHaveBeenCalled();
+    expect(mockDocenteRepository.registrarNuevo).toHaveBeenCalledWith(expect.objectContaining({ rol: RolUsuario.Docente }), ['2', '3']);
+    expect(mockUsuarioRepo.guardar).not.toHaveBeenCalled();
+  });
+
+  it('CA-U30 exige sedes para AG y rechaza IDs repetidos o inexistentes antes de crear cuenta', async () => {
+    const base = { nombre: 'Docente Sintético', dni: '10203044', cursoPrincipalId: 'curso-sintetico', ejecutor: ejecutorAdminGeneral };
+    await expect(useCase.ejecutar(base)).rejects.toThrow('Selecciona al menos una sede');
+    await expect(useCase.ejecutar({ ...base, sedeIds: ['2', '2'] })).rejects.toThrow('selección de sedes');
+    await expect(useCase.ejecutar({ ...base, sedeIds: ['999'] })).rejects.toThrow('Sede no encontrada');
+    expect(mockDocenteRepository.registrarNuevo).not.toHaveBeenCalled();
+  });
+
+  it('CA-U30 vincula todas las sedes elegidas a un DNI existente sin regenerar credenciales', async () => {
+    const existente = Usuario.crearDocente({ id: '702', nombre: 'Cuenta preservada', dni: '20304053',
+      correo: '20304053@sofia.edu', passwordHash: 'hash-preservado', cursoPrincipalId: 'curso-sintetico' });
+    (mockUsuarioRepo.buscarPorDni as jest.Mock).mockResolvedValueOnce(existente);
+    await expect(useCase.ejecutar({ nombre: 'Otro nombre', dni: '20304053', cursoPrincipalId: 'curso-sintetico',
+      sedeIds: ['2', '3'], ejecutor: ejecutorAdminGeneral })).resolves.toBe(existente);
+    expect(mockDocenteRepository.vincularSedes).toHaveBeenCalledWith('702', ['2', '3']);
+    expect(mockServicioHash.generarHash).not.toHaveBeenCalled();
+    expect(mockDocenteRepository.registrarNuevo).not.toHaveBeenCalled();
+  });
+
+  it('CA-U30 impide que AS solicite una sede distinta a la asignada', async () => {
+    await expect(useCase.ejecutar({ nombre: 'Docente Sintético', dni: '10203045', cursoPrincipalId: 'curso-sintetico',
+      sedeIds: ['2'], ejecutor: { id: 'as', rol: RolUsuario.Administrador, sedeId: '3', alcanceAdministrador: AlcanceAdministrador.Sede } }))
+      .rejects.toThrow(ErrorAccesoDenegado);
+    expect(mockDocenteRepository.registrarNuevo).not.toHaveBeenCalled();
   });
 
   it('CA-U26 permite que AS registre docente con curso inicial oficial y sede autenticada', async () => {
@@ -133,22 +167,22 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
     const creado = await useCase.ejecutar(cmd);
     expect(creado.id).toBe('docente-sede-701');
     expect(creado.cursoPrincipalId).toBe('curso-sintetico');
-    expect(mockDocenteRepository.registrarNuevo).toHaveBeenCalledWith(expect.objectContaining({ rol: RolUsuario.Docente }), '3');
+    expect(mockDocenteRepository.registrarNuevo).toHaveBeenCalledWith(expect.objectContaining({ rol: RolUsuario.Docente }), ['3']);
     expect(mockUsuarioRepo.guardar).not.toHaveBeenCalled();
     expect(mockSedeRepository.buscarPorId).toHaveBeenCalledWith('3');
   });
 
   it('CA-U26 al reutilizar DNI con curso coincidente AS solo vincula sede y conserva cuenta/credenciales', async () => {
     const existente = await useCase.ejecutar({ nombre: 'Docente Original', dni: '20304051',
-      cursoPrincipalId: 'curso-sintetico', ejecutor: ejecutorAdminGeneral });
+      cursoPrincipalId: 'curso-sintetico', sedeIds: ['2'], ejecutor: ejecutorAdminGeneral });
     const vinculado = await useCase.ejecutar({ nombre: 'Nombre recibido', dni: '20304051',
       cursoPrincipalId: 'curso-sintetico', ejecutor: { id: 'as', rol: RolUsuario.Administrador,
         sedeId: '3', alcanceAdministrador: AlcanceAdministrador.Sede } });
     expect(vinculado.id).toBe(existente.id);
     expect(vinculado.passwordHash).toBe(existente.passwordHash);
     expect(vinculado.nombre).toBe('Docente Original');
-    expect(mockDocenteRepository.vincularSede).toHaveBeenCalledWith(existente.id, '3');
-    expect(mockDocenteRepository.registrarNuevo).not.toHaveBeenCalled();
+    expect(mockDocenteRepository.vincularSedes).toHaveBeenCalledWith(existente.id, ['3']);
+    expect(mockDocenteRepository.registrarNuevo).toHaveBeenCalledTimes(1);
   });
 
   it('CA-U26 rechaza el mismo DNI si el curso elegido no coincide', async () => {
@@ -193,25 +227,19 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
       nombre: 'Docente Original',
       dni: '20304050',
       cursoPrincipalId: 'curso-sintetico',
+      sedeIds: ['2'],
       ejecutor: ejecutorAdminGeneral,
     });
 
-    await expect(
-      useCase.ejecutar({
+    await expect(useCase.ejecutar({
         nombre: 'Docente Repetido',
         dni: '20304050',
         cursoPrincipalId: 'curso-sintetico',
+        sedeIds: ['2'],
         ejecutor: ejecutorAdminGeneral,
-      })
-    ).rejects.toThrow(ErrorConflicto);
-    await expect(
-      useCase.ejecutar({
-        nombre: 'Docente Repetido',
-        dni: '20304050',
-        cursoPrincipalId: 'curso-sintetico',
-        ejecutor: ejecutorAdminGeneral,
-      })
-    ).rejects.toThrow('El DNI ya se encuentra registrado.');
+      })).resolves.toMatchObject({ id: 'docente-sede-701', nombre: 'Docente Original' });
+    expect(mockDocenteRepository.vincularSedes).toHaveBeenCalledWith('docente-sede-701', ['2']);
+    expect(mockServicioHash.generarHash).toHaveBeenCalledTimes(1);
   });
 
   it('(CA-U03) debe rechazar con error de validación si el DNI no tiene 8 dígitos numéricos', async () => {

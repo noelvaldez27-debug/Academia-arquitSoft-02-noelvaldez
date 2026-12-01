@@ -80,6 +80,8 @@ describe('Contrato HTTP publicado en OpenAPI (ADR-008, CA-U07)', () => {
   it('documenta el alcance docente compartido, vínculo por sede y curso solo AG', () => {
     const alta = especificacionOpenApi.paths['/api/usuarios/docentes']?.post;
     expect(alta?.description).toContain('AS también puede crearla');
+    expect(alta?.description).toContain('al menos una sede');
+    expect(alta?.requestBody?.content?.['application/json']?.schema?.properties?.sedeIds).toMatchObject({ type: 'array', minItems: 1 });
     expect(alta?.description).toContain('curso debe coincidir');
     expect(especificacionOpenApi.paths['/api/usuarios/docentes/{id}/sedes']?.put?.description).toContain('sede autenticada');
     expect(especificacionOpenApi.paths['/api/usuarios/docentes/{id}/sedes/{sedeId}']?.delete?.description).toContain('fila se conserva');

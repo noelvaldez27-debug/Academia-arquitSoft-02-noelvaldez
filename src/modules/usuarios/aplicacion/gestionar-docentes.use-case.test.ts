@@ -10,6 +10,7 @@ function preparar() {
   const repo = {
     registrarNuevo: jest.fn(), consultarAlcance: jest.fn(), listarIdsPorCurso: jest.fn(),
     vincularSede: jest.fn().mockResolvedValue('VINCULADO'),
+    vincularSedes: jest.fn().mockResolvedValue(true),
     desvincularSede: jest.fn().mockResolvedValue(true), cambiarCursoPrincipal: jest.fn().mockResolvedValue(true),
   };
   const usuarios = { buscarPorId: jest.fn().mockResolvedValue(docente) };

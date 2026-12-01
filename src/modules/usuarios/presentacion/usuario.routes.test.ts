@@ -360,15 +360,16 @@ describe('Rutas de Usuario (ADR-008, CA-U01, CA-U03, CA-U05, CA-U06)', () => {
       const res = await request(app)
         .post('/api/usuarios/docentes')
         .set('Authorization', 'Bearer token_admin')
-        .send({ nombre: 'Profesor Ricardo', dni: '10203040', cursoPrincipalId: 'curso-sintetico' });
+        .send({ nombre: 'Profesor Ricardo', dni: '10203040', cursoPrincipalId: 'curso-sintetico', sedeIds: ['2', '3'] });
 
       expect(res.status).toBe(201);
       expect(res.body.id).toBe('doc-nuevo');
       expect(res.body.correo).toBe('10203040@sofia.edu');
       expect(res.body.passwordHash).toBeUndefined();
+      expect(mockDocenteUseCase.ejecutar).toHaveBeenCalledWith(expect.objectContaining({ sedeIds: ['2', '3'] }));
     });
 
-    it('(CA-U03) debe responder 403 si un administrador de sede intenta registrar un docente', async () => {
+    it('(CA-U30) permite que AS solicite el alta, dejando la sede bajo control del caso de uso', async () => {
       (mockServicioToken.verificarToken as jest.Mock).mockResolvedValueOnce({
         id: 'admin-sede',
         rol: RolUsuario.Administrador,
@@ -384,17 +385,19 @@ describe('Rutas de Usuario (ADR-008, CA-U01, CA-U03, CA-U05, CA-U06)', () => {
           activo: true,
         })
       );
-      (mockDocenteUseCase.ejecutar as jest.Mock).mockRejectedValueOnce(
-        new ErrorAccesoDenegado('Acceso denegado: solo el administrador general puede registrar docentes.')
-      );
+      (mockDocenteUseCase.ejecutar as jest.Mock).mockResolvedValueOnce(Usuario.crearDocente({
+        id: 'doc-sede', nombre: 'Docente Sintético', dni: '10203040', correo: '10203040@sofia.edu',
+        passwordHash: 'hash', cursoPrincipalId: 'curso-sintetico',
+      }));
 
       const res = await request(app)
         .post('/api/usuarios/docentes')
         .set('Authorization', 'Bearer token_admin_sede')
-        .send({ nombre: 'Profesor Ricardo', dni: '10203040' });
+        .send({ nombre: 'Profesor Ricardo', dni: '10203040', cursoPrincipalId: 'curso-sintetico' });
 
-      expect(res.status).toBe(403);
-      expect(res.body.error).toContain('solo el administrador general puede registrar docentes');
+      expect(res.status).toBe(201);
+      expect(mockDocenteUseCase.ejecutar).toHaveBeenCalledWith(expect.objectContaining({ sedeIds: undefined,
+        ejecutor: expect.objectContaining({ alcanceAdministrador: AlcanceAdministrador.Sede, sedeId: 'Hana' }) }));
     });
   });
 

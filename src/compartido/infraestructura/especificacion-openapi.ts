@@ -462,7 +462,7 @@ export const especificacionOpenApi = {
       post: {
         summary: 'Registrar o vincular docente',
         description:
-          'AG crea una cuenta docente y elige su curso inicial; AS también puede crearla eligiendo el curso oficial y el servidor vincula automáticamente la sede autenticada. Si el DNI ya pertenece a un docente, el curso debe coincidir y AS solo crea el vínculo de su sede sin modificar nombre, curso ni credenciales. Genera credenciales automáticamente solo para cuenta nueva.',
+          'AG crea una cuenta docente eligiendo el curso inicial y al menos una sede; cuenta nueva y todos sus vínculos se guardan atómicamente. AS también puede crearla eligiendo el curso oficial y el servidor vincula automáticamente la sede autenticada, sin aceptar otras sedes. Si el DNI ya pertenece a un docente, el curso debe coincidir y se agregan idempotentemente los vínculos autorizados sin modificar nombre, curso ni credenciales. Genera credenciales automáticamente solo para cuenta nueva.',
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
@@ -475,6 +475,7 @@ export const especificacionOpenApi = {
                   nombre: { type: 'string', example: 'Profesor Ricardo Palma' },
                   dni: { type: 'string', example: '10203040' },
                   cursoPrincipalId: { type: 'string', description: 'ID de un curso oficial obtenido de GET /api/banco-preguntas/cursos.', example: 'algebra' },
+                  sedeIds: { type: 'array', minItems: 1, uniqueItems: true, items: { type: 'string', pattern: '^\\d+$' }, description: 'Obligatorio para AG: una o más sedes. AS no lo envía y recibe únicamente su sede autenticada.' },
                 },
               },
             },

@@ -481,6 +481,14 @@ Revisión estática de migraciones: `023`, `024`, `025`, `026` se ordenan por pr
 
 No se reconstruyó Docker ni se hicieron pruebas manuales/carga. AC03 y AC06/F6.2c siguen pendientes; Sprint 2 abierto, Sprint 3 no iniciado; sin push.
 
+### Cierre de Usuarios 56 · alta docente multisedes
+
+AG elige una o más sedes y el curso oficial único; AS recibe exclusivamente su sede autenticada. El caso de uso conserva DNI único y curso coincidente para reutilizar cuenta; las credenciales existentes no se regeneran y los vínculos repetidos son idempotentes. La creación de cuenta y todos los vínculos iniciales, y la adición de vínculos a una cuenta existente, se ejecutan en una sentencia SQL cada una. No se requiere migración: `docentes_sedes` ya admite varios vínculos históricos. El modal conserva los datos ante error y muestra respuestas seguras validadas para 400/422/409.
+
+Evidencia: backend focalizado 16 aprobados/40 filtrados en 3 suites; Supertest de registro docente 2/2 (46 filtrados) con loopback autorizado; frontend de gestión y cliente REST 17/17 en 2 suites; builds backend/frontend y `git diff --check` aprobados. La primera ejecución Supertest se bloqueó por `EACCES` en sandbox; la ejecución elevada focalizada pasó. Integración PostgreSQL real aún pendiente por ausencia de `USUARIOS_TEST_DATABASE_URL`; la prueba aislada se extendió, y debe ejecutarse con el comando consignado en `specs/usuarios/tasks.md`. No se tocó base operativa, Docker, migraciones ni `.env`; Playwright y pruebas humanas siguen pendientes. AC03/AC06 continúan abiertos, Sprint 2 no se cierra y Sprint 3 no inicia.
+
+F1.10 y F1.11 se registran completas con pruebas sintéticas. Próxima tarea: Banco 16 (Separatas del docente restringidas al curso asignado).
+
 ### Auditoría arquitectónica y del inventario Docker — 30 de noviembre de 2026
 
 La revisión documental confirma el monolito modular definido por ADR-001: los seis módulos son componentes internos de una sola API y comparten PostgreSQL mediante sus límites internos. `worker-resultados` y `worker-separatas` son procesos auxiliares Node.js/TypeScript de la misma base de código para tareas asíncronas con RabbitMQ, no microservicios. Se conservan ambos procesos y las dos instancias Redis: la de respuestas temporales con AOF y la caché descartable con límite de memoria/LRU. Compose define nueve servicios: ocho contenedores permanentes (frontend, backend, PostgreSQL, RabbitMQ, dos Redis y dos workers) y el contenedor puntual `migraciones`, que termina después de aplicar los SQL pendientes y antes del backend/workers. No se alteró la arquitectura ni la configuración funcional de Compose; solo sus comentarios descriptivos.

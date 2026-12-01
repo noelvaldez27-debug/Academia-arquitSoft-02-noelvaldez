@@ -42,14 +42,17 @@ pruebaPostgres('CA-U26 persiste alcance, vínculo histórico y curso único en e
     const repo = new PostgresDocenteRepository(cliente as never);
     const cuenta = Usuario.crearDocente({ nombre: 'Docente Sintético', dni: '70000011',
       correo: '70000011@example.test', passwordHash: 'hash-sintetico', cursoPrincipalId: 'algebra' });
-    const docente = await repo.registrarNuevo(cuenta, '2');
+    const docente = await repo.registrarNuevo(cuenta, ['2', '3']);
 
     await expect(repo.consultarAlcance(docente.id!)).resolves.toMatchObject({
-      docenteId: docente.id, cursoPrincipalId: 'algebra', activo: true, sedesActivas: ['2'],
+      docenteId: docente.id, cursoPrincipalId: 'algebra', activo: true, sedesActivas: ['2', '3'],
     });
     await expect(repo.listarIdsPorCurso('algebra')).resolves.toContain(docente.id);
     await expect(repo.vincularSede(docente.id!, '2')).resolves.toBe('YA_VINCULADO');
-    await expect(repo.vincularSede(docente.id!, '3')).resolves.toBe('VINCULADO');
+    await expect(repo.vincularSedes(docente.id!, ['2', '3'])).resolves.toBe(true);
+    const cantidadVinculos = await cliente.query('SELECT count(*)::integer AS total FROM docentes_sedes WHERE docente_id = $1 AND desvinculado_en IS NULL', [docente.id]);
+    expect(cantidadVinculos.rows[0].total).toBe(2);
+    await expect(repo.vincularSede(docente.id!, '3')).resolves.toBe('YA_VINCULADO');
     await expect(repo.desvincularSede(docente.id!, '2')).resolves.toBe(true);
     await expect(repo.consultarAlcance(docente.id!)).resolves.toMatchObject({ sedesActivas: ['3'] });
     await expect(repo.listarIdsPorCurso('algebra')).resolves.toContain(docente.id);
@@ -60,7 +63,7 @@ pruebaPostgres('CA-U26 persiste alcance, vínculo histórico y curso único en e
 
     const duplicado = Usuario.crearDocente({ nombre: 'Otro docente sintético', dni: '70000011',
       correo: 'otro@example.test', passwordHash: 'otro-hash-sintetico', cursoPrincipalId: 'fisica' });
-    await expect(repo.registrarNuevo(duplicado, '3')).rejects.toMatchObject({ name: 'ErrorConflicto' });
+    await expect(repo.registrarNuevo(duplicado, ['3'])).rejects.toMatchObject({ name: 'ErrorConflicto' });
     const historial = await cliente.query('SELECT desvinculado_en FROM docentes_sedes WHERE docente_id = $1 ORDER BY id', [docente.id]);
     expect(historial.rows).toHaveLength(2);
     expect(historial.rows[0].desvinculado_en).toBeInstanceOf(Date);

@@ -88,11 +88,12 @@ export class UsuarioController {
 
   public registrarDocente = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { nombre, dni, cursoPrincipalId } = req.body ?? {};
+      const { nombre, dni, cursoPrincipalId, sedeIds } = req.body ?? {};
       const docente = await this.registrarDocenteUseCase.ejecutar({
         nombre,
         dni,
         cursoPrincipalId,
+        sedeIds,
         ejecutor: req.usuario
           ? {
               id: req.usuario.id,

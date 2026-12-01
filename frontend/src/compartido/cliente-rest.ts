@@ -10,6 +10,7 @@ interface Solicitud extends Omit<RequestInit, 'body'> {
   formato?: 'json' | 'archivo';
   recibirCabeceras?: (cabeceras: Headers) => void;
   mensajeValidacionSeguro?: boolean;
+  mensajeConflictoSeguro?: boolean;
 }
 
 const mensajes: Record<number, string> = {
@@ -25,7 +26,7 @@ const mensajes: Record<number, string> = {
 
 export async function solicitarApi<T>(ruta: string, opciones: Solicitud = {}): Promise<T> {
   if (!ruta.startsWith('/api/') || ruta.includes('\\')) throw new Error('Ruta REST inválida.');
-  const { datos, sesion, formato = 'json', recibirCabeceras, mensajeValidacionSeguro = false, ...init } = opciones;
+  const { datos, sesion, formato = 'json', recibirCabeceras, mensajeValidacionSeguro = false, mensajeConflictoSeguro = false, ...init } = opciones;
   const headers = new Headers(init.headers);
   if (sesion) headers.set('Authorization', 'Bearer ' + sesion.token);
   const formulario = datos instanceof FormData;
@@ -43,7 +44,8 @@ export async function solicitarApi<T>(ruta: string, opciones: Solicitud = {}): P
   }
   if (respuesta.status === 401 && sesion) sesion.alVencer();
   if (!respuesta.ok) {
-    const mensajeServidor = mensajeValidacionSeguro && (respuesta.status === 400 || respuesta.status === 422)
+    const mensajeServidor = ((mensajeValidacionSeguro && (respuesta.status === 400 || respuesta.status === 422)) ||
+      (mensajeConflictoSeguro && respuesta.status === 409))
       ? await leerMensajeValidacion(respuesta)
       : undefined;
     throw new ErrorApi(respuesta.status, respuesta.status === 401 && sesion

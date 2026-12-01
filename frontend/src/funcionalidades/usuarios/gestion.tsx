@@ -79,6 +79,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
   const [opcionesEstudiantes, cambiarOpcionesEstudiantes] = useState<OpcionesEstudiantes>();
   const [verDetalles, abrirDetalles] = useState<Usuario>();
   const [abrirRegistro, establecerAbrirRegistro] = useState(false);
+  const [errorRegistroDocente, establecerErrorRegistroDocente] = useState('');
   const [confirmarArchivo, establecerConfirmarArchivo] = useState<string[]>();
   const [seleccion, seleccionar] = useState<string[]>([]);
   const [error, cambiarError] = useState('');
@@ -170,32 +171,42 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
     return () => control.abort();
   }, [controla, opcionesListas, solicitar, rol, sede, pagina, limite, estudiantes, archivados, termino, carreraFiltro, cicloFiltro, cursoFiltro, estadoFiltro, version]);
 
-  async function operar(accion: () => Promise<void>, texto: string | (() => string)) {
+  async function operar(accion: () => Promise<void>, texto: string | (() => string), errorLocal?: (mensaje: string) => void) {
     if (mutacion.current) return;
     mutacion.current = true;
     ocupar(true);
     cambiarError('');
+    errorLocal?.('');
     cambiarExito('');
     try {
       await accion();
       cambiarExito(typeof texto === 'function' ? texto() : texto);
       seleccionar([]);
       refrescar(n => n + 1);
-    } catch (e) { cambiarError(mensaje(e)); }
+    } catch (e) { const seguro = mensaje(e); if (errorLocal) errorLocal(seguro); else cambiarError(seguro); }
     finally { mutacion.current = false; ocupar(false); }
   }
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     const formulario = evento.currentTarget;
-    const campos = Object.fromEntries(new FormData(formulario));
-    const valores = Object.fromEntries(Object.entries(campos).filter(([, valor]) => valor !== ''));
+    const datosFormulario = new FormData(formulario);
+    const campos = Object.fromEntries([...datosFormulario.entries()].filter(([nombre]) => nombre !== 'sedeIds'));
+    const valores: Record<string, unknown> = Object.fromEntries(Object.entries(campos).filter(([, valor]) => valor !== ''));
+    if (controla && rol === 'DOCENTE' && general) valores.sedeIds = datosFormulario.getAll('sedeIds').map(String);
     if (controla && estudiantes && !general) valores.sedeId = sesion?.sedeId ?? '';
+    if (controla && rol === 'DOCENTE' && general && (valores.sedeIds as string[]).length === 0) {
+      establecerErrorRegistroDocente('Selecciona al menos una sede para el docente.');
+      return;
+    }
     const recurso = controla ? estudiantes ? 'estudiantes' : rol === 'DOCENTE' ? 'docentes' : 'administradores-sede' : seccion;
     let textoResultado = 'Registro guardado.';
+    const altaDocente = controla && rol === 'DOCENTE';
     void operar(async () => {
       cambiarEntrega(undefined);
-      const creado = await solicitar<{ id: string; credencialesDisponibles?: boolean; cicloResultado?: string }>(api + '/' + recurso, { method: 'POST', datos: valores });
+      const creado = await solicitar<{ id: string; credencialesDisponibles?: boolean; cicloResultado?: string }>(api + '/' + recurso, {
+        method: 'POST', datos: valores, ...(recurso === 'docentes' ? { mensajeValidacionSeguro: true, mensajeConflictoSeguro: true } : {}),
+      });
       if (recurso === 'estudiantes' && creado.credencialesDisponibles) { cambiarEntrega(creado.id); cambiarCargarEntrega(false); }
       if (recurso === 'estudiantes') textoResultado = ({
         creada: 'Estudiante registrado en el ciclo.',
@@ -204,9 +215,9 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
         existente: 'La cuenta ya estaba vinculada a este ciclo.',
       } as Record<string, string>)[creado.cicloResultado ?? ''] ?? textoResultado;
       cambiarRecuperacion(undefined);
-      if (controla && (rol === 'ADMINISTRADOR' || rol === 'DOCENTE')) establecerAbrirRegistro(false);
+      if (controla && (rol === 'ADMINISTRADOR' || rol === 'DOCENTE')) { establecerAbrirRegistro(false); establecerErrorRegistroDocente(''); }
       formulario.reset();
-    }, () => textoResultado);
+    }, () => textoResultado, altaDocente ? establecerErrorRegistroDocente : undefined);
   }
 
   const sedesVisibles = (sedes ?? []).filter(s => general || String(s.id) === String(sesion?.sedeId));
@@ -327,7 +338,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
       </div>
       {(estudiantes || (general && rol === 'ADMINISTRADOR') || rol === 'DOCENTE') && <div className="flex flex-wrap gap-3">
         {estudiantes && <Boton className="w-fit" onClick={() => { cambiarRecuperacion(undefined); establecerAbrirRegistro(true); }}>Registrar estudiante</Boton>}
-        {rol === 'DOCENTE' && <Boton className="w-fit" onClick={() => establecerAbrirRegistro(true)}>Registrar docente</Boton>}
+        {rol === 'DOCENTE' && <Boton className="w-fit" onClick={() => { establecerErrorRegistroDocente(''); establecerAbrirRegistro(true); }}>Registrar docente</Boton>}
         {general && rol === 'ADMINISTRADOR' && <Boton className="w-fit" onClick={() => establecerAbrirRegistro(true)}>Registrar administrador de sede</Boton>}
         {datos && datos.usuarios.some(u => seleccion.includes(u.id)) && <Boton className="boton-secundario" disabled={ocupado} onClick={() => archivar(datos.usuarios.filter(u => seleccion.includes(u.id)).map(u => u.id))}>Archivar seleccionados ({datos.usuarios.filter(u => seleccion.includes(u.id)).length})</Boton>}
       </div>}
@@ -547,12 +558,16 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
       {recuperar && <Boton type="button" className="boton-secundario" onClick={() => cambiarRecuperacion(undefined)}>Cancelar recuperación</Boton>}
       <Boton type="submit" disabled={ocupado || (estudiantes && ciclosOpciones.length === 0)}>{ocupado ? 'Guardando…' : 'Guardar registro'}</Boton>
     </form>}
-    <Ventana abierta={abrirRegistro && rol === 'DOCENTE'} titulo="Registrar docente" cerrar={() => establecerAbrirRegistro(false)}>
+    <Ventana abierta={abrirRegistro && rol === 'DOCENTE'} titulo="Registrar docente" cerrar={() => { establecerAbrirRegistro(false); establecerErrorRegistroDocente(''); }}>
       <p>Selecciona un curso oficial inicial. Al reutilizar un DNI, el curso debe coincidir y no se cambiarán las credenciales existentes.</p>
       <form aria-label="Registrar docente" onSubmit={enviar} className="grid gap-4">
         <Campo id="docente-nombre" name="nombre" etiqueta="Nombre" maxLength={120} required />
         <Campo id="docente-dni" name="dni" etiqueta="DNI" inputMode="numeric" pattern="[0-9]{8}" required />
         <Selector nombre="cursoPrincipalId" etiqueta="Curso principal" opciones={(cursos ?? []).map(c => ({ valor: c.id, texto: c.nombre }))} vacio="Selecciona un curso" requerido />
+        {general ? <fieldset className="grid gap-2" aria-required="true"><legend className="text-sm font-semibold">Sedes del docente</legend>
+          {(sedes ?? []).map(s => <label key={s.id} className="flex items-center gap-2"><input type="checkbox" name="sedeIds" value={s.id} />{s.nombre}</label>)}
+        </fieldset> : <p className="text-sm text-slate-600">Se asignará exclusivamente a tu sede: {sedesVisibles[0]?.nombre ?? 'sede autenticada'}.</p>}
+        {errorRegistroDocente && <p role="alert" className="text-sm text-red-700">{errorRegistroDocente}</p>}
         <Boton type="submit" disabled={ocupado || !cursos?.length}>{ocupado ? 'Guardando…' : 'Guardar docente'}</Boton>
       </form>
     </Ventana>

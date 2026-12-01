@@ -1,14 +1,13 @@
 import type { Pool } from 'pg';
 import type { AlcanceDocente, DocenteRepository, ResultadoVinculoDocente } from '../dominio/docente-repository';
 import { Usuario } from '../dominio/usuario';
-import { ErrorConflicto } from '../dominio/errores';
+import { ErrorConflicto, ErrorValidacion } from '../dominio/errores';
 
 export class PostgresDocenteRepository implements DocenteRepository {
   constructor(private readonly bd: Pick<Pool, 'query'>) {}
 
-  async registrarNuevo(usuario: Usuario, sedeInicialId?: string): Promise<Usuario> {
-    const sede = sedeInicialId === undefined ? null : idEntero(sedeInicialId);
-    if (sedeInicialId !== undefined && sede === null) throw new Error('Sede inválida para registro docente.');
+  async registrarNuevo(usuario: Usuario, sedeIds: string[]): Promise<Usuario> {
+    const sedes = normalizarSedes(sedeIds);
     const { rows } = await this.bd.query<{ id: string }>(
       `WITH nuevo AS (
          INSERT INTO usuarios (nombre, dni, correo, password_hash, rol, activo, sede_id, carrera,
@@ -18,11 +17,11 @@ export class PostgresDocenteRepository implements DocenteRepository {
          RETURNING id
        ), vinculo AS (
          INSERT INTO docentes_sedes (docente_id, sede_id)
-         SELECT id, $7::integer FROM nuevo WHERE $7::integer IS NOT NULL
+         SELECT nuevo.id, sedes.sede_id FROM nuevo CROSS JOIN unnest($7::integer[]) AS sedes(sede_id)
          RETURNING docente_id
        )
          SELECT id::text AS id FROM nuevo`, [usuario.nombre, usuario.dni, usuario.correo, usuario.passwordHash,
-        usuario.activo, usuario.cursoPrincipalId, sede]);
+        usuario.activo, usuario.cursoPrincipalId, sedes]);
     const id = rows[0]?.id;
     if (!id) throw new ErrorConflicto('El DNI o correo ya se encuentra registrado.');
     return Usuario.crearDocente({
@@ -76,6 +75,23 @@ export class PostgresDocenteRepository implements DocenteRepository {
     return fila.vinculado ? 'VINCULADO' : 'YA_VINCULADO';
   }
 
+  async vincularSedes(docenteId: string, sedeIds: string[]): Promise<boolean> {
+    const docente = idEntero(docenteId);
+    const sedes = normalizarSedes(sedeIds);
+    if (docente === null) return false;
+    const { rows } = await this.bd.query<{ existeDocente: boolean }>(
+      `WITH docente AS (
+         SELECT id FROM usuarios WHERE id = $1 AND rol = 'DOCENTE'
+       ), creados AS (
+         INSERT INTO docentes_sedes (docente_id, sede_id)
+         SELECT docente.id, sedes.sede_id FROM docente CROSS JOIN unnest($2::integer[]) AS sedes(sede_id)
+         ON CONFLICT (docente_id, sede_id) WHERE desvinculado_en IS NULL DO NOTHING
+         RETURNING id
+       )
+       SELECT EXISTS (SELECT 1 FROM docente) AS "existeDocente"`, [docente, sedes]);
+    return rows[0]?.existeDocente === true;
+  }
+
   async desvincularSede(docenteId: string, sedeId: string): Promise<boolean> {
     const docente = idEntero(docenteId);
     const sede = idEntero(sedeId);
@@ -102,4 +118,11 @@ function idEntero(valor: string): number | null {
   if (!/^\d+$/.test(valor)) return null;
   const id = Number(valor);
   return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+function normalizarSedes(valores: string[]): number[] {
+  if (!Array.isArray(valores) || valores.length === 0) throw new ErrorValidacion('Se requiere al menos una sede docente.');
+  const ids = valores.map(idEntero);
+  if (ids.some(id => id === null) || new Set(ids).size !== ids.length) throw new ErrorValidacion('La selección de sedes no es válida.');
+  return ids as number[];
 }

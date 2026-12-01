@@ -17,7 +17,7 @@ import { CatalogoCursosPort } from './catalogo-cursos.port';
 
 /**
  * Caso de uso: registrar docente con nombre y DNI (RF19, HU14, CA-U03).
- * Lo ejecuta exclusivamente el administrador general.
+ * Lo ejecuta el administrador general o de sede dentro de su alcance.
  * Reutiliza la generación automática de credenciales (dni@sofia.edu y hash del DNI).
  */
 export class RegistrarDocenteUseCase {
@@ -56,18 +56,35 @@ export class RegistrarDocenteUseCase {
       throw new ErrorValidacion('Selecciona un curso oficial válido.');
     }
 
-    const sedeId = sede ? String(command.ejecutor.sedeId) : undefined;
-    if (sedeId && !await this.sedeRepository.buscarPorId(sedeId)) throw new ErrorNoEncontrado('Sede no encontrada.');
-
     const cursoId = command.cursoPrincipalId.trim();
+    if (command.sedeIds !== undefined && (!Array.isArray(command.sedeIds) ||
+        command.sedeIds.some(id => typeof id !== 'string' || !/^\d+$/.test(id)) ||
+        new Set(command.sedeIds).size !== command.sedeIds.length)) {
+      throw new ErrorValidacion('La selección de sedes no es válida.');
+    }
+    let sedeIds: string[];
+    if (general) {
+      if (!Array.isArray(command.sedeIds) || command.sedeIds.length === 0) {
+        throw new ErrorValidacion('Selecciona al menos una sede para el docente.');
+      }
+      sedeIds = command.sedeIds;
+    } else {
+      const sedePropia = String(command.ejecutor!.sedeId);
+      if (command.sedeIds?.some(id => String(id) !== sedePropia)) {
+        throw new ErrorAccesoDenegado('El administrador de sede solo puede asignar su propia sede.');
+      }
+      sedeIds = [sedePropia];
+    }
+    for (const id of sedeIds) {
+      if (!await this.sedeRepository.buscarPorId(id)) throw new ErrorNoEncontrado('Sede no encontrada.');
+    }
     const usuarioExistente = await this.usuarioRepository.buscarPorDni(command.dni.trim());
     if (usuarioExistente) {
       if (usuarioExistente.rol !== RolUsuario.Docente || usuarioExistente.cursoPrincipalId !== cursoId) {
         throw new ErrorConflicto('El DNI ya está registrado con un tipo de cuenta o curso principal distinto.');
       }
-      if (!sedeId) throw new ErrorConflicto('El DNI ya se encuentra registrado.');
-      const vinculo = await this.docenteRepository.vincularSede(usuarioExistente.id!, sedeId);
-      if (!vinculo) throw new ErrorNoEncontrado('Docente no encontrado.');
+      const vinculado = await this.docenteRepository.vincularSedes(usuarioExistente.id!, sedeIds);
+      if (!vinculado) throw new ErrorNoEncontrado('Docente no encontrado.');
       return usuarioExistente;
     }
 
@@ -81,8 +98,6 @@ export class RegistrarDocenteUseCase {
       cursoPrincipalId: cursoId,
     });
 
-    return sedeId
-      ? this.docenteRepository.registrarNuevo(nuevoDocente, sedeId)
-      : this.usuarioRepository.guardar(nuevoDocente);
+    return this.docenteRepository.registrarNuevo(nuevoDocente, sedeIds);
   }
 }

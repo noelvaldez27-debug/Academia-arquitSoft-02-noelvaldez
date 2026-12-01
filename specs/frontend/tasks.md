@@ -86,10 +86,12 @@ Nota de integración UI/API: `gestion.tsx` solicita sedes, ciclos y `/estudiante
 Validación de F1.4a: Jest focalizado 17/17 en 2 suites y compilación TypeScript/Vite aprobada. Se verifican tamaño inicial y opciones, altura/scroll/cabecera fija y paginación fuera del contenedor desplazable. No se ejecutó Playwright para esta adenda.
 
 ### Adenda · observaciones manuales de docentes/ciclos (pendiente de implementación)
-- [ ] F1.10. Ajustar detalle del ciclo, navegación al padrón y condición de estudiante de solo lectura, aplicando filtros reales y permisos. HU30, CA-U27/U28, RF33/RF35.
-- [ ] F1.11. Completar filtros y tabla compacta de docentes; corregir la ruta de vínculo; alta AG multisedes; errores seguros dentro de diálogos y acciones conforme al perfil. HU31, CA-U29/U30, RF34/RF36/RF37.
+- [x] F1.10. Ajustar detalle del ciclo, navegación al padrón y condición de estudiante de solo lectura, aplicando filtros reales y permisos. HU30, CA-U27/U28, RF33/RF35.
+  - Evidencia por Usuarios 53/54: Jest focalizado de gestión 9/9 y builds frontend/backend; condición de lectura y endpoint heredado sin UPDATE, OpenAPI deprecated. La cobertura de filtros y navegación se registró en task53. No sustituye la validación humana AC06.
+- [x] F1.11. Completar filtros y tabla compacta de docentes; corregir la ruta de vínculo; alta AG multisedes; errores seguros dentro de diálogos y acciones conforme al perfil. HU31, CA-U29/U30, RF34/RF36/RF37.
   - [x] Subparte de Usuarios 55: filtros de curso/estado, resumen de curso/sedes, privacidad de fila, acciones en Detalles y rutas `/docentes` verificadas con Jest focalizado y compilaciones.
-  - [ ] Pendiente en Usuarios 56: alta AG con selección múltiple obligatoria, escritura atómica, errores dentro del diálogo y retención de formulario.
+  - [x] Usuarios 56: alta AG con selección múltiple, AS con sede derivada, errores dentro del diálogo y retención del formulario; Jest gestión/cliente REST 17/17, builds aprobados. El Supertest focalizado de registro docente pasó 2/2.
+  - Validación PostgreSQL real de persistencia multisedes aún pendiente por falta de `USUARIOS_TEST_DATABASE_URL`; no se registra como aprobada. AC06 humano continúa pendiente.
 - [ ] F2.3. Restringir la UI docente de Separatas al curso principal, de solo lectura, conservando el flujo completo de AG. HU32, RF38, CA-BP08.
 - [ ] F5.3. Simplificar Desempeño del grupo con curso único, simulacros legibles y todas/una de las sedes propias. HU32, RF38.
 - [ ] F6.3. Alinear Analítica docente a curso, sedes y simulacros autorizados con datos históricos y vacíos visibles; AC06 queda pendiente de evaluación humana. HU32, RF38.

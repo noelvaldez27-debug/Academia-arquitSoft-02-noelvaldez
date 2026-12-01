@@ -38,3 +38,25 @@ it('no muestra mensajes de validación que puedan contener datos sensibles', asy
   await expect(solicitarApi('/api/usuarios/cargas-masivas', { mensajeValidacionSeguro: true }))
     .rejects.toMatchObject({ estado: 422, message: 'Revisa los datos ingresados.' });
 });
+
+it('solo expone conflictos seguros cuando la operación lo habilita expresamente', async () => {
+  const fetchSimulado = jest.fn().mockResolvedValue({
+    ok: false, status: 409,
+    clone: () => ({ json: async () => ({ error: 'El DNI ya pertenece a otro curso principal.' }) }),
+  });
+  Object.defineProperty(globalThis, 'fetch', { configurable: true, value: fetchSimulado });
+  await expect(solicitarApi('/api/usuarios/docentes', { mensajeConflictoSeguro: true }))
+    .rejects.toMatchObject({ estado: 409, message: 'El DNI ya pertenece a otro curso principal.' });
+  await expect(solicitarApi('/api/usuarios/docentes'))
+    .rejects.toMatchObject({ estado: 409, message: 'La información cambió. Vuelve a consultarla.' });
+});
+
+it('filtra un conflicto que contenga un secreto incluso con la opción de mensaje seguro', async () => {
+  const fetchSimulado = jest.fn().mockResolvedValue({
+    ok: false, status: 409,
+    clone: () => ({ json: async () => ({ error: 'Error al comprobar password_hash interno.' }) }),
+  });
+  Object.defineProperty(globalThis, 'fetch', { configurable: true, value: fetchSimulado });
+  await expect(solicitarApi('/api/usuarios/docentes', { mensajeConflictoSeguro: true }))
+    .rejects.toMatchObject({ estado: 409, message: 'La información cambió. Vuelve a consultarla.' });
+});
