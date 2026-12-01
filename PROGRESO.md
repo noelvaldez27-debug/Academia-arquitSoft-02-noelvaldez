@@ -10,14 +10,14 @@
 | # | Módulo | Estado |
 | --- | --- | --- |
 | 0 | Base del proyecto (Dockerfile, docker-compose, .env.example, CI con Jest) | terminado |
-| 1 | Gestión de Usuarios | mejoras 53–57 implementadas; integración PostgreSQL de alta docente multisedes aprobada en `evalua_net_test`. |
+| 1 | Gestión de Usuarios | tasks59/61 completadas; task60/62 abiertas hasta integración PostgreSQL aislada de migración 028. |
 | 2 | Banco de Preguntas | tasks16–18 implementadas; migración 027 verificada en PostgreSQL aislado. |
 | 3 | Rendición de Examen | base terminada; adenda task12 implementada. |
 | 4 | Procesamiento de Resultados | base terminada; adenda task10 implementada. |
 | 5 | Ranking y Reportes | base y adenda task11 implementadas. |
 | 6 | Analítica del Estudiante | base y adendas task10 implementadas; AC06 humano pendiente. |
 | - | Validación de carga k6 | 3 VU conformes, 50 VU con incumplimiento; tarea 8 abierta |
-| - | Aplicación web (`frontend/`, React + Tailwind) | F2.3/F2.4/F3.3/F4.2/F5.3/F6.3 implementadas; AC06 humano pendiente. |
+| - | Aplicación web (`frontend/`, React + Tailwind) | F1.12 y tareas previas implementadas; AC06 humano pendiente. |
 
 ## Decisiones ya tomadas (no reabrir sin avisar al usuario)
 - Nadie se registra solo: las cuentas las crea siempre un administrador (RC09)
@@ -106,13 +106,16 @@ Módulo 2, tarea 12: GitHub Actions compiló con Node.js 20 y ejecutó Jest con 
 Tarea 25: GitHub Actions completó la compilación y Jest con cobertura para el commit 9103120 ([ejecución 45526873308](https://github.com/noelvaldez27-debug/Academia-arquitSoft-02-noelvaldez/actions/runs/45526873308)). En local pasaron 314 pruebas en 42 suites, con código de salida 0. Cobertura global local: 92,34 % de sentencias, 85,29 % de ramas, 94,06 % de funciones y 92,87 % de líneas. Jest y CI no tienen mínimos numéricos configurados. El recorrido con Docker está en pruebas/verificar-usuarios-compose.cjs.
 
 ## Tarea en curso / pendiente a medias
-Banco 16/F2.3 fue implementada, validada y registrada en `348b485`. F5.3 está en análisis/documentación para HU33/RF39: se aprobó exigir un nombre descriptivo de simulacro, migrar configuraciones antiguas sin cambiar IDs ni resultados y mostrar nombres en opciones/listados pertinentes. Hay cambios locales de SDD y un inicio de implementación de la consulta de sedes propias; estos aún no están probados ni comprometidos. Banco17/18, Usuarios57, Rendición12, Resultados10, Ranking11, Analítica10 y frontend F2.4/F3.3/F4.2/F5.3/F6.3 permanecen pendientes. Integración PostgreSQL de Usuarios56 pendiente por falta de `USUARIOS_TEST_DATABASE_URL`. AC03 y AC06 humanos pendientes.
+Usuarios59/61 y Frontend F1.12 completadas en `aa2800d`. Usuarios60 y 62 siguen abiertas por falta de ejecución real de la integración PostgreSQL aislada de la migración 028. AC03 y AC06 humanos pendientes.
 
 ## Auditoría del Sprint 2
 La revisión de a5cddf0 quedó documentada en docs/sprint-2.md. Las actividades 1, 3, 6 y 7 tienen evidencia suficiente para el alcance revisado. Las actividades 2, 4, 5 y 8 quedan parcialmente acreditadas. Se reutilizaron las evidencias de Jest, CI y Compose. Las tareas V1–V6 y el plan de carga están pendientes de aprobación.
 
 ## Siguiente paso exacto
-Completar primero la implementación de Banco17: añadir `nombre` obligatorio a simulacros, migración 027 con nombre de transición `Simulacro anterior — {ID}` y actualización del formulario/listado AG/OpenAPI. Luego propagar el nombre por contratos públicos y vistas de Rendición, Resultados, Ranking y Analítica; implementar la consulta de sedes propias y el selector docente por curso/sede. No aplicar migraciones a la base operativa ni repetir pruebas ya aprobadas sin cambio afectante.
+En PowerShell, configurar temporalmente `USUARIOS_TEST_DATABASE_URL` para la base aislada `evalua_net_test` y ejecutar `npm test -- --runInBand src/modules/usuarios/infraestructura/asignaciones-docente.integration.test.ts`. Si pasa, registrar la evidencia y cerrar Usuarios60/62; no aplicar la migración 028 a la base operativa. Mantener AC03/AC06 pendientes y no avanzar a Banco ni Sprint 3 en este bloque.
+
+## Notas para el siguiente editor
+La variable `USUARIOS_TEST_DATABASE_URL` no está configurada en Codex. La prueba 028 crea y elimina un esquema sintético nombrado en la base aislada, pero el test valida que la URL apunte exactamente a `evalua_net_test`. Código, OpenAPI, UI y pruebas focalizadas ya están comprometidos en `aa2800d`; builds, frontend Jest, pruebas HTTP focalizadas y contratos están documentados al final de este archivo y en `specs/usuarios/tasks.md`. No repetirlos salvo cambio afectante. No push, no operación sobre base productiva, Docker o Gemini.
 
 ### Continuidad F5.3/HU33/RF39 · estado al 01/12/2026
 Código de Banco17/18, Usuarios57 y propagación de nombres a Rendición, Resultados, Ranking y Analítica ya está implementado en los cambios locales. Ranking task11, Analítica task10, Rendición task12, Resultados task10, Usuarios task57 y Frontend F3.3/F4.2/F5.3/F6.3 se registran implementados y cubiertos por las pruebas sintéticas focalizadas. Se agregó el filtro de pregunta para AG en Analítica, conservando filtros del servidor. Los E2E Banco/Rendición/Analítica fueron actualizados para nombres ficticios; un intento focalizado de Playwright no produjo salida de inicio del navegador ni resultado durante ~30 s y se interrumpió, por lo que E2E no se declara aprobado.
