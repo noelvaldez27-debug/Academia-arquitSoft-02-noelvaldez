@@ -10,7 +10,7 @@
 | # | Módulo | Estado |
 | --- | --- | --- |
 | 0 | Base del proyecto (Dockerfile, docker-compose, .env.example, CI con Jest) | terminado |
-| 1 | Gestión de Usuarios | tasks59/61 completadas; task60/62 abiertas hasta integración PostgreSQL aislada de migración 028. |
+| 1 | Gestión de Usuarios | tasks59–62 completadas; CA-U31/U32 integrada en `evalua_net_test`. |
 | 2 | Banco de Preguntas | tasks16–18 implementadas; migración 027 verificada en PostgreSQL aislado. |
 | 3 | Rendición de Examen | base terminada; adenda task12 implementada. |
 | 4 | Procesamiento de Resultados | base terminada; adenda task10 implementada. |
@@ -106,16 +106,16 @@ Módulo 2, tarea 12: GitHub Actions compiló con Node.js 20 y ejecutó Jest con 
 Tarea 25: GitHub Actions completó la compilación y Jest con cobertura para el commit 9103120 ([ejecución 45526873308](https://github.com/noelvaldez27-debug/Academia-arquitSoft-02-noelvaldez/actions/runs/45526873308)). En local pasaron 314 pruebas en 42 suites, con código de salida 0. Cobertura global local: 92,34 % de sentencias, 85,29 % de ramas, 94,06 % de funciones y 92,87 % de líneas. Jest y CI no tienen mínimos numéricos configurados. El recorrido con Docker está en pruebas/verificar-usuarios-compose.cjs.
 
 ## Tarea en curso / pendiente a medias
-Usuarios59/61 y Frontend F1.12 completadas en `aa2800d`. Usuarios60 y 62 siguen abiertas por falta de ejecución real de la integración PostgreSQL aislada de la migración 028. AC03 y AC06 humanos pendientes.
+Usuarios59–62 y Frontend F1.12 completadas en `aa2800d` y `945624e`, incluida la integración PostgreSQL reportada por el usuario. No quedan tareas pendientes dentro del bloque autorizado. AC03 y AC06 humanos pendientes.
 
 ## Auditoría del Sprint 2
 La revisión de a5cddf0 quedó documentada en docs/sprint-2.md. Las actividades 1, 3, 6 y 7 tienen evidencia suficiente para el alcance revisado. Las actividades 2, 4, 5 y 8 quedan parcialmente acreditadas. Se reutilizaron las evidencias de Jest, CI y Compose. Las tareas V1–V6 y el plan de carga están pendientes de aprobación.
 
 ## Siguiente paso exacto
-En PowerShell, configurar temporalmente `USUARIOS_TEST_DATABASE_URL` para la base aislada `evalua_net_test` y ejecutar `npm test -- --runInBand src/modules/usuarios/infraestructura/asignaciones-docente.integration.test.ts`. Si pasa, registrar la evidencia y cerrar Usuarios60/62; no aplicar la migración 028 a la base operativa. Mantener AC03/AC06 pendientes y no avanzar a Banco ni Sprint 3 en este bloque.
+El bloque Usuarios 59–62 está completo; el prompt maestro indica detenerse y esperar autorización antes de iniciar Banco. Mantener AC03/AC06 pendientes, Sprint 2 abierto y Sprint 3 sin iniciar.
 
 ## Notas para el siguiente editor
-La variable `USUARIOS_TEST_DATABASE_URL` no está configurada en Codex. La prueba 028 crea y elimina un esquema sintético nombrado en la base aislada, pero el test valida que la URL apunte exactamente a `evalua_net_test`. Código, OpenAPI, UI y pruebas focalizadas ya están comprometidos en `aa2800d`; builds, frontend Jest, pruebas HTTP focalizadas y contratos están documentados al final de este archivo y en `specs/usuarios/tasks.md`. No repetirlos salvo cambio afectante. No push, no operación sobre base productiva, Docker o Gemini.
+El usuario reportó integración PostgreSQL aislada PASS: `asignaciones-docente.integration.test.ts`, CA-U31/U32, 1/1 suite y prueba, 618 ms el caso, 5.088 s total. No repetirla sin causa. La migración 028 no se aplicó a la base operativa. El código quedó en `aa2800d`, su documentación de validación en `945624e`; no hacer push. No modificar DB operativa, Docker o Gemini.
 
 ### Continuidad F5.3/HU33/RF39 · estado al 01/12/2026
 Código de Banco17/18, Usuarios57 y propagación de nombres a Rendición, Resultados, Ranking y Analítica ya está implementado en los cambios locales. Ranking task11, Analítica task10, Rendición task12, Resultados task10, Usuarios task57 y Frontend F3.3/F4.2/F5.3/F6.3 se registran implementados y cubiertos por las pruebas sintéticas focalizadas. Se agregó el filtro de pregunta para AG en Analítica, conservando filtros del servidor. Los E2E Banco/Rendición/Analítica fueron actualizados para nombres ficticios; un intento focalizado de Playwright no produjo salida de inicio del navegador ni resultado durante ~30 s y se interrumpió, por lo que E2E no se declara aprobado.
@@ -512,6 +512,6 @@ La confirmación más reciente del usuario aprueba las doce reglas de entrega, s
 
 Usuarios 59 y 61 / Frontend F1.12 están implementadas y verificadas focalizadamente: captura y gestión explícita de TITULAR_TEORIA/SEMINARIO_REFUERZO por vínculo, permisos AG/AS, clasificación de legados, filtro de tipo, OpenAPI y mensajes de conflicto seguros. Se preservan cuenta/DNI/curso único, credenciales, relaciones históricas e idempotencia solo con tipo coincidente. Reemplazos y preguntas sobrantes son un pendiente de Banco, no bloquean Usuarios.
 
-Usuarios 60 tiene migración 028 y prueba de integración implementadas, pero sigue abierta hasta validación PostgreSQL aislada: vínculos previos quedan `PENDIENTE_CLASIFICACION` sin inferencia, y la ocupación única `(sede_id, curso_id)` es mantenida transaccionalmente. `USUARIOS_TEST_DATABASE_URL` no está configurada en este entorno; no se ejecutó PostgreSQL ni se aplicó la migración. No se tocó la base operativa.
+Usuarios 60/62 se cierran con la evidencia PostgreSQL real reportada por el usuario: integración en `evalua_net_test` PASS 1/1, caso 618 ms, total 5.088 s. La prueba verifica legado, clasificación, multisedes, concurrencia y curso único. La migración 028 no se aplicó a la base operativa.
 
-Evidencias ejecutadas por Codex: backend focalizado 75/75 en 6 suites (31 pruebas HTTP filtradas por loopback en sandbox); Supertest posterior: filtro 1/1, alta CA-U30 1/1 y clasificación protegida 1/1; frontend gestión 11/11 y nueva regresión de clasificación 1/1; builds backend y frontend aprobados. Sin Playwright ni prueba manual. Usuarios 62 permanece abierta hasta la integración PostgreSQL y consolidación; AC03/AC06 pendientes, Sprint 2 abierto y Sprint 3 no iniciado. Siguiente paso: validar la migración en `evalua_net_test`, luego cerrar Usuarios 60/62 si pasa y registrar evidencia; no aplicar a base operativa.
+Evidencias ejecutadas por Codex: backend focalizado 75/75 en 6 suites (31 pruebas HTTP filtradas en ese comando); Supertest posterior 3/3; frontend gestión 11/11 y regresión nueva 1/1; builds backend/frontend aprobados; OpenAPI y rutas 3/3. Evidencia informada por el usuario: PostgreSQL real aislado PASS 1/1, caso 618 ms, total 5.088 s. Sin Playwright ni prueba manual. AC03/AC06 pendientes, Sprint 2 abierto, Sprint 3 no iniciado. No iniciar Banco hasta autorización del usuario.
