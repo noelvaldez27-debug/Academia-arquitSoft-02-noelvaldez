@@ -578,4 +578,8 @@ Se definió el sistema de diseño en `docs/frontend/sistema-diseno.md`, reutiliz
 
 La fase actual es solo análisis/planificación: no implementa funcionalidades, migraciones ni interfaces. Se confirman tipo docente por vínculo, banco lógicamente aislado por sede sobre PostgreSQL central y catálogo compartido; AG tiene supervisión global y AS administra/supervisa su sede. Central no tiene privilegios especiales. Se mantienen intento único, persistencia/idempotencia, recuperación, cierre, snapshots y claves protegidas.
 
-Los detalles de RF42–RF44 sobre responsables de entrega/revisión, formatos/clave, publicación, ingreso tardío, reutilización y perfiles/momento de descarga se registran como pendientes, no aprobados. Sus tareas y recomendaciones quedan abiertas hasta la resolución conjunta; Postman se creará después de estabilizar OpenAPI. No se ejecutaron pruebas/compilaciones ni se accedió a PostgreSQL, Docker o Gemini. Los cambios de código previos en cinco archivos de Usuarios se preservaron sin incluirlos en el commit documental. AC03/AC06 continúan pendientes, Sprint 2 abierto y Sprint 3 no iniciado.
+El párrafo anterior conserva el estado de la fase previa; la confirmación más reciente del usuario aprobó esos doce puntos. Solo reemplazos/preguntas sobrantes quedan para Banco y no bloquean Usuarios. No se ejecutaron pruebas/compilaciones ni se accedió a PostgreSQL, Docker o Gemini durante la fase documental anterior. AC03/AC06 continúan pendientes, Sprint 2 abierto y Sprint 3 no iniciado.
+
+### Confirmación de reglas y alcance vigente
+
+Las doce reglas enumeradas por el usuario están aprobadas. La Skill `evalua-net-ui` ahora aparece en el catálogo activo y se aplica con `docs/frontend/sistema-diseno.md`. Esta continuación implementa solo Usuarios 59–62; no Banco ni Simulacros.

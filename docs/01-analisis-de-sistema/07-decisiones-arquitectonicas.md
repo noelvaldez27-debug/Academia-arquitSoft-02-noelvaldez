@@ -49,7 +49,7 @@ Historial del corte inicial: estas recomendaciones aún no se habían aprobado; 
 
 ## Registro previo de resolución · 2026-12-01 · estado corregido en esta adenda
 
-> **Estado documental corregido:** la solicitud de actualización clasifica como pendientes los detalles de entregas, formatos/claves, publicación, ingreso tardío, reutilización y descarga de RF42–RF44. Las frases de aprobación que siguen se conservan como antecedente, pero no son vigentes para esos puntos. Prevalecen las confirmaciones y pendientes de `03-requisitos-funcionales.md` y la matriz siguiente.
+> **Estado vigente:** las doce reglas RF42–RF45 fueron confirmadas por el usuario. El estado previo de pendiente se conserva como historial y queda supersedido; solo falta detallar reemplazos y preguntas sobrantes.
 
 Esta resolución sustituye las recomendaciones de la sección anterior en los puntos confirmados; se conserva esa sección para trazabilidad. No introduce infraestructura nueva ni autoriza el trabajo de Banco/simulacros en este bloque.
 
@@ -70,15 +70,15 @@ La migración 028 añadirá `tipo_asignacion` a `docentes_sedes`; filas existent
 
 La clasificación explícita de filas legadas será una acción administrativa auditable, limitada por sede. El historial original (ID, timestamps, vinculación/desvinculación) se preserva. Preflight detectará cursos faltantes, asociaciones huérfanas y conflictos; no se cambia esquema operativo. La implementación validará la estrategia en esquema aislado antes de considerar cualquier despliegue.
 
-### Decisiones agrupadas para aprobación posterior · RF42–RF44
+### Estado de RF42–RF44 tras confirmación del usuario
 
-| Grupo | Pendiente | Recomendación | Módulos |
+| Grupo | Estado | Regla vigente | Módulos |
 | --- | --- | --- | --- |
-| Entrega y roles | Qué tipos docentes entregan/revisan preguntas; si refuerzo puede subir separatas. | Titular entrega y valida su curso; refuerzo conserva Separatas; AS revisa avance y autoriza el conjunto del simulacro. | Usuarios, Banco, Frontend |
-| Formato y clave | Formatos, plantilla/libre, clave obligatoria/verificación y correcciones. | Comenzar con DOCX/PDF estructurados; clave aportada por docente y confirmada por revisión humana; extracción nunca aprueba sola. | Banco, Frontend |
-| Configuración y publicación | Cantidad libre/plantilla, completitud, sobrantes, reemplazo y reutilización. | AS define cantidades por curso; exigir ítems validados para publicar; versionar reemplazos; reutilizar solo en futuros simulacros de la misma sede por selección explícita. | Banco, Frontend, Rendición |
-| Tiempo y modalidad | Política de ingreso tardío/tiempo restante y compatibilidad con duración vigente. | Servidor gobierna inicio/fin; hora final es límite; sin extensión por ingreso tardío; conservar virtual e impresa, sujeto a validación de duración. | Rendición, Resultados |
-| Cuadernillo | Perfiles y momento de descarga, versión y relación con el examen virtual. | AG global, AS propia; una versión consolidada de contenido validado antes de publicar, sin claves. Confirmar perfiles por la tensión entre secciones 9 y 11 del prompt. | Banco, Rendición, Frontend |
-| Historial, IA y seguimiento | Clasificación con evidencia, transferencia externa y frecuencia de actualización. | No inferir sede; excluir registros no clasificados de filtros por sede; contenido confidencial no sale sin autorización; iniciar con recarga/sondeo simple, no WebSockets. | Banco, Rendición, Resultados, Ranking, Analítica, Frontend |
+| Entrega y roles | Regla aprobada. | Solo titulares entregan preguntas; refuerzo mantiene Separatas/materiales y no entrega preguntas; docente aporta clave y valida extracción; IA no decide respuestas. | Usuarios, Banco, Frontend |
+| Formato y clave | Regla aprobada. | Word/PDF con imágenes, fórmulas y tablas; claves correctas proporcionadas por docente. | Banco, Frontend |
+| Configuración y publicación | Solo sigue pendiente el procedimiento concreto para reemplazos y preguntas sobrantes. | AS configura cantidades; publicar cuando todo lo requerido esté completo y validado; reutilizar preguntas solo en futuros simulacros de la misma sede. No bloquea Usuarios. | Banco, Rendición |
+| Tiempo y modalidad | Regla aprobada. | Ingreso tardío solo dispone del tiempo hasta la finalización programada; conservar modalidad virtual e impresa y verificar duración durante diseño técnico. | Rendición, Resultados |
+| Cuadernillo | Regla aprobada. | AG global y AS de su sede descargan antes o después de publicar; archivo consolidado sin claves, respuestas marcadas ni soluciones. | Banco, Rendición, Frontend |
+| Historial, IA y seguimiento | Confidencialidad e historia aprobadas; cadencia de actualización es detalle técnico. | No asignar sedes arbitrariamente; no enviar a Gemini sin autorización específica; pruebas simuladas; preferir recarga/sondeo simple antes de añadir WebSockets. | Banco, Rendición, Resultados, Ranking, Analítica, Frontend |
 
-No iniciar implementación de Banco/Rendición/Resultados/Ranking/Analítica hasta fijar las reglas que afectan contratos. Usuarios 59–62 sigue abierto; cualquier código local preexistente se conserva y no forma parte de este commit documental.
+En el alcance autorizado de esta continuación se implementa solo Usuarios 59–62; Banco y Simulacros quedan fuera por restricción de alcance, no por falta de aprobación de las reglas 1–12. Reemplazos y preguntas sobrantes deben quedar definidos antes de implementar esas operaciones de Banco. Los cambios de código de Usuarios preexistentes se conservaron fuera del commit documental anterior.

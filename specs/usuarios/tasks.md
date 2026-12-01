@@ -153,4 +153,4 @@ Validación E2E final confirmada: 4/4 focalizadas en 12.1 s; Playwright completo
 
 ### Planificación de alcance docente por sede · dependencias posteriores
 
-El bloque 59–62 se limita a los tipos de asignación ya aprobados y sigue abierto. Se confirma AG global, AS limitado a su sede y sin privilegio especial de Central. La autorización concreta de docentes titulares/refuerzo para Banco/Separatas queda pendiente en RF42 y no se infiere aquí. Secuencia propuesta: cerrar Usuarios 59–62 → resolver reglas y contratos de Banco → Rendición → Resultados/Ranking/Analítica → frontend → colección Postman tras estabilizar OpenAPI.
+El bloque 59–62 se limita a los tipos de asignación ya aprobados y sigue abierto. Se confirma AG global, AS limitado a su sede y sin privilegio especial de Central. RF42 está aprobado: titular entrega preguntas; refuerzo publica Separatas/materiales y no entrega preguntas. El procedimiento para reemplazos/sobrantes es posterior de Banco y no bloquea Usuarios. Secuencia: cerrar Usuarios 59–62 → Banco → Rendición → Resultados/Ranking/Analítica → frontend → colección Postman tras estabilizar OpenAPI.
