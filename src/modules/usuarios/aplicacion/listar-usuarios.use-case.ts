@@ -25,6 +25,7 @@ export interface ListarUsuariosQuery {
   carrera?: string;
   cicloId?: string;
   estado?: EstadoListadoEstudiante;
+  cursoPrincipalId?: string;
   ejecutor?: EjecutorListado;
 }
 
@@ -61,6 +62,7 @@ export class ListarUsuariosUseCase {
 
     let rolFiltro = query.rol;
     let sedeIdFiltro = query.sedeId;
+    let sedeVinculadaSoloId: string | undefined;
 
     if (query.ejecutor.alcanceAdministrador === AlcanceAdministrador.Sede) {
       if (!query.ejecutor.sedeId) {
@@ -79,6 +81,7 @@ export class ListarUsuariosUseCase {
 
       rolFiltro ??= RolUsuario.Postulante;
       sedeIdFiltro = query.ejecutor.sedeId ?? undefined;
+      if (rolFiltro === RolUsuario.Docente) sedeVinculadaSoloId = query.ejecutor.sedeId;
     }
 
     if (query.estado && !['ACTIVO', 'ARCHIVADO', 'INACTIVO'].includes(query.estado)) {
@@ -89,6 +92,9 @@ export class ListarUsuariosUseCase {
     }
     if (query.estado === 'ARCHIVADO' && rolFiltro && rolFiltro !== RolUsuario.Postulante) {
       throw new ErrorValidacion('El estado archivado solo se aplica a estudiantes.');
+    }
+    if (query.cursoPrincipalId && rolFiltro !== RolUsuario.Docente) {
+      throw new ErrorValidacion('El curso principal solo se puede filtrar en docentes.');
     }
     if (query.carrera || query.cicloId || (query.estado && !rolFiltro)) rolFiltro = RolUsuario.Postulante;
 
@@ -106,6 +112,8 @@ export class ListarUsuariosUseCase {
       ...(query.carrera && { carrera: query.carrera.trim() }),
       ...(query.cicloId && { cicloId: query.cicloId }),
       ...(query.estado && { estado: query.estado }),
+      ...(query.cursoPrincipalId && { cursoPrincipalId: query.cursoPrincipalId }),
+      ...(sedeVinculadaSoloId && { sedeVinculadaSoloId }),
     });
 
     return {

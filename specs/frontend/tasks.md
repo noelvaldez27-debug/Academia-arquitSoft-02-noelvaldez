@@ -88,6 +88,8 @@ Validación de F1.4a: Jest focalizado 17/17 en 2 suites y compilación TypeScrip
 ### Adenda · observaciones manuales de docentes/ciclos (pendiente de implementación)
 - [ ] F1.10. Ajustar detalle del ciclo, navegación al padrón y condición de estudiante de solo lectura, aplicando filtros reales y permisos. HU30, CA-U27/U28, RF33/RF35.
 - [ ] F1.11. Completar filtros y tabla compacta de docentes; corregir la ruta de vínculo; alta AG multisedes; errores seguros dentro de diálogos y acciones conforme al perfil. HU31, CA-U29/U30, RF34/RF36/RF37.
+  - [x] Subparte de Usuarios 55: filtros de curso/estado, resumen de curso/sedes, privacidad de fila, acciones en Detalles y rutas `/docentes` verificadas con Jest focalizado y compilaciones.
+  - [ ] Pendiente en Usuarios 56: alta AG con selección múltiple obligatoria, escritura atómica, errores dentro del diálogo y retención de formulario.
 - [ ] F2.3. Restringir la UI docente de Separatas al curso principal, de solo lectura, conservando el flujo completo de AG. HU32, RF38, CA-BP08.
 - [ ] F5.3. Simplificar Desempeño del grupo con curso único, simulacros legibles y todas/una de las sedes propias. HU32, RF38.
 - [ ] F6.3. Alinear Analítica docente a curso, sedes y simulacros autorizados con datos históricos y vacíos visibles; AC06 queda pendiente de evaluación humana. HU32, RF38.

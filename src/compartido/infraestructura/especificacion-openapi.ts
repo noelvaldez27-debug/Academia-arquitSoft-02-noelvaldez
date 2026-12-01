@@ -656,7 +656,7 @@ export const especificacionOpenApi = {
       get: {
         summary: 'Listar usuarios paginados con filtros',
         description:
-          'Permite consultar el listado de usuarios paginado. El administrador general puede consultar todos los usuarios de cualquier rol o sede. El administrador de sede solo puede consultar postulantes de su sede. Postulantes y docentes tienen acceso denegado. Nunca expone contraseñas ni hashes.',
+          'Permite consultar el listado de usuarios paginado. El administrador general puede consultar todos los usuarios de cualquier rol o sede. El administrador de sede puede consultar postulantes y docentes vinculados a su sede, cuyo alcance se impone en servidor. Postulantes y docentes no administradores tienen acceso denegado. Nunca expone contraseñas ni hashes.',
         security: [{ bearerAuth: [] }],
         parameters: [
           { name: 'q', in: 'query', schema: { type: 'string', maxLength: 160 },
@@ -669,6 +669,8 @@ export const especificacionOpenApi = {
             description: 'Filtra postulantes vinculados al ciclo académico.'},
           { name: 'estado', in: 'query', schema: { type: 'string', enum: ['ACTIVO', 'ARCHIVADO', 'INACTIVO'] },
             description: 'Para estudiantes filtra estado académico; para administradores y docentes filtra el estado real de cuenta (ACTIVO/INACTIVO). ARCHIVADO aplica solo a estudiantes.'},
+          { name: 'cursoPrincipalId', in: 'query', schema: { type: 'string', maxLength: 100 },
+            description: 'Filtra docentes por su único curso principal oficial antes del conteo y la paginación.' },
           {
             name: 'rol',
             in: 'query',
@@ -720,6 +722,8 @@ export const especificacionOpenApi = {
                           activo: { type: 'boolean' },
                           sedeId: { type: 'string', nullable: true },
                           carrera: { type: 'string', nullable: true },
+                          cursoPrincipalId: { type: 'string', nullable: true },
+                          sedes: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, nombre: { type: 'string' } } } },
                           condicion: { type: 'string', enum: ['MATRICULADO', 'LIBRE'], nullable: true },
                           estado: { type: 'string', enum: ['ACTIVO', 'ARCHIVADO', 'INACTIVO'] },
                           ciclos: { type: 'array', items: { type: 'object', properties: {

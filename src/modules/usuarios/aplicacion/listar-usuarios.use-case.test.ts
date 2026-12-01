@@ -167,7 +167,7 @@ describe('Caso de Uso: Listar Usuarios (RF23, CA-U10)', () => {
       alcanceAdministrador: AlcanceAdministrador.Sede,
     } });
     expect(mockUsuarioRepository.listar).toHaveBeenCalledWith(expect.objectContaining({
-      rol: RolUsuario.Docente, sedeId: '1', pagina: 1, limite: 15,
+      rol: RolUsuario.Docente, sedeId: '1', sedeVinculadaSoloId: '1', pagina: 1, limite: 15,
     }));
   });
 
@@ -234,6 +234,19 @@ describe('Caso de Uso: Listar Usuarios (RF23, CA-U10)', () => {
     expect(mockUsuarioRepository.listar).toHaveBeenLastCalledWith({
       rol: RolUsuario.Administrador, estado: 'ACTIVO', pagina: 1, limite: 15, sedeId: undefined,
     });
+  });
+
+  it('aplica el curso principal solo al listado docente y conserva alcance de sede', async () => {
+    mockUsuarioRepository.listar.mockResolvedValue({ usuarios: [], total: 0, pagina: 1, limite: 15 });
+    const ejecutorSede = { id: '7', rol: RolUsuario.Administrador,
+      alcanceAdministrador: AlcanceAdministrador.Sede, sedeId: '2' };
+    await useCase.ejecutar({ rol: RolUsuario.Docente, cursoPrincipalId: 'biologia', ejecutor: ejecutorSede });
+    expect(mockUsuarioRepository.listar).toHaveBeenCalledWith({
+      rol: RolUsuario.Docente, sedeId: '2', cursoPrincipalId: 'biologia', sedeVinculadaSoloId: '2', pagina: 1, limite: 15,
+    });
+    await expect(useCase.ejecutar({ rol: RolUsuario.Postulante, cursoPrincipalId: 'biologia', ejecutor: {
+      id: '100', rol: RolUsuario.Administrador, alcanceAdministrador: AlcanceAdministrador.General,
+    } })).rejects.toThrow('El curso principal solo se puede filtrar en docentes.');
   });
 
   it('rechaza el estado archivado para roles no estudiantiles', async () => {

@@ -219,7 +219,7 @@ export class UsuarioController {
 
   public listarUsuarios = async (req: Request, res: Response): Promise<void> => {
     try {
-      const { rol, sedeId, pagina, limite, archivados, q, carrera, cicloId, estado } = req.query;
+      const { rol, sedeId, pagina, limite, archivados, q, carrera, cicloId, estado, cursoPrincipalId } = req.query;
       if (q !== undefined && (typeof q !== 'string' || q.trim().length > 160)) {
         res.status(400).json({ error: 'La búsqueda debe tener hasta 160 caracteres.' });
         return;
@@ -239,6 +239,11 @@ export class UsuarioController {
       }
       if (estado !== undefined && !['ACTIVO', 'ARCHIVADO', 'INACTIVO'].includes(String(estado))) {
         res.status(400).json({ error: 'El estado solicitado no es válido.' });
+        return;
+      }
+      if (cursoPrincipalId !== undefined && (typeof cursoPrincipalId !== 'string' ||
+          cursoPrincipalId.trim().length === 0 || cursoPrincipalId.length > 100)) {
+        res.status(400).json({ error: 'El curso principal solicitado no es válido.' });
         return;
       }
       if (cicloId !== undefined && (typeof cicloId !== 'string' ||
@@ -269,6 +274,7 @@ export class UsuarioController {
         ...(typeof carrera === 'string' && carrera.trim() && { carrera: carrera.trim() }),
         ...(typeof cicloId === 'string' && { cicloId }),
         ...(typeof estado === 'string' && { estado: estado as 'ACTIVO' | 'ARCHIVADO' | 'INACTIVO' }),
+        ...(typeof cursoPrincipalId === 'string' && { cursoPrincipalId }),
         ejecutor: req.usuario
           ? {
               id: req.usuario.id,

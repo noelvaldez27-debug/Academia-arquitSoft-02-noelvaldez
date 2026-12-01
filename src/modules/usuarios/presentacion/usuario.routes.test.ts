@@ -655,6 +655,22 @@ describe('Rutas de Usuario (ADR-008, CA-U01, CA-U03, CA-U05, CA-U06)', () => {
       expect(res.body.usuarios[0].nombre).toBe('Alumno Test');
     });
 
+    it('acepta filtros de curso y estado en la consulta docente y conserva el actor de sede', async () => {
+      (mockServicioToken.verificarToken as jest.Mock).mockResolvedValueOnce(mockAdminSedePayload);
+      (mockUsuarioRepo.buscarPorId as jest.Mock).mockResolvedValueOnce(mockAdminSede);
+      (mockListarUsuariosUseCase.ejecutar as jest.Mock).mockResolvedValueOnce({
+        usuarios: [], total: 0, pagina: 1, limite: 15,
+      });
+      const res = await request(app)
+        .get('/api/usuarios?rol=DOCENTE&cursoPrincipalId=biologia&estado=ACTIVO')
+        .set('Authorization', 'Bearer token_admin_sede');
+      expect(res.status).toBe(200);
+      expect(mockListarUsuariosUseCase.ejecutar).toHaveBeenCalledWith(expect.objectContaining({
+        rol: RolUsuario.Docente, cursoPrincipalId: 'biologia', estado: 'ACTIVO',
+        ejecutor: expect.objectContaining({ alcanceAdministrador: AlcanceAdministrador.Sede, sedeId: '1' }),
+      }));
+    });
+
     it('(CA-U10) debe responder 200 con postulantes para el administrador de sede', async () => {
       (mockServicioToken.verificarToken as jest.Mock).mockResolvedValueOnce(mockAdminSedePayload);
       (mockUsuarioRepo.buscarPorId as jest.Mock).mockResolvedValueOnce(mockAdminSede);

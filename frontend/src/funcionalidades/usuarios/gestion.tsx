@@ -67,6 +67,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
   const [pagina, cambiarPagina] = useState(1);
   const [limite, cambiarLimite] = useState(15);
   const [carreraFiltro, cambiarCarreraFiltro] = useState('');
+  const [cursoFiltro, cambiarCursoFiltro] = useState('');
   const [cicloFiltro, cambiarCicloFiltro] = useState(() => parametrosIniciales.get('cicloId') ?? '');
   const [estadoFiltro, cambiarEstadoFiltro] = useState('');
   const [datos, cambiarDatos] = useState<Pagina>();
@@ -157,7 +158,8 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
     const query = new URLSearchParams({ rol, pagina: String(pagina), limite: String(limite), ...(sede && { sedeId: sede }),
       ...(archivados && !estudiantes ? { archivados: 'true' } : {}), ...(termino && { q: termino }),
       ...(estudiantes && carreraFiltro && { carrera: carreraFiltro }), ...(estudiantes && cicloFiltro && { cicloId: cicloFiltro }),
-      ...((estudiantes || rol === 'ADMINISTRADOR') && estadoFiltro && { estado: estadoFiltro }) });
+      ...(rol === 'DOCENTE' && cursoFiltro && { cursoPrincipalId: cursoFiltro }),
+      ...((estudiantes || rol === 'ADMINISTRADOR' || rol === 'DOCENTE') && estadoFiltro && { estado: estadoFiltro }) });
     const endpoint = api + '?' + query;
     void solicitar<Pagina>(endpoint, { signal: control.signal })
       .then(r => { if (!control.signal.aborted) {
@@ -166,7 +168,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
       } })
       .catch(e => { if (!control.signal.aborted) cambiarError(mensaje(e)); });
     return () => control.abort();
-  }, [controla, opcionesListas, solicitar, rol, sede, pagina, limite, estudiantes, archivados, termino, carreraFiltro, cicloFiltro, estadoFiltro, version]);
+  }, [controla, opcionesListas, solicitar, rol, sede, pagina, limite, estudiantes, archivados, termino, carreraFiltro, cicloFiltro, cursoFiltro, estadoFiltro, version]);
 
   async function operar(accion: () => Promise<void>, texto: string | (() => string)) {
     if (mutacion.current) return;
@@ -244,6 +246,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
     cambiarError('');
     cambiarExito('');
     cambiarCarreraFiltro('');
+    cambiarCursoFiltro('');
     cambiarCicloFiltro('');
     cambiarEstadoFiltro('');
     aplicarBusqueda('');
@@ -316,6 +319,10 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
           {!general && <p className="self-center text-sm text-slate-600">Sede asignada: {sedesVisibles[0]?.nombre ?? '—'}</p>}
         </>}
         {rol === 'ADMINISTRADOR' && <Selector nombre="filtroEstado" etiqueta="Estado" opciones={[{ valor: 'ACTIVO', texto: 'Activo' }, { valor: 'INACTIVO', texto: 'Inactivo' }]} vacio="Todos los estados" valor={estadoFiltro} onChange={v => actualizarFiltro(() => cambiarEstadoFiltro(v))} />}
+        {rol === 'DOCENTE' && <>
+          <Selector nombre="filtroCursoDocente" etiqueta="Curso" opciones={(cursos ?? []).map(c => ({ valor: c.id, texto: c.nombre }))} vacio="Todos los cursos" valor={cursoFiltro} onChange={v => actualizarFiltro(() => cambiarCursoFiltro(v))} />
+          <Selector nombre="filtroEstadoDocente" etiqueta="Estado de cuenta" opciones={[{ valor: 'ACTIVO', texto: 'Activo' }, { valor: 'INACTIVO', texto: 'Inactivo' }]} vacio="Todos los estados" valor={estadoFiltro} onChange={v => actualizarFiltro(() => cambiarEstadoFiltro(v))} />
+        </>}
         <Selector nombre="limite" etiqueta="Registros por página" opciones={[10, 15, 25, 50, 100].map(n => ({ valor: String(n), texto: String(n) }))} valor={String(limite)} onChange={v => actualizarFiltro(() => cambiarLimite(Number(v)))} />
       </div>
       {(estudiantes || (general && rol === 'ADMINISTRADOR') || rol === 'DOCENTE') && <div className="flex flex-wrap gap-3">
@@ -330,21 +337,19 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
       {datos && datos.usuarios.length > 0 && <>
         <div className="max-h-[min(65vh,42rem)] overflow-auto rounded-xl border border-slate-200 bg-white" tabIndex={0} role="region" aria-label="Listado de usuarios">
           <table className="w-full min-w-[48rem] text-left text-sm">
-            <thead className="sticky top-0 z-10 bg-slate-100"><tr>{estudiantes && <th scope="col" className="p-3"><input type="checkbox" aria-label="Seleccionar estudiantes activos de esta página" checked={datos.usuarios.filter(u => u.activo).length > 0 && datos.usuarios.filter(u => u.activo).every(u => seleccion.includes(u.id))} onChange={e => seleccionarPagina(e.currentTarget.checked ? [...seleccion, ...datos.usuarios.filter(u => u.activo).map(u => u.id)] : seleccion.filter(id => !datos.usuarios.some(u => u.id === id)))} /></th>}<th scope="col" className="p-3">N.º</th><th scope="col" className="p-3">Nombre</th>{rol === 'ADMINISTRADOR' && <th scope="col" className="p-3">Sede</th>}<th scope="col" className="p-3">Estado</th><th scope="col" className="p-3">Detalles</th></tr></thead>
+            <thead className="sticky top-0 z-10 bg-slate-100"><tr>{estudiantes && <th scope="col" className="p-3"><input type="checkbox" aria-label="Seleccionar estudiantes activos de esta página" checked={datos.usuarios.filter(u => u.activo).length > 0 && datos.usuarios.filter(u => u.activo).every(u => seleccion.includes(u.id))} onChange={e => seleccionarPagina(e.currentTarget.checked ? [...seleccion, ...datos.usuarios.filter(u => u.activo).map(u => u.id)] : seleccion.filter(id => !datos.usuarios.some(u => u.id === id)))} /></th>}<th scope="col" className="p-3">N.º</th><th scope="col" className="p-3">Nombre</th>{rol === 'DOCENTE' && <th scope="col" className="p-3">Curso</th>}{rol === 'DOCENTE' && general && <th scope="col" className="p-3">Sedes vinculadas</th>}{rol === 'ADMINISTRADOR' && <th scope="col" className="p-3">Sede</th>}<th scope="col" className="p-3">Estado</th><th scope="col" className="p-3">Detalles</th></tr></thead>
             <tbody>{datos.usuarios.map(u => <tr key={u.id} className="border-t border-slate-200">
               {estudiantes && <td className="p-3"><input type="checkbox" aria-label={'Seleccionar a ' + u.nombre} disabled={!u.activo} checked={seleccion.includes(u.id)} onChange={e => seleccionar(e.currentTarget.checked ? [...seleccion, u.id] : seleccion.filter(id => id !== u.id))} /></td>}
               <td className="p-3">{(datos.pagina - 1) * datos.limite + datos.usuarios.indexOf(u) + 1}</td>
-              <td className="p-3"><strong>{u.nombre}</strong>{!estudiantes && <><div>{u.correo}</div>{u.dni && <div>DNI {u.dni}</div>}</>}</td>
+              <td className="p-3"><strong>{u.nombre}</strong>{!estudiantes && rol !== 'DOCENTE' && <><div>{u.correo}</div>{u.dni && <div>DNI {u.dni}</div>}</>}</td>
+              {rol === 'DOCENTE' && <td className="p-3">{(cursos ?? []).find(c => c.id === u.cursoPrincipalId)?.nombre ?? '—'}</td>}
+              {rol === 'DOCENTE' && general && <td className="p-3">{u.sedes?.map(s => s.nombre).join(', ') || '—'}</td>}
               {rol === 'ADMINISTRADOR' && <td className="p-3">{(sedes ?? []).find(s => String(s.id) === String(u.sedeId))?.nombre ?? '—'}</td>}
               <td className="p-3">{u.estado === 'ARCHIVADO' || (archivados && estudiantes) ? 'Archivado' : u.estado === 'INACTIVO' ? 'Inactivo' : u.activo ? 'Activo' : 'Inactivo'}</td>
               <td className="p-3"><div className="flex flex-wrap gap-2">
                 {estudiantes && <Boton className="boton-secundario" onClick={() => abrirDetalles(u)}>Detalles</Boton>}
                 {rol === 'ADMINISTRADOR' && <Boton className="boton-secundario" onClick={() => abrirDetalles(u)}>Detalles</Boton>}
                 {rol === 'DOCENTE' && !estudiantes && <Boton className="boton-secundario" onClick={() => abrirDetalles(u)}>Detalles</Boton>}
-                {rol === 'DOCENTE' && general && !estudiantes && u.id !== sesion?.id && !archivados &&
-                  <Boton className="boton-secundario" disabled={ocupado} onClick={() =>
-                    void operar(async () => { await solicitar(api + '/' + u.id + '/' + (u.activo ? 'desactivar' : 'reactivar'), { method: 'PATCH' }); }, 'Estado actualizado.')
-                  }>{u.activo ? 'Desactivar' : 'Reactivar'}</Boton>}
               </div></td>
             </tr>)}</tbody>
           </table>
@@ -373,11 +378,30 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
         <p>El administrador gestiona su propia contraseña desde Mi cuenta.</p>
       </div> : verDetalles?.rol === 'DOCENTE' ? <div className="grid gap-3">
         <dl className="grid gap-2 sm:grid-cols-2"><div><dt className="font-semibold">Nombre</dt><dd>{verDetalles.nombre}</dd></div><div><dt className="font-semibold">DNI</dt><dd>{verDetalles.dni ?? '—'}</dd></div><div><dt className="font-semibold">Correo</dt><dd>{verDetalles.correo}</dd></div><div><dt className="font-semibold">Estado de cuenta</dt><dd>{verDetalles.activo ? 'Activo' : 'Inactivo'}</dd></div><div><dt className="font-semibold">Curso principal</dt><dd>{(cursos ?? []).find(c => c.id === verDetalles.cursoPrincipalId)?.nombre ?? '—'}</dd></div></dl>
-        <section aria-label="Sedes del docente"><h3 className="font-semibold">Sedes vinculadas</h3>{verDetalles.sedes?.length ? <ul className="list-disc pl-5">{verDetalles.sedes.map(s => <li key={s.id}>{s.nombre}{(general || String(s.id) === String(sesion?.sedeId)) && <Boton className="boton-secundario ml-2" disabled={ocupado} onClick={() => void operar(async () => { await solicitar(api + '/' + verDetalles.id + '/sedes/' + s.id, { method: 'DELETE' }); abrirDetalles({ ...verDetalles, sedes: verDetalles.sedes?.filter(v => v.id !== s.id) }); }, 'Vínculo de sede retirado.')}>{general ? 'Retirar vínculo' : 'Retirar vínculo de mi sede'}</Boton>}</li>)}</ul> : <p>Sin sedes vinculadas.</p>}</section>
-        {!verDetalles.sedes?.some(s => String(s.id) === String(sesion?.sedeId)) && !general && sesion?.sedeId && <Boton disabled={ocupado} onClick={() => void operar(async () => { await solicitar(api + '/' + verDetalles.id + '/sedes', { method: 'PUT', datos: {} }); const propia = sedesVisibles.find(s => String(s.id) === String(sesion?.sedeId)); if (propia) abrirDetalles({ ...verDetalles, sedes: [...(verDetalles.sedes ?? []), propia] }); }, 'Docente vinculado a mi sede.')}>Vincular a mi sede</Boton>}
-        {general && <form onSubmit={e => { e.preventDefault(); if (!sedeDocenteNueva) return; const sedeVinculada = sedes?.find(s => String(s.id) === sedeDocenteNueva); void operar(async () => { await solicitar(api + '/' + verDetalles.id + '/sedes', { method: 'PUT', datos: { sedeId: sedeDocenteNueva } }); if (sedeVinculada) abrirDetalles({ ...verDetalles, sedes: [...(verDetalles.sedes ?? []).filter(s => s.id !== sedeVinculada.id), sedeVinculada] }); cambiarSedeDocenteNueva(''); }, 'Docente vinculado a la sede.'); }} className="flex flex-wrap items-end gap-2"><Selector nombre="sedeVinculoDocente" etiqueta="Vincular a otra sede" opciones={(sedes ?? []).filter(s => !verDetalles.sedes?.some(v => String(v.id) === String(s.id))).map(s => ({ valor: s.id, texto: s.nombre }))} valor={sedeDocenteNueva} onChange={cambiarSedeDocenteNueva} vacio="Selecciona una sede" requerido /><Boton disabled={ocupado || !sedeDocenteNueva}>Vincular sede</Boton></form>}
-        {general && <form onSubmit={e => { e.preventDefault(); const cursoPrincipalId = String(new FormData(e.currentTarget).get('cursoPrincipalId') ?? ''); void operar(async () => { await solicitar(api + '/' + verDetalles.id + '/curso-principal', { method: 'PATCH', datos: { cursoPrincipalId } }); abrirDetalles({ ...verDetalles, cursoPrincipalId }); }, 'Curso principal actualizado.'); }} className="flex flex-wrap items-end gap-2"><Selector nombre="cursoPrincipalId" etiqueta="Cambiar curso principal" opciones={(cursos ?? []).map(c => ({ valor: c.id, texto: c.nombre }))} inicial={verDetalles.cursoPrincipalId ?? undefined} requerido /><Boton disabled={ocupado || !cursos?.length}>Guardar curso</Boton></form>}
-        {general && <p>El estado global de esta cuenta solo se administra desde esta pantalla.</p>}
+        <section aria-label="Sedes del docente"><h3 className="font-semibold">Sedes vinculadas</h3>{verDetalles.sedes?.length ? <ul className="list-disc pl-5">{verDetalles.sedes.map(s => <li key={s.id}>{s.nombre}{(general || String(s.id) === String(sesion?.sedeId)) && <Boton className="boton-secundario ml-2" disabled={ocupado} onClick={() => {
+          if (!window.confirm(`Retirar vínculo de ${s.nombre}? El docente conservará su cuenta e historial.`)) return;
+          void operar(async () => { await solicitar(api + '/docentes/' + verDetalles.id + '/sedes/' + s.id, { method: 'DELETE' }); abrirDetalles({ ...verDetalles, sedes: verDetalles.sedes?.filter(v => v.id !== s.id) }); }, 'Vínculo de sede retirado.');
+        }}>{general ? 'Retirar vínculo' : 'Retirar vínculo de mi sede'}</Boton>}</li>)}</ul> : <p>Sin sedes vinculadas.</p>}</section>
+        {!verDetalles.sedes?.some(s => String(s.id) === String(sesion?.sedeId)) && !general && sesion?.sedeId && <Boton disabled={ocupado} onClick={() => {
+          if (!window.confirm('Vincular este docente a tu sede? Tendrá acceso académico en ella.')) return;
+          void operar(async () => { await solicitar(api + '/docentes/' + verDetalles.id + '/sedes', { method: 'PUT', datos: {} }); const propia = sedesVisibles.find(s => String(s.id) === String(sesion?.sedeId)); if (propia) abrirDetalles({ ...verDetalles, sedes: [...(verDetalles.sedes ?? []), propia] }); }, 'Docente vinculado a mi sede.');
+        }}>Vincular a mi sede</Boton>}
+        {general && <form onSubmit={e => { e.preventDefault(); if (!sedeDocenteNueva) return; const sedeVinculada = sedes?.find(s => String(s.id) === sedeDocenteNueva);
+          if (!window.confirm(`Vincular el docente a ${sedeVinculada?.nombre ?? 'la sede seleccionada'}? Tendrá acceso académico allí.`)) return;
+          void operar(async () => { await solicitar(api + '/docentes/' + verDetalles.id + '/sedes', { method: 'PUT', datos: { sedeId: sedeDocenteNueva } }); if (sedeVinculada) abrirDetalles({ ...verDetalles, sedes: [...(verDetalles.sedes ?? []).filter(s => s.id !== sedeVinculada.id), sedeVinculada] }); cambiarSedeDocenteNueva(''); }, 'Docente vinculado a la sede.');
+        }} className="flex flex-wrap items-end gap-2"><Selector nombre="sedeVinculoDocente" etiqueta="Vincular a otra sede" opciones={(sedes ?? []).filter(s => !verDetalles.sedes?.some(v => String(v.id) === String(s.id))).map(s => ({ valor: s.id, texto: s.nombre }))} valor={sedeDocenteNueva} onChange={cambiarSedeDocenteNueva} vacio="Selecciona una sede" requerido /><Boton disabled={ocupado || !sedeDocenteNueva}>Vincular sede</Boton></form>}
+        {general && <form onSubmit={e => { e.preventDefault(); const cursoPrincipalId = String(new FormData(e.currentTarget).get('cursoPrincipalId') ?? '');
+          if (!window.confirm('Cambiar el curso principal afectará las operaciones académicas de este docente en todas sus sedes. ¿Continuar?')) return;
+          void operar(async () => { await solicitar(api + '/docentes/' + verDetalles.id + '/curso-principal', { method: 'PATCH', datos: { cursoPrincipalId } }); abrirDetalles({ ...verDetalles, cursoPrincipalId }); }, 'Curso principal actualizado.');
+        }} className="flex flex-wrap items-end gap-2"><Selector nombre="cursoPrincipalId" etiqueta="Cambiar curso principal" opciones={(cursos ?? []).map(c => ({ valor: c.id, texto: c.nombre }))} inicial={verDetalles.cursoPrincipalId ?? undefined} requerido /><Boton disabled={ocupado || !cursos?.length}>Guardar curso</Boton></form>}
+        {general && verDetalles.id !== sesion?.id && <Boton className="boton-secundario" disabled={ocupado} onClick={() => {
+          const activo = verDetalles.activo;
+          if (!window.confirm(`${activo ? 'Desactivar' : 'Reactivar'} globalmente la cuenta de ${verDetalles.nombre}?`)) return;
+          void operar(async () => {
+            await solicitar(api + '/' + verDetalles.id + '/' + (activo ? 'desactivar' : 'reactivar'), { method: 'PATCH' });
+            abrirDetalles({ ...verDetalles, activo: !activo, estado: activo ? 'INACTIVO' : 'ACTIVO' });
+          }, 'Estado actualizado.');
+        }}>{verDetalles.activo ? 'Desactivar docente' : 'Reactivar docente'}</Boton>}
       </div> : verDetalles && <div className="grid gap-3">
         <dl className="grid gap-2 sm:grid-cols-2"><div><dt className="font-semibold">Nombre</dt><dd>{verDetalles.nombre}</dd></div><div><dt className="font-semibold">DNI</dt><dd>{verDetalles.dni ?? '—'}</dd></div><div><dt className="font-semibold">Correo</dt><dd>{verDetalles.correo}</dd></div><div><dt className="font-semibold">Sede</dt><dd>{(sedes ?? []).find(s => String(s.id) === String(verDetalles.sedeId))?.nombre ?? '—'}</dd></div><div><dt className="font-semibold">Carrera</dt><dd>{verDetalles.carrera ?? '—'}</dd></div><div><dt className="font-semibold">Estado</dt><dd>{verDetalles.estado ?? (verDetalles.activo ? 'ACTIVO' : 'INACTIVO')}</dd></div></dl>
         <p>Condición académica: {verDetalles.condicion ?? (verDetalles.ciclos?.some(c => c.vinculado) ? 'MATRICULADO' : 'Sin indicar')}</p><div><h3 className="font-semibold">Ciclos</h3>{verDetalles.ciclos?.length ? <ul className="list-disc pl-5">{verDetalles.ciclos.map(c => <li key={c.id}>{c.nombre} · {c.vinculado ? 'Vinculado' : 'Desvinculado'}</li>)}</ul> : <p>Sin ciclos registrados.</p>}</div>

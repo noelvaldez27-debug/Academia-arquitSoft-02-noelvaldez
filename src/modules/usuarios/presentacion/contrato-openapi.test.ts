@@ -46,6 +46,14 @@ describe('Contrato HTTP publicado en OpenAPI (ADR-008, CA-U07)', () => {
     });
   });
 
+  it('documenta el filtro de curso principal para listados docentes', () => {
+    const parametros = especificacionOpenApi.paths['/api/usuarios']?.get?.parameters ?? [];
+    expect(parametros).toContainEqual(expect.objectContaining({
+      name: 'cursoPrincipalId', in: 'query', schema: { type: 'string', maxLength: 100 },
+    }));
+    expect(especificacionOpenApi.paths['/api/usuarios']?.get?.description).toContain('docentes vinculados a su sede');
+  });
+
   it('documenta el detalle del ciclo, sus agregados y el alcance por sede', () => {
     const detalle = especificacionOpenApi.paths['/api/usuarios/ciclos/{id}/detalle']?.get;
     expect(detalle?.summary).toContain('agregados históricos');

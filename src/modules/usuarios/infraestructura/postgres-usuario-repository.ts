@@ -278,6 +278,11 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
         : ` AND u.sede_id = $${params.length}`;
     }
 
+    if (filtros?.cursoPrincipalId) {
+      params.push(filtros.cursoPrincipalId);
+      whereSql += ` AND u.rol = 'DOCENTE' AND u.curso_principal_id = $${params.length}`;
+    }
+
     if (filtros?.q) {
       params.push(filtros.q);
       const termino = 'LOWER($' + params.length + '::text)';
@@ -311,7 +316,7 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
     const orden = filtros?.rol
       ? 'UPPER(BTRIM(u.nombre)) ASC, u.id ASC'
       : 'u.id ASC';
-    const filtrarSedesVinculadas = filtros?.rol === RolUsuario.Docente && indiceSedeFiltro
+    const filtrarSedesVinculadas = filtros?.rol === RolUsuario.Docente && filtros.sedeVinculadaSoloId && indiceSedeFiltro
       ? ` AND ds.sede_id = $${indiceSedeFiltro}` : '';
 
     const selectSql = `SELECT u.id, u.nombre, u.dni, u.correo, u.rol, u.activo, u.sede_id::text AS "sedeId",

@@ -400,14 +400,34 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
     expect(query.mock.calls[0][1]).toEqual(['DOCENTE']);
   });
 
+  it('filtra docentes por curso principal antes del conteo y paginación', async () => {
+    const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '1' }] }).mockResolvedValueOnce({ rows: [] });
+    await new PostgresUsuarioRepository({ query }).listar({ rol: RolUsuario.Docente,
+      sedeId: '2', cursoPrincipalId: 'biologia', estado: 'ACTIVO' });
+    expect(query.mock.calls[0][0]).toContain("u.rol = 'DOCENTE' AND u.curso_principal_id = $3");
+    expect(query.mock.calls[0][0]).toContain('AND u.activo');
+    expect(query.mock.calls[0][1]).toEqual(['DOCENTE', 2, 'biologia']);
+    expect(query.mock.calls[1][0]).toContain('ORDER BY UPPER(BTRIM(u.nombre)) ASC, u.id ASC LIMIT $4 OFFSET $5');
+    expect(query.mock.calls[1][1]).toEqual(['DOCENTE', 2, 'biologia', 15, 0]);
+  });
+
   it('aísla el listado de docentes al vínculo de sede autenticado en PostgreSQL', async () => {
     const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '0' }] }).mockResolvedValueOnce({ rows: [] });
-    await new PostgresUsuarioRepository({ query }).listar({ rol: RolUsuario.Docente, sedeId: '3' });
+    await new PostgresUsuarioRepository({ query }).listar({ rol: RolUsuario.Docente, sedeId: '3', sedeVinculadaSoloId: '3' });
     expect(query.mock.calls[0][0]).toContain('EXISTS (SELECT 1 FROM docentes_sedes ds WHERE ds.docente_id = u.id AND ds.sede_id = $2 AND ds.desvinculado_en IS NULL)');
     expect(query.mock.calls[0][1]).toEqual(['DOCENTE', 3]);
     expect(query.mock.calls[1][0]).toContain('AS "cursoPrincipalId"');
     expect(query.mock.calls[1][0]).toContain("AS sedes");
     expect(query.mock.calls[1][0]).toContain('WHERE ds.docente_id = u.id AND ds.desvinculado_en IS NULL AND ds.sede_id = $2');
+  });
+
+  it('el administrador general mantiene todos los vínculos visibles al filtrar el listado por sede', async () => {
+    const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '0' }] }).mockResolvedValueOnce({ rows: [] });
+    await new PostgresUsuarioRepository({ query }).listar({ rol: RolUsuario.Docente, sedeId: '3' });
+    const listado = String(query.mock.calls[1][0]);
+    expect(listado).toContain('AS sedes,');
+    expect(listado).toContain('WHERE ds.docente_id = u.id AND ds.desvinculado_en IS NULL),');
+    expect(listado).not.toContain('WHERE ds.docente_id = u.id AND ds.desvinculado_en IS NULL AND ds.sede_id = $2');
   });
 
   it('clasifica estado con membresía vigente y no etiqueta una recuperación posterior como archivada', async () => {

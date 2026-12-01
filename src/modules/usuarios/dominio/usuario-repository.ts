@@ -12,6 +12,9 @@ export interface FiltrosListadoUsuarios {
   carrera?: string;
   cicloId?: string;
   estado?: EstadoListadoEstudiante;
+  cursoPrincipalId?: string;
+  /** Cuando existe, limita los nombres de sedes incluidos en la fila al vínculo autorizado del actor. */
+  sedeVinculadaSoloId?: string;
 }
 
 export type EstadoListadoEstudiante = 'ACTIVO' | 'ARCHIVADO' | 'INACTIVO';
