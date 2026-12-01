@@ -1,6 +1,6 @@
 # Despliegue local con Docker Compose
 
-> **Estado de verificación:** Procedimiento verificado de manera práctica en la tarea 11 del proyecto. Se ejecutó `docker compose up -d --build`, confirmando el inicio correcto de los 4 servicios (`postgres`, `redis`, `rabbitmq` en estado *healthy*, y `backend` en estado *Up*), así como la respuesta HTTP 200 en `/health` y `/api-docs/`, la ejecución del contenedor backend con el usuario `node` y los permisos de escritura sobre el volumen `/app/uploads`.
+> **Evidencia histórica:** La tarea 11 verificó el arranque de una versión anterior de cuatro servicios. El Compose vigente define ocho contenedores de ejecución permanente y un contenedor temporal de migraciones; la auditoría documental del 30 de noviembre de 2026 no reinició ni reconstruyó los servicios.
 
 Guía paso a paso para levantar y ejecutar el entorno de desarrollo local de EVALUA-NET en la computadora del desarrollador utilizando Docker Compose.
 
@@ -68,12 +68,21 @@ Si prefieres levantarlos en segundo plano (modo desatendido), usa:
 docker compose up -d --build
 ```
 
-Docker Compose descargará las imágenes oficiales e iniciará en orden los siguientes 4 servicios:
+Docker Compose coordina **nueve servicios definidos**: ocho contenedores permanentes y un contenedor de migraciones de ejecución puntual. Los seis módulos de negocio viven dentro de una sola API monolítica; los workers son procesos auxiliares del mismo código, no microservicios independientes.
 
-1. `postgres` (`postgres:16-alpine`): Base de datos relacional principal.
-2. `redis` (`redis:7-alpine`): Almacenamiento en memoria para caché y respuestas temporales.
-3. `rabbitmq` (`rabbitmq:3.13-management-alpine`): Broker de mensajería asíncrona.
-4. `backend` (construido desde el `Dockerfile` con Node.js 20): Servidor API REST Express, que esperará a que los tres servicios anteriores estén saludables antes de iniciar.
+| Servicio | Ciclo de ejecución | Responsabilidad |
+|---|---|---|
+| `frontend` | Permanente | Sirve la SPA React mediante nginx y se comunica con la API. |
+| `backend` | Permanente | API REST y composición de los seis módulos del monolito modular. |
+| `postgres` | Permanente | Base de datos PostgreSQL central compartida por los seis módulos. |
+| `rabbitmq` | Permanente | Broker para los trabajos asíncronos. |
+| `redis` | Permanente | Almacenamiento temporal de Rendición con AOF. |
+| `redis-cache` | Permanente | Caché descartable independiente con límite de memoria y política LRU. |
+| `worker-resultados` | Permanente | Consume trabajos de procesamiento de resultados desde RabbitMQ. |
+| `worker-separatas` | Permanente | Consume trabajos de documentos y comparte el almacenamiento de originales. |
+| `migraciones` | Puntual | Aplica, en orden, las migraciones pendientes; backend y workers esperan su salida exitosa. |
+
+El backend y ambos workers se construyen desde el mismo Dockerfile Node.js/TypeScript y cada uno ejecuta su punto de entrada. La separación de workers permite ejecutar tareas en segundo plano fuera del proceso HTTP, sin convertir los módulos en servicios desplegables independientes. Redis y Redis Cache son procesos separados para aislar persistencia, memoria y expulsión. Los módulos comparten PostgreSQL como almacén operativo, manteniendo los límites de acceso por APIs/puertos internos.
 
 ---
 
@@ -143,12 +152,14 @@ Para observar la salida de texto y posibles mensajes de error en tiempo real:
 
 Las migraciones de PostgreSQL se gestionan mediante scripts SQL versionados en la carpeta `migraciones/` (ADR-015), sin ORM ni librerías adicionales.
 
-### Ejecutar migraciones dentro de Docker Compose
-Una vez levantado el backend con `docker compose up -d`, ejecuta el script de migración con Node.js en el contenedor:
+### Migraciones dentro de Docker Compose
+En el arranque normal, el servicio puntual `migraciones` ejecuta `node dist/scripts/migrar.js`. Backend y workers esperan a que termine con éxito; no hace falta iniciar un segundo comando de migración después de `docker compose up`.
 
 ```bash
-docker compose exec backend node dist/scripts/migrar.js
+docker compose logs migraciones
 ```
+
+El contenedor de migraciones puede quedar en estado `Exited (0)` tras completarse; es el ciclo esperado, no un servicio permanente detenido por error.
 
 ### Ejecutar migraciones localmente (desarrollo fuera de Docker)
 Configura las variables de conexión a PostgreSQL (`DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`) en tu entorno o archivo `.env` y ejecuta:

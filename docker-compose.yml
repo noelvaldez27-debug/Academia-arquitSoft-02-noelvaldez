@@ -1,6 +1,7 @@
 # docker-compose.yml — EVALUA-NET
-# Levanta el backend y los tres servicios de infraestructura.
-# Referencia: RC04, RC05, RC06, RC07, ADR-003, ADR-004, ADR-013.
+# Levanta ocho servicios permanentes y un contenedor temporal de migraciones:
+# frontend, API monolítica, dos workers auxiliares y cuatro servicios de apoyo/datos.
+# Referencia: RC04, RC05, RC06, RC07, ADR-001, ADR-003, ADR-004, ADR-013.
 #
 # Versiones fijadas (decisión técnica no recogida en docs/, anotada en PROGRESO.md):
 #   PostgreSQL 16, Redis 7, RabbitMQ 3.13-management.

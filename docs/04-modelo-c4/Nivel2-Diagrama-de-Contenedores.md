@@ -1,7 +1,7 @@
 # Nivel 2 · Diagrama de contenedores
 
 > **Proyecto:** EVALUA-NET – Sistema de simulacros de exámenes virtuales con IA – Academia Sofía  
-> **Modelo:** C4 · Nivel 2 de 4 · **Versión:** 1.1
+> **Modelo:** C4 · Nivel 2 de 4 · **Versión:** 1.2
 
 ---
 
@@ -35,7 +35,7 @@ El gráfico histórico agrupa Redis. Las tablas muestran la separación aprobada
 
 Los workers procesan eventos de forma asíncrona: uno calcula resultados y rankings, y otro extrae el texto de las separatas y propone preguntas con apoyo del servicio independiente de IA, que también proporciona las recomendaciones académicas.
 
-> **Nota:** Los workers son procesos independientes que ejecutan el código de los módulos de la API (misma base de código). Acceden a los datos mediante los repositorios de cada módulo, no con consultas propias, y respetan la regla de que cada módulo usa solo sus tablas.
+> **Nota:** Los workers son procesos auxiliares independientes que ejecutan puntos de entrada de la misma base de código Node.js/TypeScript. No son microservicios ni módulos de negocio independientes. Acceden a datos mediante los repositorios de cada módulo y respetan la regla de que cada módulo usa solo sus tablas. El Compose local define ocho contenedores permanentes y uno temporal para migraciones; ese conteo Docker no altera los límites lógicos C4.
 
 ---
 
@@ -44,13 +44,13 @@ Los workers procesan eventos de forma asíncrona: uno calcula resultados y ranki
 | **Contenedor** | **Tecnología** | **Responsabilidad** | **Datos que maneja** |
 |---|---|---|---|
 | **Aplicación web** | SPA React, TypeScript y Tailwind CSS, servida por nginx (ADR-014). | Proporciona las interfaces para rendir simulacros, gestionar preguntas y separatas, consultar resultados y administrar usuarios. | Estado de las pantallas y respuestas locales pendientes de sincronización. |
-| **API EVALUA-NET** | Node.js + TypeScript (referencia). | Expone la API REST y ejecuta las reglas del negocio mediante un monolito modular. | Usuarios, preguntas, simulacros, respuestas, resultados y separatas. |
+| **API EVALUA-NET** | Node.js 20 + TypeScript. | Expone la API REST y compone los seis módulos internos del monolito modular. | Usuarios, preguntas, simulacros, respuestas, resultados y separatas. |
 | **Base de datos principal** | PostgreSQL. | Almacena de forma permanente la información académica y administrativa. | Usuarios, preguntas, simulacros, respuestas definitivas, resultados, rankings y preguntas propuestas. |
 | **Almacenamiento temporal de Rendición** | Redis con AOF. | Persiste temporalmente las marcas activas hasta su consolidación. | Marcas, revisiones y operaciones de idempotencia. |
 | **Caché de consultas** | Redis independiente con expulsión LRU. | Cache-Aside con PostgreSQL como fuente definitiva. | Versiones visibles congeladas y catálogos autorizados de temas, cursos y sedes. |
 | **Sistema de mensajería** | RabbitMQ. | Gestiona la comunicación asíncrona entre la API y los procesos en segundo plano. | Mensajes y eventos de exámenes finalizados y separatas subidas. |
-| **Worker de procesamiento** | Proceso independiente; tecnología por definir. | Consume eventos y calcula resultados sin bloquear las solicitudes principales. | Exámenes finalizados, puntajes y resultados. |
-| **Worker de documentos** | Proceso independiente; tecnología por definir. | Extrae el texto de las separatas (directo en Word y PDF con texto; con IA en imágenes y PDF escaneados) y genera propuestas de preguntas. | Separatas, texto extraído y preguntas propuestas pendientes de aprobación. |
+| **Worker de procesamiento** | Proceso auxiliar Node.js 20 + TypeScript, mismo código del backend. | Consume eventos y calcula resultados sin bloquear las solicitudes principales. No es un microservicio. | Exámenes finalizados, puntajes y resultados. |
+| **Worker de documentos** | Proceso auxiliar Node.js 20 + TypeScript, mismo código del backend. | Extrae el texto de las separatas (directo en Word y PDF con texto; con IA en imágenes y PDF escaneados) y genera propuestas de preguntas. No es un microservicio. | Separatas, texto extraído y preguntas propuestas pendientes de aprobación. |
 | **Almacén de archivos** | Por definir. | Guarda las separatas originales fuera de la base de datos. | Archivos Word, PDF e imágenes subidos por los docentes. |
 
 ### Sistema independiente
@@ -59,7 +59,7 @@ Los workers procesan eventos de forma asíncrona: uno calcula resultados y ranki
 |---|---|---|---|
 | **Servicio de inteligencia artificial** | Servicio independiente mediante API REST; implementación por definir. | Analiza el rendimiento y genera recomendaciones; lee imágenes y propone preguntas a partir de las separatas. | Información académica necesaria y contenido de las separatas. |
 
-**Nota:** El servicio de IA se representa fuera del límite de EVALUA-NET, igual que en el Nivel 1. Los módulos de Gestión de Usuarios, Banco de Preguntas, Rendición de Examen, Procesamiento de Resultados, Ranking y Reportes y Analítica del Estudiante forman parte del backend modular y no se representan como contenedores independientes.
+**Nota:** El servicio de IA se representa fuera del límite de EVALUA-NET, igual que en el Nivel 1. Los módulos de Gestión de Usuarios, Banco de Preguntas, Rendición de Examen, Procesamiento de Resultados, Ranking y Reportes y Analítica del Estudiante forman parte del backend modular y no se representan como contenedores independientes. Los workers son procesos auxiliares para ejecución asíncrona, no microservicios independientes.
 
 ---
 
