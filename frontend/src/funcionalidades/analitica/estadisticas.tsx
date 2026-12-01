@@ -6,6 +6,7 @@ import { usarLectura } from '../banco-preguntas/lecturas';
 import { Consulta, formatoNota } from '../ranking-reportes/ranking';
 import { Selector } from '../usuarios/gestion';
 import { Distribucion, rutaAnalitica, type Conteos } from './historial';
+import { banco, type Curso, type Pagina } from '../banco-preguntas/lecturas';
 
 type Indicadores = Conteos & {
   cursoId: string; total: number; tasaAciertos: number; tasaErrores: number; tasaOmisiones: number;
@@ -68,8 +69,20 @@ export function EstadisticasAcademicas({ perfil }: { perfil: Exclude<Perfil, 'po
   const [filtros, filtrar] = useState('');
   const [revision, recargar] = useState(0);
   const [grupo, seleccionar] = useState<Grupo>('porCurso');
+  const [cursoElegido, seleccionarCurso] = useState('');
   const general = perfil === 'general';
-  const sedes = usarLectura<{ id: string; nombre: string }[]>(general ? '/api/usuarios/sedes' : undefined);
+  const docente = perfil === 'docente';
+  const sedes = usarLectura<{ id: string; nombre: string }[]>(general ? '/api/usuarios/sedes'
+    : docente ? '/api/usuarios/docentes/mis-sedes' : undefined);
+  const cursoPropio = usarLectura<Curso>(docente ? banco + '/mi-curso' : undefined);
+  const cursos = usarLectura<Pagina<Curso>>(!docente ? banco + '/cursos?pagina=1' : undefined);
+  const cursoId = docente ? cursoPropio?.datos?.id ?? '' : cursoElegido;
+  const simulacros = usarLectura<Pagina<{ id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number }>>(
+    docente ? banco + '/simulacros/mi-curso?pagina=1' : banco + '/simulacros/opciones?pagina=1');
+  const temas = usarLectura<{ id: string; nombre: string }[]>(docente ? banco + '/mi-curso/temas'
+    : general && cursoId ? banco + '/cursos/' + encodeURIComponent(cursoId) + '/temas' : undefined);
+  const preguntas = usarLectura<{ id: string; enunciado: string; temaId: string | null }[]>(docente ? banco + '/mi-curso/preguntas'
+    : general && cursoId ? banco + '/cursos/' + encodeURIComponent(cursoId) + '/preguntas' : undefined);
   const datos = usarLectura<Estadisticas>(rutaAnalitica + '/estadisticas' + (filtros ? '?' + filtros : ''), revision);
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -82,16 +95,35 @@ export function EstadisticasAcademicas({ perfil }: { perfil: Exclude<Perfil, 'po
   }
   return <section className="mt-6 grid gap-5" aria-label="Estadísticas académicas">
     <form className="flex flex-wrap items-end gap-3" onSubmit={enviar}>
-      <Campo id="estadistica-simulacro" etiqueta="Referencia del simulacro" name="simulacroId" maxLength={255} />
-      <Campo id="estadistica-curso" etiqueta="Referencia del curso" name="cursoId" maxLength={255} />
-      <Campo id="estadistica-tema" etiqueta="Referencia del tema" name="temaId" maxLength={255}
-        aria-describedby="tema-sin-clasificar" />
+      {simulacros?.datos && <Selector nombre="simulacroId" etiqueta="Simulacro" vacio="Todos los simulacros"
+        opciones={simulacros.datos.datos.map(s => ({ valor: s.id, texto: `${s.nombre} · ${s.cantidadPreguntas} preguntas · ${s.duracionMinutos} min` }))} />}
+      {docente ? <>
+        {cursoPropio?.datos && <><p className="text-sm">Curso principal: <strong>{cursoPropio.datos.nombre}</strong></p>
+          <input type="hidden" name="cursoId" value={cursoPropio.datos.id} /></>}
+        {temas?.datos && <Selector nombre="temaId" etiqueta="Tema" vacio="Todos los temas"
+          opciones={[{ valor: 'sin-clasificar', texto: 'Sin clasificar' }, ...temas.datos.map(t => ({ valor: t.id, texto: t.nombre }))]} />}
+        {preguntas?.datos && <Selector nombre="preguntaId" etiqueta="Pregunta" vacio="Todas las preguntas"
+          opciones={preguntas.datos.map(p => ({ valor: p.id, texto: p.enunciado }))} />}
+      </> : <>
+        {cursos?.datos && <Selector nombre="cursoId" etiqueta="Curso" valor={cursoElegido} vacio="Todos los cursos"
+          opciones={cursos.datos.datos.map(c => ({ valor: c.id, texto: c.nombre }))} onChange={seleccionarCurso} />}
+        {general && temas?.datos && <Selector nombre="temaId" etiqueta="Tema" vacio="Todos los temas"
+          opciones={[{ valor: 'sin-clasificar', texto: 'Sin clasificar' }, ...temas.datos.map(t => ({ valor: t.id, texto: t.nombre }))]} />}
+        {general && preguntas?.datos && <Selector nombre="preguntaId" etiqueta="Pregunta" vacio="Todas las preguntas"
+          opciones={preguntas.datos.map(p => ({ valor: p.id, texto: p.enunciado }))} />}
+        {!general && <Campo id="estadistica-tema" etiqueta="Referencia del tema" name="temaId" maxLength={255}
+          aria-describedby="tema-sin-clasificar" />}
+      </>}
       {general && <Selector nombre="sedeId" etiqueta="Sede histórica" vacio="Todas las sedes"
         opciones={(sedes?.datos ?? []).map(s => ({ valor: String(s.id), texto: s.nombre }))} />}
       <Boton className="boton-secundario">Aplicar filtros</Boton>
       <p id="tema-sin-clasificar" className="w-full text-sm">Usa «sin-clasificar» para temas sin registro histórico.</p>
       {perfil === 'sede' && <p className="text-sm">Ámbito de tu sede</p>}
-      {perfil === 'docente' && <p className="text-sm">Ámbito de tus cursos asignados</p>}
+      {docente && <>
+        {sedes?.datos && <Selector nombre="sedeId" etiqueta="Sede" vacio="Todas tus sedes"
+          opciones={sedes.datos.map(s => ({ valor: s.id, texto: s.nombre }))} />}
+        <p className="text-sm">Ámbito de tu curso principal</p>
+      </>}
       {sedes?.error && <Estado tipo="error">{sedes.error}</Estado>}
     </form>
     <div className="flex flex-wrap gap-2" role="group" aria-label="Agrupación de estadísticas">

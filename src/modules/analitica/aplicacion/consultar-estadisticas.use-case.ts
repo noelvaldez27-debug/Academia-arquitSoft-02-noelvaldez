@@ -16,6 +16,7 @@ export interface FiltrosEstadisticas {
   simulacroId?: string;
   cursoId?: string;
   temaId?: string;
+  preguntaId?: string;
   sedeId?: string;
 }
 
@@ -104,6 +105,7 @@ export class ConsultarEstadisticasUseCase {
           for (const detalle of fila.detalle) {
             const { cursoId, preguntaId, correccion } = detalle;
             if ((asignados && !asignados.has(cursoId)) || (filtros.cursoId && filtros.cursoId !== cursoId)) continue;
+            if (filtros.preguntaId && filtros.preguntaId !== preguntaId) continue;
             const congelada = historicas?.get(preguntaId);
             const historica = congelada?.cursoId === cursoId ? congelada : undefined;
             const tema = historica?.tema;

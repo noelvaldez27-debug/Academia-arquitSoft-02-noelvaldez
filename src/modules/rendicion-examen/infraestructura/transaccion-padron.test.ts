@@ -16,7 +16,7 @@ function preparar(estado: { requiere?: boolean | null; padron?: boolean; miembro
   const release = jest.fn();
   const cliente = { query, release };
   const pool = { connect: async () => cliente } as unknown as Pool;
-  const congelar = jest.fn().mockResolvedValue({ id: 's', preguntas: [], duracionMinutos: 5 });
+  const congelar = jest.fn().mockResolvedValue({ id: 's', nombre: 'Simulacro sintético', preguntas: [], duracionMinutos: 5 });
   const bloquear = jest.fn().mockResolvedValue(undefined);
   const tx = crearTransaccionExamen(pool, () => congelar, undefined, {
     requierePadron: () => async () => estado.requiere === undefined ? true : estado.requiere,

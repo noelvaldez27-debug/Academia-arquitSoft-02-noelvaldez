@@ -518,6 +518,19 @@ export const especificacionOpenApi = {
         },
       },
     },
+    '/api/usuarios/docentes/mis-sedes': {
+      get: {
+        summary: 'Consultar sedes vigentes propias del docente autenticado',
+        description: 'Devuelve únicamente las sedes activas vinculadas a la cuenta docente de la sesión; no acepta ID de usuario ni incluye sedes desvinculadas o cuentas inactivas.',
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Sedes activas propias', content: { 'application/json': { schema: {
+            type: 'array', items: { type: 'object', required: ['id', 'nombre'], properties: { id: { type: 'string' }, nombre: { type: 'string' } } },
+          } } } },
+          '401': { description: 'Acceso no autenticado' }, '403': { description: 'Solo docentes autenticados' },
+        },
+      },
+    },
     '/api/usuarios/docentes/{id}/sedes': {
       put: {
         summary: 'Vincular docente a una sede',

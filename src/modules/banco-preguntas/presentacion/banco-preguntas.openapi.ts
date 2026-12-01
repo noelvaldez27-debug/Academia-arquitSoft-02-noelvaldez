@@ -53,8 +53,8 @@ const autorizacion = {
 };
 const configuracionSimulacro = {
   type: 'object',
-  required: ['duracionMinutos', 'preguntas'],
-  properties: { duracionMinutos: { type: 'integer', minimum: 1 },
+  required: ['nombre', 'duracionMinutos', 'preguntas'],
+  properties: { nombre: { type: 'string', minLength: 1 }, duracionMinutos: { type: 'integer', minimum: 1 },
     preguntas: { type: 'array', minItems: 1, uniqueItems: true, items: texto } },
 };
 function listadoBanco(titulo: string, propiedades: object, parametros: string[] = [], busqueda = false) {
@@ -100,8 +100,30 @@ export const rutasOpenApiBanco = {
     patch: operacionBanco('Desactivar el tema como administrador general', 200, ['id']),
   },
   '/api/banco-preguntas/simulacros': {
-    get: listadoBanco('Listar configuraciones sin claves como administrador general', { id: texto, ...configuracionSimulacro.properties }, [], true),
+    get: listadoBanco('Listar simulacros con nombre sin claves como administrador general', { id: texto, ...configuracionSimulacro.properties }, [], true),
     post: operacionBanco('Crear configuración de simulacro', 201, [], configuracionSimulacro),
+  },
+  '/api/banco-preguntas/simulacros/mi-curso': {
+    get: listadoBanco('Listar opciones de simulacro del curso principal del docente autenticado', {
+      id: texto, nombre: texto, duracionMinutos: { type: 'integer' }, cantidadPreguntas: { type: 'integer' },
+    }, [], true),
+  },
+  '/api/banco-preguntas/simulacros/opciones': {
+    get: listadoBanco('Listar nombres y datos resumidos para administradores', {
+      id: texto, nombre: texto, duracionMinutos: { type: 'integer' }, cantidadPreguntas: { type: 'integer' },
+    }, [], true),
+  },
+  '/api/banco-preguntas/mi-curso/temas': {
+    get: operacionBanco('Listar temas activos del curso propio del docente', 200, [], undefined, {
+      type: 'array', items: { type: 'object', required: ['id', 'nombre'], properties: { id: texto, nombre: texto } },
+    }),
+  },
+  '/api/banco-preguntas/mi-curso/preguntas': {
+    get: operacionBanco('Listar identificadores y enunciados propios del curso del docente sin alternativas ni claves', 200, [], undefined, {
+      type: 'array', items: { type: 'object', required: ['id', 'enunciado'], properties: {
+        id: texto, enunciado: texto, temaId: { ...texto, nullable: true },
+      } },
+    }),
   },
   '/api/banco-preguntas/simulacros/{id}': {
     get: operacionBanco('Consultar simulacro sin clave de respuestas', 200, ['id']),

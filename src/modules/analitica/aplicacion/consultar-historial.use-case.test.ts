@@ -23,13 +23,16 @@ test('CA-AE01 y CA-AE02 conserva las notas y pondera preguntas de cada curso en 
       { cursoId: 'sin-evaluar', correctas: 0, incorrectas: 0, omitidas: 0 },
     ],
   };
+  const nombres = jest.fn(async (ids: string[]) => ids.map(id => ({ id, nombre: 'Nombre legible ' + id })));
   const casos = new ConsultarHistorialUseCase(async (_, cursor) => !cursor ? [a, b] : [],
     async () => [a, b].map((fila, i) => ({
       id: fila.examenId, postulanteId: 'p1', simulacroId: fila.simulacroId, sedeId: null,
       cierre: new Date(i === 0 ? '2026-11-02' : '2026-11-01'),
-    })));
+    })), nombres);
   const { historial, porCurso } = await casos.ejecutar('p1');
   expect(historial.map(fila => fila.puntaje)).toEqual([1000, 0]);
+  expect(historial.map(fila => fila.simulacroNombre)).toEqual(['Nombre legible s2', 'Nombre legible s1']);
+  expect(nombres).toHaveBeenCalledWith(['s2', 's1']);
   expect(porCurso).toEqual([
     { cursoId: 'algebra', correctas: 3, incorrectas: 1, omitidas: 1, total: 5, desempeno: 60 },
     { cursoId: 'fisica', correctas: 1, incorrectas: 0, omitidas: 0, total: 1, desempeno: 100 },

@@ -57,7 +57,7 @@ export class PostgresVersionSimulacro {
 
   private async buscar(id: string): Promise<Version | undefined> {
     const { rows } = await this.bd.query<Version>(
-      'SELECT id, duracion_minutos AS "duracionMinutos", preguntas FROM versiones_simulacro WHERE id = $1', [id],
+      'SELECT id, nombre, duracion_minutos AS "duracionMinutos", preguntas FROM versiones_simulacro WHERE id = $1', [id],
     );
     return rows[0];
   }
@@ -66,8 +66,8 @@ export class PostgresVersionSimulacro {
     let version = await this.buscar(id);
     if (!version) {
       const { rows } = await this.bd.query<Version>(
-        `INSERT INTO versiones_simulacro (id, duracion_minutos, preguntas)
-         SELECT c.id, c.duracion_minutos,
+        `INSERT INTO versiones_simulacro (id, nombre, duracion_minutos, preguntas)
+         SELECT c.id, c.nombre, c.duracion_minutos,
            jsonb_agg(jsonb_build_object('id', p.id, 'cursoId', p.curso_id,
              'enunciado', p.contenido->'enunciado', 'alternativas', p.contenido->'alternativas',
              'correcta', p.contenido->'correcta',
@@ -80,7 +80,7 @@ export class PostgresVersionSimulacro {
          WHERE c.id = $1 GROUP BY c.id
          HAVING count(*) = count(p.id)
          ON CONFLICT (id) DO NOTHING
-         RETURNING id, duracion_minutos AS "duracionMinutos", preguntas`, [id],
+         RETURNING id, nombre, duracion_minutos AS "duracionMinutos", preguntas`, [id],
       );
       version = rows[0] ?? await this.buscar(id);
     }
@@ -90,7 +90,7 @@ export class PostgresVersionSimulacro {
       throw new ErrorBancoPreguntas('conflicto', 'El simulacro contiene preguntas no disponibles.');
     }
     return {
-      id: version.id, duracionMinutos: version.duracionMinutos,
+      id: version.id, nombre: version.nombre, duracionMinutos: version.duracionMinutos,
       preguntas: version.preguntas.map(({ id, cursoId, enunciado, alternativas }) => ({ id, cursoId, enunciado, alternativas })),
     };
   }

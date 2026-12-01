@@ -13,6 +13,7 @@ export type ResultadoVinculoDocente = 'VINCULADO' | 'YA_VINCULADO';
 export interface DocenteRepository {
   registrarNuevo(usuario: Usuario, sedeIds: string[]): Promise<Usuario>;
   consultarAlcance(docenteId: string): Promise<AlcanceDocente | null>;
+  listarSedesActivas(docenteId: string): Promise<{ id: string; nombre: string }[]>;
   listarIdsPorCurso(cursoId: string): Promise<string[]>;
   vincularSede(docenteId: string, sedeId: string): Promise<ResultadoVinculoDocente | null>;
   vincularSedes(docenteId: string, sedeIds: string[]): Promise<boolean>;

@@ -45,6 +45,7 @@ export interface Curso {
 
 export interface ConfiguracionSimulacro {
   id: string;
+  nombre: string;
   duracionMinutos: number;
   preguntas: string[];
 }

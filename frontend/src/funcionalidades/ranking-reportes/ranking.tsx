@@ -10,6 +10,7 @@ type Puesto = { puesto: number | null; participantes: number };
 interface Propio { definitiva: boolean; puntaje: number | null; general: Puesto; carrera: Puesto | null; sede: Puesto | null }
 export interface FilaRanking { postulanteId: string; puesto: number; puntaje: number }
 interface Ranking { definitiva: boolean; participantes: number; filas: FilaRanking[] }
+interface OpcionSimulacro { id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number }
 export const formatoNota = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const rutaRanking = (id: string) => '/api/v1/rankings/' + encodeURIComponent(id);
 
@@ -31,7 +32,7 @@ export function MiPosicion() {
   return <div className="mt-6 grid gap-5">
     <Consulta carga={lista}>
       {opciones.length ? <Selector nombre="simulacro-propio" etiqueta="Simulacro" valor={id} vacio="Selecciona un simulacro"
-        opciones={opciones.map(s => ({ valor: s.simulacroId, texto: s.simulacroId }))} onChange={elegir} />
+        opciones={opciones.map(s => ({ valor: s.simulacroId, texto: s.simulacroNombre ?? s.simulacroId }))} onChange={elegir} />
         : <Estado>Aún no tienes intentos para consultar.</Estado>}
     </Consulta>
     {id && <Consulta carga={intento}>{intento?.datos && <section aria-label="Mi clasificación" className="panel-acceso grid gap-4">
@@ -49,9 +50,13 @@ export function MiPosicion() {
   </div>;
 }
 
-export function ElegirSimulacro({ catalogo, id, elegir }: { catalogo: boolean; id: string; elegir: (id: string) => void }) {
+export function ElegirSimulacro({ catalogo, id, elegir }: {
+  catalogo: 'administrador' | 'docente' | false; id: string; elegir: (id: string, nombre?: string) => void;
+}) {
   const [pagina, cambiarPagina] = useState(1);
-  const lista = usarLectura<Pagina<{ id: string }>>(catalogo ? banco + '/simulacros?pagina=' + pagina : undefined);
+  const ruta = catalogo === 'docente' ? banco + '/simulacros/mi-curso?pagina=' + pagina
+    : catalogo === 'administrador' ? banco + '/simulacros/opciones?pagina=' + pagina : undefined;
+  const lista = usarLectura<Pagina<OpcionSimulacro>>(ruta);
   if (!catalogo) return <form className="flex flex-wrap items-end gap-3" onSubmit={evento => {
     evento.preventDefault();
     elegir(String(new FormData(evento.currentTarget).get('simulacro')).trim());
@@ -61,7 +66,9 @@ export function ElegirSimulacro({ catalogo, id, elegir }: { catalogo: boolean; i
   </form>;
   return <Consulta carga={lista}>
     <Selector nombre="simulacro-admin" etiqueta="Simulacro" valor={lista?.datos?.datos.some(s => s.id === id) ? id : ''}
-      vacio="Selecciona un simulacro" opciones={(lista?.datos?.datos ?? []).map(s => ({ valor: s.id, texto: s.id }))} onChange={elegir} />
+      vacio="Selecciona un simulacro" opciones={(lista?.datos?.datos ?? []).map(s => ({ valor: s.id,
+        texto: `${s.nombre} · ${s.cantidadPreguntas} preguntas · ${s.duracionMinutos} min` }))}
+      onChange={valor => { const opcion = lista?.datos?.datos.find(s => s.id === valor); elegir(valor, opcion?.nombre); }} />
     <Paginador pagina={pagina} hayMas={Boolean(lista?.datos?.hayMas)} seleccionar={cambiarPagina} />
   </Consulta>;
 }

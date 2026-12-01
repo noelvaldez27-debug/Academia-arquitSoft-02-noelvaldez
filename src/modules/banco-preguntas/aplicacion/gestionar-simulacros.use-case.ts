@@ -6,6 +6,7 @@ import { requerirGeneral } from './gestionar-preguntas.use-case';
 
 export interface SimulacroParaRendicion {
   id: string;
+  nombre: string;
   duracionMinutos: number;
   preguntas: { id: string; cursoId: string; enunciado: string; alternativas: Record<ClaveAlternativa, string> }[];
 }
@@ -23,18 +24,19 @@ export class GestionarSimulacrosUseCase implements ConsultaSimulacros, ConsultaC
 
   async guardar(actor: ActorBanco, entrada: Omit<ConfiguracionSimulacro, 'id'>, id?: string) {
     requerirGeneral(actor);
+    const nombre = typeof entrada?.nombre === 'string' ? entrada.nombre.trim() : '';
     const duracionMinutos = entrada?.duracionMinutos;
     const preguntas = entrada?.preguntas;
-    if (!Number.isSafeInteger(duracionMinutos) || duracionMinutos <= 0 || duracionMinutos > 2147483647 ||
+    if (!nombre || !Number.isSafeInteger(duracionMinutos) || duracionMinutos <= 0 || duracionMinutos > 2147483647 ||
         !Array.isArray(preguntas) || !preguntas.length ||
         preguntas.some(pregunta => typeof pregunta !== 'string' || !pregunta.trim()) ||
         new Set(preguntas).size !== preguntas.length) {
-      throw new ErrorBancoPreguntas('validacion', 'Indica una duración positiva y preguntas distintas en el orden deseado.');
+      throw new ErrorBancoPreguntas('validacion', 'Indica un nombre, una duración positiva y preguntas distintas en el orden deseado.');
     }
     if (id && !await this.banco.buscarSimulacro(id)) {
       throw new ErrorBancoPreguntas('no-encontrado', 'Simulacro no encontrado.');
     }
-    const configuracion = { id: id ?? this.generarId(), duracionMinutos, preguntas: [...preguntas] };
+    const configuracion = { id: id ?? this.generarId(), nombre, duracionMinutos, preguntas: [...preguntas] };
     await this.preguntasDisponibles(configuracion);
     await this.banco.guardarSimulacro(configuracion);
     return configuracion;
@@ -44,7 +46,7 @@ export class GestionarSimulacrosUseCase implements ConsultaSimulacros, ConsultaC
     const configuracion = await this.obtener(id);
     const preguntas = await this.preguntasDisponibles(configuracion);
     return {
-      id, duracionMinutos: configuracion.duracionMinutos,
+      id, nombre: configuracion.nombre, duracionMinutos: configuracion.duracionMinutos,
       preguntas: preguntas.map(({ id: preguntaId, cursoId, enunciado, alternativas }) => ({
         id: preguntaId, cursoId, enunciado, alternativas,
       })),

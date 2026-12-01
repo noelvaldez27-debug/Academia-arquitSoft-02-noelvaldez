@@ -79,7 +79,7 @@ describe('RegistrarDocenteUseCase (CA-U03, RF19, HU14)', () => {
         usuariosEnMemoria.push(creado);
         return creado;
       }),
-      consultarAlcance: jest.fn(), listarIdsPorCurso: jest.fn(),
+      consultarAlcance: jest.fn(), listarIdsPorCurso: jest.fn(), listarSedesActivas: jest.fn(),
       vincularSede: jest.fn().mockResolvedValue('VINCULADO'),
       vincularSedes: jest.fn().mockResolvedValue(true),
       desvincularSede: jest.fn(), cambiarCursoPrincipal: jest.fn(),

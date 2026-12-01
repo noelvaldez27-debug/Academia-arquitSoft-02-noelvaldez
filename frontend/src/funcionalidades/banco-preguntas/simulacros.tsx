@@ -5,7 +5,7 @@ import { Selector } from '../usuarios/gestion';
 import { ElegirCurso, Paginador, Resultado } from './banco';
 import { banco, textoFallo, usarLectura, type Curso, type Pagina, type Pregunta } from './lecturas';
 
-interface Simulacro { id: string; duracionMinutos: number; preguntas: string[] }
+interface Simulacro { id: string; nombre: string; duracionMinutos: number; preguntas: string[] }
 interface Ciclo { id: string; nombre: string; cerradoEn: string | null }
 
 export function GestionSimulacros() {
@@ -18,7 +18,7 @@ export function GestionSimulacros() {
     <Resultado lectura={lista} vacio={lista?.datos?.datos.length === 0} nombre="simulacros">
       <ul className="grid gap-2">{lista?.datos?.datos.map(s =>
         <li key={s.id} className="panel-acceso flex-wrap">
-          <div>{s.duracionMinutos} min · {s.preguntas.length} preguntas <p className="break-all text-xs">{s.id}</p></div>
+          <div><strong>{s.nombre}</strong><p>{s.duracionMinutos} min · {s.preguntas.length} preguntas</p><p className="break-all text-xs">ID interno: {s.id}</p></div>
           <Boton className="boton-secundario" onClick={() => { editar(s); reiniciar(n => n + 1); }}>Editar configuración</Boton>
         </li>)}</ul>
     </Resultado>
@@ -52,10 +52,14 @@ function EditorSimulacro({ actual, guardado }: { actual?: Simulacro; guardado: (
   function guardar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!preguntas.length) { fallar('Selecciona al menos una pregunta habilitada.'); return; }
-    const duracionMinutos = Number(new FormData(e.currentTarget).get('duracion'));
+    const formulario = new FormData(e.currentTarget);
+    const nombre = String(formulario.get('nombre') ?? '');
+    const duracionMinutos = Number(formulario.get('duracion'));
     void operar(async () => {
       const s = await solicitar<Simulacro>(banco + '/simulacros' + (actual ? '/' + actual.id : ''),
-        { method: actual ? 'PUT' : 'POST', datos: { duracionMinutos, preguntas } });
+        { method: actual ? 'PUT' : 'POST', datos: {
+          nombre, duracionMinutos, preguntas,
+        } });
       guardado(s);
     }, 'Configuración guardada.');
   }
@@ -81,6 +85,8 @@ function EditorSimulacro({ actual, guardado }: { actual?: Simulacro; guardado: (
       </li>)}</ul>
     </Resultado>}
     <form onSubmit={guardar} className="grid gap-4">
+      <Campo id="nombre-simulacro" etiqueta="Nombre del simulacro" name="nombre"
+        defaultValue={actual?.nombre} required />
       <Campo id="duracion-simulacro" etiqueta="Duración en minutos" name="duracion" type="number" min={1} max={2147483647}
         defaultValue={actual?.duracionMinutos} required />
       <h3 className="font-semibold">Orden de preguntas</h3>

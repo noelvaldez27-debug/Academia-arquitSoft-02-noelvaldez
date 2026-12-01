@@ -5,6 +5,7 @@ test('el administrador crea una pregunta con cinco alternativas y ordena el simu
   const alternativas = { A: 'Opción uno', B: 'Opción dos', C: 'Opción tres', D: 'Opción cuatro', E: 'Opción cinco' };
   const pregunta = { id: 'p1', cursoId: 'c1', enunciado: 'Pregunta sintética existente', alternativas, correcta: 'A', habilitada: true, propuestaId: null };
   const preguntas = [pregunta];
+  const simulacros: { id: string; nombre: string; duracionMinutos: number; preguntas: string[] }[] = [];
   await page.route('**/api/**', async route => {
     const ruta = new URL(route.request().url()).pathname;
     const metodo = route.request().method();
@@ -21,10 +22,11 @@ test('el administrador crea una pregunta con cinco alternativas y ordena el simu
     if (ruta.endsWith('/preguntas')) return route.fulfill({ json: preguntas });
     if (ruta.endsWith('/simulacros') && metodo === 'POST') {
       const datos = route.request().postDataJSON();
-      expect(datos).toEqual({ duracionMinutos: 30, preguntas: ['p2', 'p1'] });
-      return route.fulfill({ status: 201, json: { ...datos, id: 's1' } });
+      expect(datos).toEqual({ nombre: 'Primer simulacro sintético', duracionMinutos: 30, preguntas: ['p2', 'p1'] });
+      simulacros.push({ ...datos, id: 's1' });
+      return route.fulfill({ status: 201, json: simulacros[0] });
     }
-    if (ruta.endsWith('/simulacros')) return route.fulfill({ json: { datos: [], pagina: 1, hayMas: false } });
+    if (ruta.endsWith('/simulacros')) return route.fulfill({ json: { datos: simulacros, pagina: 1, hayMas: false } });
     if (ruta.endsWith('/ciclos')) return route.fulfill({ json: [] });
     return route.fulfill({ status: 404 });
   });
@@ -48,9 +50,12 @@ test('el administrador crea una pregunta con cinco alternativas y ordena el simu
   await page.getByRole('listitem').filter({ hasText: 'Pregunta sintética existente' }).getByRole('button', { name: 'Agregar' }).click();
   await page.getByRole('listitem').filter({ hasText: 'Pregunta sintética nueva' }).getByRole('button', { name: 'Agregar' }).click();
   await page.getByRole('button', { name: 'Subir pregunta 2' }).click();
+  await page.getByLabel('Nombre del simulacro').fill('Primer simulacro sintético');
   await page.getByLabel('Duración en minutos').fill('30');
   await page.getByRole('button', { name: 'Guardar configuración' }).click();
   await expect(page.getByText('Configuración guardada.')).toBeVisible();
+  await expect(page.getByText('Primer simulacro sintético')).toBeVisible();
+  await expect(page.getByText('ID interno: s1')).toBeVisible();
 });
 
 test('el docente sube una separata y aprueba su propuesta sin autorización externa en su interfaz', async ({ page }, info) => {

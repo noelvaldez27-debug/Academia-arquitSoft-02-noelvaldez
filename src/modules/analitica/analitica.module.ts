@@ -20,10 +20,11 @@ export class AnaliticaModule {
   constructor(pool: Pool, auth: MiddlewareAutenticacion,
     resultados: ConsultaResultadosInterna & { paraAnalitica: ConstructorParameters<typeof ConsultarEstadisticasUseCase>[0] },
     consultarAlcanceDocente: ServicioConsultaUsuarios['consultarAlcanceDocente'],
-    ia?: Pick<ServicioIA, 'recomendar'>, cacheConsultas?: CacheConsultas) {
+    ia?: Pick<ServicioIA, 'recomendar'>, cacheConsultas?: CacheConsultas,
+    nombresSimulacros: (ids: string[]) => Promise<{ id: string; nombre: string }[]> = async () => []) {
     const intentos = crearConsultaIntentosCerrados(pool);
     const preguntas = crearConsultaPreguntasHistoricas(pool);
-    const historial = new ConsultarHistorialUseCase(resultados.porPostulante, intentos);
+    const historial = new ConsultarHistorialUseCase(resultados.porPostulante, intentos, nombresSimulacros);
     const recomendacion = new GenerarRecomendacionUseCase(
       historial, new PostgresRecomendacionRepository(pool),
       ids => createHash('sha256').update(JSON.stringify(ids)).digest('hex'),

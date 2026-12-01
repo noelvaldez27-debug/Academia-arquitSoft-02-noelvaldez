@@ -5,6 +5,7 @@ it('autoriza catálogo docente y reserva asignaciones y configuraciones al admin
     separatas: jest.fn().mockResolvedValue([]),
     cursos: jest.fn().mockResolvedValue([{ id: 'a', nombre: 'Curso A' }, { id: 'b', nombre: 'Curso B' }]),
     simulacros: jest.fn().mockResolvedValue([]),
+    simulacrosDocente: jest.fn().mockResolvedValue([{ id: 'sim-1', nombre: 'Simulacro sintético', duracionMinutos: 45, cantidadPreguntas: 8 }]),
     docentes: jest.fn().mockResolvedValue([]),
   };
   const caso = new ConsultarCatalogosBanco(consultas);
@@ -16,10 +17,54 @@ it('autoriza catálogo docente y reserva asignaciones y configuraciones al admin
   expect(() => caso.docentes(docente, 'curso', opciones)).toThrow();
   expect(consultas.simulacros).not.toHaveBeenCalled();
   expect(consultas.docentes).not.toHaveBeenCalled();
+  expect(consultas.simulacrosDocente).not.toHaveBeenCalled();
   const general = { id: '1', permiso: 'general' as const };
   await caso.simulacros(general, opciones);
   await caso.docentes(general, 'curso', opciones);
   expect(consultas.docentes).toHaveBeenCalledWith('curso', opciones);
+});
+
+it('HU32 y RF39 permite al docente ver solo opciones nombradas de su curso y alcance vigente', async () => {
+  const simulacrosDocente = jest.fn().mockResolvedValue([
+    { id: 'sim-1', nombre: 'Simulacro sintético', duracionMinutos: 45, cantidadPreguntas: 8 },
+    { id: 'sim-2', nombre: 'Otro simulacro sintético', duracionMinutos: 30, cantidadPreguntas: 2 },
+  ]);
+  const consultarCurso = jest.fn().mockResolvedValue({ id: 'algebra', nombre: 'Álgebra' });
+  const caso = new ConsultarCatalogosBanco({
+    cursos: jest.fn(), separatas: jest.fn(), simulacros: jest.fn(), simulacrosDocente, docentes: jest.fn(),
+  }, async () => false, consultarCurso);
+  const actor = { id: 'docente-sintetico', permiso: 'docente' as const };
+  const opciones = { pagina: 1, limite: 1, q: '' };
+  await expect(caso.simulacrosDocente(actor, opciones)).resolves.toEqual({
+    datos: [{ id: 'sim-1', nombre: 'Simulacro sintético', duracionMinutos: 45, cantidadPreguntas: 8 }],
+    pagina: 1, hayMas: true,
+  });
+  expect(simulacrosDocente).toHaveBeenCalledWith('algebra', opciones);
+  await expect(caso.simulacrosDocente({ id: 'admin', permiso: 'general' }, opciones)).rejects.toMatchObject({ tipo: 'acceso' });
+  expect(simulacrosDocente).toHaveBeenCalledTimes(1);
+  const sinAlcance = new ConsultarCatalogosBanco({
+    cursos: jest.fn(), separatas: jest.fn(), simulacros: jest.fn(), simulacrosDocente, docentes: jest.fn(),
+  }, async () => false, async () => null);
+  await expect(sinAlcance.simulacrosDocente(actor, opciones)).rejects.toMatchObject({ tipo: 'acceso' });
+});
+
+it('HU32 limita temas y preguntas a las opciones resueltas desde el curso propio', async () => {
+  const temasDocente = jest.fn().mockResolvedValue([{ id: 'tema-1', nombre: 'Álgebra' }]);
+  const preguntasDocente = jest.fn().mockResolvedValue([{ id: 'pregunta-1', enunciado: 'Pregunta sintética', temaId: 'tema-1' }]);
+  const curso = jest.fn().mockResolvedValue({ id: 'curso-propio', nombre: 'Álgebra' });
+  const caso = new ConsultarCatalogosBanco({
+    cursos: jest.fn(), separatas: jest.fn(), simulacros: jest.fn(), docentes: jest.fn(), temasDocente, preguntasDocente,
+  }, async () => false, curso);
+  const docente = { id: 'docente-sintetico', permiso: 'docente' as const };
+  await expect(caso.temasDocente(docente)).resolves.toEqual([{ id: 'tema-1', nombre: 'Álgebra' }]);
+  await expect(caso.preguntasDocente(docente)).resolves.toEqual([
+    { id: 'pregunta-1', enunciado: 'Pregunta sintética', temaId: 'tema-1' },
+  ]);
+  await expect(caso.temasDocente({ id: 'general', permiso: 'general' })).rejects.toMatchObject({ tipo: 'acceso' });
+  await expect(caso.preguntasDocente({ id: 'sede', permiso: 'sede' })).rejects.toMatchObject({ tipo: 'acceso' });
+  expect(temasDocente).toHaveBeenCalledWith('curso-propio');
+  expect(preguntasDocente).toHaveBeenCalledWith('curso-propio');
+  expect(curso).toHaveBeenCalledTimes(2);
 });
 
 it('permite al administrador de sede consultar solo el catálogo compartido, sin ampliar otros recursos', async () => {

@@ -21,7 +21,8 @@ test('inicia una vez y reanuda el intento propio en ficha impresa', async ({ pag
     if (ruta.endsWith('/login')) return route.fulfill({ json: { token, usuario: {
       id: 'demo', nombre: 'Postulante sintético', rol: 'POSTULANTE', sedeId: '1' } } });
     if (ruta === base + '/simulacros') return route.fulfill({ json: [{
-      simulacroId: 'simulacro', intentoId: iniciados ? 'intento' : null, habilitadoEn: null, estado: iniciados ? 'EN_CURSO' : 'DISPONIBLE',
+      simulacroId: 'simulacro', simulacroNombre: 'Simulacro sintético', intentoId: iniciados ? 'intento' : null,
+      habilitadoEn: null, estado: iniciados ? 'EN_CURSO' : 'DISPONIBLE',
     }] });
     if (ruta === base + '/iniciar') {
       expect(route.request().postDataJSON()).toEqual({ simulacroId: 'simulacro' });
@@ -39,6 +40,7 @@ test('inicia una vez y reanuda el intento propio en ficha impresa', async ({ pag
   await page.getByLabel('Contraseña', { exact: true }).fill('clave de prueba');
   await page.getByRole('button', { name: 'Ingresar' }).click();
   await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Simulacros' }).click();
+  await expect(page.getByText('Simulacro sintético')).toBeVisible();
   await page.getByRole('button', { name: 'Ver instrucciones' }).click();
   await page.getByRole('button', { name: 'Comenzar simulacro' }).click();
   await expect(page.getByText('Pregunta sintética uno')).toBeVisible();

@@ -14,6 +14,7 @@ test('CA-BP08 publica el curso compartido solo a docentes activos con sede vigen
     consultarPorId: async () => null,
     consultarAlcanceDocente: async (id: string) => alcances.get(id) ?? null,
     listarDocentesPorCurso: async () => [],
+    listarSedesActivasDocente: async () => [],
   } as ServicioConsultaUsuarios;
   const pasar = (_req: unknown, _res: unknown, next: (error?: unknown) => void) => next();
   const auth = { autenticar: pasar, requerirRol: () => pasar } as unknown as MiddlewareAutenticacion;

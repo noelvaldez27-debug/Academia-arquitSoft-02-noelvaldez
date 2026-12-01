@@ -32,6 +32,10 @@ export function crearRutasCatalogos(catalogos: ConsultarCatalogosBanco) {
   }));
   router.get('/cursos', responder(req => catalogos.cursos(actorBanco(req), paginaBanco(req))));
   router.get('/simulacros', responder(req => catalogos.simulacros(actorBanco(req), paginaBanco(req))));
+  router.get('/simulacros/opciones', responder(req => catalogos.simulacrosOpciones(actorBanco(req), paginaBanco(req))));
+  router.get('/simulacros/mi-curso', responder(req => catalogos.simulacrosDocente(actorBanco(req), paginaBanco(req))));
+  router.get('/mi-curso/temas', responder(req => catalogos.temasDocente(actorBanco(req))));
+  router.get('/mi-curso/preguntas', responder(req => catalogos.preguntasDocente(actorBanco(req))));
   router.get('/cursos/:cursoId/docentes', responder(req =>
     catalogos.docentes(actorBanco(req), parametro(req, 'cursoId'), paginaBanco(req))));
   return router;

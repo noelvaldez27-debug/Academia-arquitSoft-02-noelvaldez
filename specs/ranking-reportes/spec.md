@@ -24,6 +24,7 @@ El cálculo corre en segundo plano mediante RabbitMQ (RC06 y ADR-004). El worker
 | CA-RR03 | Las consultas JWT respetan la matriz aprobada de rol, sede, visibilidad y publicación. El postulante autorizado puede consultar su posición. OpenAPI documenta las respuestas y estados. | HU07, AC04, RC15, ADR-007–008 |
 | CA-RR04 | Los reportes de inscripción y participación y las exportaciones de resultados y cuadro de méritos se verifican contra las definiciones, filtros, campos, formatos y permisos aprobados. | HU11, HU14, RF14, AC04 |
 | CA-RR05 | Jest y Docker Compose verifican el recorrido desde el resultado hasta la consulta y exportación, incluyendo duplicados, fallos y recuperación. Se registra la cobertura y se mide el tiempo hasta la disponibilidad del ranking y el efecto sobre la consulta de nota individual. | AC01, Sprint 2 |
+| CA-RR06 | Los selectores docentes y administrativos muestran nombres descriptivos; la consulta conserva ID, autorización por cuenta/curso/sede y proyecciones históricas sin cambios. | HU32/HU33, RF38/RF39 |
 
 
 ## Aclaraciones de negocio aprobadas
@@ -78,3 +79,7 @@ Para simulacros nuevos, el padrón congelado al habilitar suministra el denomina
 ## Adenda aprobada · Desempeño docente simplificado
 
 El docente consulta únicamente su curso principal y sus sedes activas mediante el puerto público de Usuarios. El filtro permite consolidar todas las sedes propias o seleccionar una; nunca acepta una sede ajena. Simulacros se presentan por nombre y se filtran por autorización. Las agregaciones conservan las dimensiones históricas de curso/tema/pregunta y no recalculan clasificaciones con datos actuales.
+
+### Adenda HU33/RF39 — nombres en Ranking
+
+Los selectores de Desempeño docente y reportes administrativos mostrarán los nombres descriptivos de simulacro. La consulta de reporte conserva el ID en la ruta y sus validaciones de actor, curso y sede; no se cambian proyecciones ni snapshots.

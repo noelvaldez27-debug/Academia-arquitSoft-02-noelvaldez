@@ -40,6 +40,7 @@ Para la autorización docente, Banco consulta el puerto público de Usuarios; no
 
 - **CA-BP07:** catálogo compartido, con 17 cursos oficiales ordenados alfabéticamente, sin duplicar identidades normalizadas; su seed es idempotente y gestión restringida a AG.
 - **CA-BP08:** curso principal único por docente y asignaciones de sede independientes. Las rutas de gestión de catálogo/asignaciones comprueban rol en backend. Docente opera únicamente en el curso asignado y ámbitos de sede permitidos; banco y referencias históricos no se duplican ni eliminan.
+- **CA-BP09:** el nombre descriptivo del simulacro es obligatorio para nuevas configuraciones y aparece en los listados autorizados. La migración asigna nombres de transición a la configuración anterior preservando su ID y referencias; no altera la elegibilidad, preguntas, rendición ni calificación.
 
 Implementación task52: Banco consume exclusivamente el puerto `ServicioConsultaUsuarios` para resolver docentes del curso y su alcance. Acciones de creación/revisión de separatas y consulta de catálogos validan cuenta activa, curso principal y al menos un vínculo de sede vigente; sin el estado activo o la sede se deniega el acceso. Rendición y Resultados mantienen los controles postulante existentes.
 
@@ -54,3 +55,9 @@ Para que la interfaz recupere el curso vigente sin confiar en referencias del na
 ### Verificación de task16 / F2.3
 
 La UI docente presenta el curso como lectura, omite el selector y búsqueda del catálogo, y limita el historial al curso asignado. AG conserva el catálogo y selección completos. `GET /mi-curso` está documentado en OpenAPI y el contrato comprueba autenticación y denegación a AG/AS. El caso de uso de subida conserva la validación de curso/sede y rechaza un curso manipulado antes de almacenar el archivo. Jest focalizado: casos de uso 13/13 en 2 suites, frontend 2/2 y HTTP/OpenAPI 2/2; compilaciones backend/frontend aprobadas. Se usaron actores sintéticos y API simulada. No se aplicaron migraciones, no se accedió a PostgreSQL/Docker y la validación manual queda pendiente.
+
+### Nombres descriptivos de simulacro · HU33/RF39
+
+La creación AG requiere `nombre`; el ID interno existente no cambia y no se renombra por el nombre visible. La migración 027 añade el campo requerido y asigna a cada simulacro previo `Simulacro anterior — {ID}`, sin modificar duración, pregunta JSON, ciclos habilitados, intentos ni resultados. El listado de administración y los contratos de opciones exponen el nombre, manteniendo el ID para operaciones.
+
+Para desempeño, el docente autenticado obtiene únicamente simulacros que incluyen preguntas de su curso principal, con nombre, duración y cantidad de preguntas del curso. No se exponen IDs ni contenidos de preguntas ajenas. AG mantiene el catálogo general; los filtros de sede siguen validados por el endpoint de Ranking.

@@ -33,6 +33,7 @@ it('CA-RR02 y CA-RR03 conectan las fuentes históricas, la transacción y la con
     porPostulante: async () => [], contarCalificados: async () => 1, totalesPorSimulacro: async () => [],
   }, { autenticar } as MiddlewareAutenticacion, {
     consultarPorId: async () => null, consultarAlcanceDocente: async () => null, listarDocentesPorCurso: async () => [],
+    listarSedesActivasDocente: async () => [],
   });
   const api = request(crearApp({ rutasRanking: caso.rutas, rutasOpenApiAdicionales: rutasOpenApiRanking }));
   await api.get('/api/v1/rankings/s/propio').expect(404);

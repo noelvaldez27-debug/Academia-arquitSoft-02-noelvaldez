@@ -57,3 +57,9 @@ Las sedes Hana, Urin y Central utilizan la instancia centralizada compartida de 
 - El alta docente de AG requiere al menos una sede seleccionada; la sede de AS siempre deriva del actor autenticado. Reutilizar DNI valida curso antes de vincular y preserva cuenta, credenciales e historial; altas y vínculos iniciales deben ser atómicos.
 - En el ciclo, navegación y conteos conservan alcance: AG puede aplicar filtros de ciclo/sede en la pantalla existente del padrón; AS solo consulta su propia sede. No se crean pantallas paralelas.
 - Docentes solo consultan y operan separatas, desempeño y analítica para su curso único y sedes vigentes. Las opciones visibles no sustituyen la validación de permisos en servidor.
+
+## Adenda aprobada sobre nombres de simulacro · HU33/RF39
+
+- El Administrador general debe ingresar un nombre descriptivo al crear cada simulacro; el nombre no sustituye el ID interno ni altera preguntas, duración, habilitación, rendición, calificación o ranking.
+- La migración de compatibilidad asignará a cada simulacro previo un nombre de transición identificable a partir de su ID. Debe conservar IDs, referencias, intentos, resultados y snapshots históricos; no se aplicará sobre la base operativa sin autorización.
+- Los listados y selectores existentes mostrarán el nombre y mantendrán el ID disponible donde ayude a distinguir registros. Los permisos de consulta y los filtros de curso/sede vigentes permanecen.

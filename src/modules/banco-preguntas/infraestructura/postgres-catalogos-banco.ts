@@ -46,9 +46,47 @@ export function crearCatalogosBanco(bd: Pick<Pool, 'query'>, cache?: CacheConsul
     },
     async simulacros(opciones: OpcionesPagina) {
       return (await bd.query<ConfiguracionSimulacro>(
-        `SELECT id, duracion_minutos AS "duracionMinutos", preguntas
+        `SELECT id, nombre, duracion_minutos AS "duracionMinutos", preguntas
         FROM configuraciones_simulacro WHERE $1 = '' OR strpos(id, $1) > 0
         ORDER BY id LIMIT $2 OFFSET $3`, parametros(opciones),
+      )).rows;
+    },
+    async simulacrosDocente(cursoId: string, opciones: OpcionesPagina) {
+      const [, limite, desplazamiento] = parametros(opciones);
+      return (await bd.query<{ id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number }>(
+        `SELECT c.id, c.nombre, c.duracion_minutos AS "duracionMinutos", count(p.id)::integer AS "cantidadPreguntas"
+         FROM configuraciones_simulacro c
+         CROSS JOIN LATERAL jsonb_array_elements_text(c.preguntas) seleccion(pregunta_id)
+         JOIN preguntas_banco p ON p.id = seleccion.pregunta_id AND p.curso_id = $1
+         WHERE $2 = '' OR strpos(lower(c.nombre), lower($2)) > 0
+         GROUP BY c.id
+         ORDER BY c.nombre, c.id LIMIT $3 OFFSET $4`, [cursoId, opciones.q, limite, desplazamiento],
+      )).rows;
+    },
+    async simulacrosOpciones(opciones: OpcionesPagina) {
+      const [, limite, desplazamiento] = parametros(opciones);
+      return (await bd.query<{ id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number }>(
+        `SELECT id, nombre, duracion_minutos AS "duracionMinutos", jsonb_array_length(preguntas)::integer AS "cantidadPreguntas"
+           FROM configuraciones_simulacro
+          WHERE $1 = '' OR strpos(lower(nombre), lower($1)) > 0
+          ORDER BY nombre, id LIMIT $2 OFFSET $3`, parametros(opciones),
+      )).rows;
+    },
+    async nombresSimulacros(ids: string[]) {
+      if (!ids.length) return [];
+      return (await bd.query<{ id: string; nombre: string }>(
+        'SELECT id, nombre FROM configuraciones_simulacro WHERE id = ANY($1::text[])', [ids],
+      )).rows;
+    },
+    async temasDocente(cursoId: string) {
+      return (await bd.query<{ id: string; nombre: string }>(
+        `SELECT id, nombre FROM temas_banco WHERE curso_id = $1 AND activo ORDER BY nombre, id`, [cursoId],
+      )).rows;
+    },
+    async preguntasDocente(cursoId: string) {
+      return (await bd.query<{ id: string; enunciado: string; temaId: string | null }>(
+        `SELECT id, contenido->>'enunciado' AS enunciado, contenido->>'temaId' AS "temaId"
+           FROM preguntas_banco WHERE curso_id = $1 ORDER BY id`, [cursoId],
       )).rows;
     },
   };

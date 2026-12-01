@@ -185,6 +185,7 @@ El alta o vínculo de estudiante ya no ofrece selector de condición: el ciclo a
 - La condición del estudiante se presenta como solo lectura. No hay selector de condición en Detalles, registro o recuperación; el alta mantiene ciclo obligatorio.
 - Docentes AG/AS usan filtros y tabla compacta conforme a CA-U29. DNI y correo quedan dentro de Detalles. Los controles de vínculo, curso y estado se muestran según CA-U26; el diálogo presenta errores seguros y conserva valores.
 - Alta AG requiere curso único y selección de al menos una sede; AS no selecciona sede. El curso del docente en Separatas y Desempeño es informativo y no editable. Solo se ofrecen sedes propias vigentes y simulacros con nombres útiles. El servidor conserva la autorización como autoridad final.
+- Para F5.3, la consulta actual de desempeño ya limita el curso/sede en servidor, pero la UI todavía permite elegir curso y escribir el ID del simulacro. La pantalla usará el curso oficial asignado como lectura, las sedes activas de la propia cuenta y opciones de simulacro por nombre filtradas al curso desde Banco.
 - La ruta de vínculo de AG debe coincidir exactamente con `/api/usuarios/docentes/{id}/sedes` de Express/OpenAPI. No se agregan rutas alias.
 
 Estas especificaciones no acreditan usabilidad AC06: las pruebas automatizadas con API simulada y datos ficticios se reportan separadas de la validación manual del usuario.

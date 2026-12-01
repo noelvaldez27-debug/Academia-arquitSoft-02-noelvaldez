@@ -40,7 +40,7 @@ export const rutasOpenApiAnalitica = {
             versionesSimulacro: listaTexto, ...indicadores }),
         },
       }),
-      parameters: ['simulacroId', 'cursoId', 'temaId', 'sedeId'].map(name => ({
+      parameters: ['simulacroId', 'cursoId', 'temaId', 'preguntaId', 'sedeId'].map(name => ({
         name, in: 'query', schema: texto, ...(name === 'temaId' && { description: 'Usa sin-clasificar para temas desconocidos.' }),
       })),
     },
@@ -50,7 +50,7 @@ export const rutasOpenApiAnalitica = {
       type: 'object',
       properties: {
         historial: { type: 'array', items: { type: 'object', properties: {
-          simulacroId: texto, fecha, puntaje: { type: 'number', minimum: 0, maximum: 1000 }, ...conteos,
+          simulacroId: texto, simulacroNombre: texto, fecha, puntaje: { type: 'number', minimum: 0, maximum: 1000 }, ...conteos,
         } } },
         porCurso: { type: 'array', items: esquemaCursos },
       },

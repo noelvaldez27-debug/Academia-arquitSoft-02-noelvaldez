@@ -54,6 +54,7 @@ El catálogo de temas pertenece al Banco. Cada tema tiene ID estable, curso, nom
 - CA-AE04 (RF20, AC04, RC15). Se valida el rol y el propietario en el servidor y se comprueban cuentas inactivas, accesos ajenos y permisos por sede y curso cuando apliquen. Las respuestas no incluyen claves ni datos personales ajenos al uso.
 - CA-AE05 (HU10, RF12). Los roles autorizados reciben tasas agrupadas por curso, pregunta y tema dentro de su alcance histórico. Se verifican versiones, filtros y restricciones docentes. Se conserva el aislamiento y se distingue la falta de metadatos históricos.
 - CA-AE06 (AC01, AC05, AC08). Un resultado nuevo aparece conforme a la estrategia aprobada, sin duplicaciones. Se documentan rutas en OpenAPI, regresión Jest y métricas reales, y se comprueban los flujos críticos en Docker Compose con IA simulada. Objetivos locales de cobertura: 80 % de líneas y 70 % de ramas.
+- CA-AE07 (HU33, RF39). Los filtros e historial muestran el nombre descriptivo de cada simulacro cuando corresponde y conservan la referencia interna y todos los datos históricos, métricas y snapshots.
 
 ## API implementada
 
@@ -81,3 +82,7 @@ La migración 015 incorpora el catálogo y verifica la asignación en la escritu
 ## Adenda aprobada · interfaz de Analítica docente
 
 La vista docente muestra su curso principal como solo lectura, limita el filtro de sedes a sus vínculos vigentes y usa nombres comprensibles de simulacro. Las vistas por curso, tema y pregunta mantienen los snapshots y clasificaciones históricas; no se obtienen temas ni preguntas de otro curso. La UI simplifica entradas sin reemplazar controles de autorización del backend.
+
+### Adenda HU33/RF39 — nombres en Analítica
+
+Historial, filtros y referencias de simulacro mostrarán el nombre descriptivo asociado cuando la consulta lo exponga. El identificador permanece disponible como referencia técnica; datos, métricas y snapshots existentes no se modifican. Analítica obtiene el nombre por contrato público, sin consultar tablas privadas de Banco.

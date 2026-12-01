@@ -31,6 +31,7 @@ export class BancoPreguntasModule {
   readonly cursosAsignados: (docenteId: string) => Promise<string[]>;
   readonly existeCursoOficial: (cursoId: string) => Promise<boolean>;
   readonly existeSimulacro: (id: string) => Promise<boolean>;
+  readonly nombresSimulacros: (ids: string[]) => Promise<{ id: string; nombre: string }[]>;
   private readonly repositorios: RepositoriosBanco;
 
   constructor(pool: Pool, auth: MiddlewareAutenticacion, almacen: AlmacenArchivos, maxBytes: number,
@@ -43,6 +44,7 @@ export class BancoPreguntasModule {
     this.existeSimulacro = async id => Boolean(await preguntas.buscarSimulacro(id));
     this.rutas = crearRutasPreguntas(new GestionarPreguntasUseCase(preguntas, randomUUID), auth);
     const catalogosBase = crearCatalogosBanco(pool, cacheConsultas);
+    this.nombresSimulacros = ids => catalogosBase.nombresSimulacros(ids);
     const catalogos = {
       ...catalogosBase,
       docentes: async (curso: string, opciones: { pagina: number; limite: number; q: string }) => {

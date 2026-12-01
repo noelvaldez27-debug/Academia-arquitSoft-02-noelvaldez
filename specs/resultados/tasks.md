@@ -9,3 +9,4 @@
 - [x] 7. Implementar consulta autorizada, OpenAPI y contratos internos (CA-PR05–CA-PR06).
 - [x] 8. Validar flujos con Docker Compose, regresión, latencia y cobertura (CA-PR07).
 - [x] 9. Cerrar el módulo con evidencias y verificar CI tras autorización de push.
+- [x] 10. Presentar el nombre descriptivo del simulacro en selector y detalle de calificación, manteniendo el ID, puntajes y contrato histórico. HU33, RF39; reutilizar los nombres autorizados del flujo de Rendición o el puerto público de Banco. UI lee `simulacroNombre` desde las opciones de Rendición y conserva ID para consulta; Jest focalizado de Resultados aprobado con dato sintético. Integración de migración 027 pendiente.

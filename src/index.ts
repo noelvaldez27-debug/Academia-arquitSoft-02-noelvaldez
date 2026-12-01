@@ -57,7 +57,7 @@ function configurarIaAnalitica() {
 const analitica = new AnaliticaModule(pool, usuariosModule.middlewareAutenticacion,
   { ...resultados.consultas, paraAnalitica: resultados.resultadosParaAnalitica },
   usuariosModule.servicioConsultaUsuarios.consultarAlcanceDocente.bind(usuariosModule.servicioConsultaUsuarios),
-  configurarIaAnalitica(), cacheConsultas);
+  configurarIaAnalitica(), cacheConsultas, bancoPreguntas.nombresSimulacros);
 
 const app = crearApp({
   rutasUsuarios: usuariosModule.router,

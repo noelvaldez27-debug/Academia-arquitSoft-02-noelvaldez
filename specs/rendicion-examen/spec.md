@@ -14,6 +14,7 @@ Backend para iniciar, sincronizar respuestas y cerrar simulacros (HU04–HU05, R
 | CA-RE04 | El cierre autorizado consolida las respuestas en PostgreSQL. El cierre repetido devuelve el estado existente. Una escritura concurrente no puede alterar respuestas después del cierre. Fallas de Redis o PostgreSQL impiden confirmar un cierre incompleto. | RC07, ADR-015, diseño interno §5, C4 N4 §3.3 |
 | CA-RE05 | El cierre deja registrado un evento pendiente de entrega a RabbitMQ incluso si el broker cae. La API interna entrega los datos definitivos de un examen finalizado. La solicitud no espera la calificación. | RF07, RC06, C4 N3–N4 |
 | CA-RE06 | OpenAPI documenta el contrato de rendición. Jest y Docker Compose validan autorización, plazos, aislamiento, sincronización, concurrencia, cierre y recuperación ante fallas. Registrar cobertura de líneas y ramas con objetivos de 80 % y 70 %. | Sprint 2, AC04, AC07 |
+| CA-RE08 | Las opciones del postulante presentan el nombre descriptivo disponible y conservan el ID interno, estado, ciclo, fecha y filtros de elegibilidad actuales. | HU33, RF39 |
 
 El módulo conserva las cuatro capas de ADR-002. Usa los contratos públicos de Usuarios y Banco, con los adaptadores de persistencia y mensajería descritos en el diseño interno. La medición de la latencia de la calificación depende del Módulo 4. La prueba de carga de hasta 2 000 usuarios virtuales sigue prevista al final del Sprint 2 (AC03).
 
@@ -40,3 +41,7 @@ La lectura del padrón por ciclo conserva la condición explícita de la cuenta.
 ## Consulta de simulacros para el cliente web
 
 GET /api/v1/examenes/simulacros enumera intentos propios y simulacros nuevos cuyo padrón contiene al postulante, con vínculo vigente al ciclo y sin cierre general solicitado. Los simulacros legados sin padrón aparecen cuando hay un intento propio. El listado no inicia el intento, no obtiene preguntas ni claves y no sustituye las verificaciones de POST /iniciar.
+
+### HU33/RF39 — identificación de simulacros
+
+La opción del postulante incorporará el nombre guardado en Banco al listado ya filtrado por padrón e intentos propios. La consulta sigue utilizando el ID interno y conserva la elegibilidad, reanudación y fechas existentes; no consulta las tablas de Banco directamente.

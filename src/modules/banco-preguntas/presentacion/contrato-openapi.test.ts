@@ -33,6 +33,9 @@ test('CA-BP06 el Swagger servido documenta todas las operaciones reales de Banco
   const swagger = await request(app).get('/api-docs/swagger-ui-init.js').expect(200);
   for (const ruta of Object.keys(rutasOpenApiBanco)) expect(swagger.text).toContain(ruta);
   await request(app).get(prefijo + '/mi-curso').expect(401);
+  await request(app).get(prefijo + '/simulacros/mi-curso').expect(401);
+  await request(app).get(prefijo + '/mi-curso/temas').expect(401);
+  await request(app).get(prefijo + '/mi-curso/preguntas').expect(401);
   await request(app).get(prefijo + '/separatas/prueba').expect(401);
   expect(pool.query).not.toHaveBeenCalled();
 });
@@ -70,6 +73,14 @@ test('la API distingue administrador general, de sede y docente en las operacion
   await request(app).get(prefijo + '/mi-curso').set('x-actor', 'docente').expect(200).expect({ id: 'curso', nombre: 'Biología' });
   await request(app).get(prefijo + '/mi-curso').set('x-actor', 'general').expect(403);
   await request(app).get(prefijo + '/mi-curso').set('x-actor', 'sede').expect(403);
+  await request(app).get(prefijo + '/simulacros/mi-curso').set('x-actor', 'docente').expect(200)
+    .expect({ datos: [], pagina: 1, hayMas: false });
+  await request(app).get(prefijo + '/simulacros/mi-curso').set('x-actor', 'general').expect(403);
+  await request(app).get(prefijo + '/simulacros/opciones').set('x-actor', 'sede').expect(200)
+    .expect({ datos: [], pagina: 1, hayMas: false });
+  await request(app).get(prefijo + '/mi-curso/temas').set('x-actor', 'docente').expect(200).expect([]);
+  await request(app).get(prefijo + '/mi-curso/preguntas').set('x-actor', 'docente').expect(200).expect([]);
+  await request(app).get(prefijo + '/mi-curso/preguntas').set('x-actor', 'general').expect(403);
   await request(app).post(subida).set('x-actor', 'general').expect(403);
   await request(app).post(subida).set('x-actor', 'docente').expect(400);
   await request(app).post(subida).set('x-actor', 'docente').attach('archivo', Buffer.alloc(21), 'a.pdf').expect(400);

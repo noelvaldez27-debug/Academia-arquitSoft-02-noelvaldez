@@ -36,7 +36,7 @@ function abrir(referencia?: string) {
 function responder(leer: (opciones: { signal: AbortSignal; recibirCabeceras: (c: Headers) => void }) => unknown) {
   solicitar.mockImplementation(async (ruta, opciones) => {
     if (ruta.endsWith('/simulacros')) return [
-      { estado: 'FINALIZADO', simulacroId: 'SIM-1', intentoId: 'intento' },
+      { estado: 'FINALIZADO', simulacroId: 'SIM-1', simulacroNombre: 'Simulacro sintético', intentoId: 'intento' },
       { estado: 'EN_CURSO', simulacroId: 'SIM-2', intentoId: 'activo' },
     ];
     if (ruta === '/api/v1/examenes/intento') return { inicio: '2026-11-26T15:00:00Z' };
@@ -66,6 +66,7 @@ it('respeta Retry-After, no solapa consultas y muestra cero definitivo y el desg
   expect(leer).toHaveBeenCalledTimes(2);
   await act(async () => resolver(nota));
   expect(screen.getByRole('heading', { name: 'Calificación definitiva' })).toBeVisible();
+  expect(screen.getByText('Simulacro:').parentElement).toHaveTextContent('Simulacro sintético');
   expect(screen.getByText('0.00')).toBeVisible();
   expect(screen.getByText(/26 de noviembre de 2026/)).toHaveAttribute('datetime', '2026-11-26T15:00:00Z');
   expect(within(screen.getByRole('row', { name: 'Matemática 0 1 2' })).getAllByRole('cell')).toHaveLength(3);
@@ -79,6 +80,7 @@ it('permite elegir solo intentos finalizados y muestra el puntaje máximo de la 
   await avanzar();
   expect(consultarNota()).toHaveLength(0);
   expect(screen.queryByRole('option', { name: 'SIM-2' })).toBeNull();
+  expect(screen.getByRole('option', { name: 'Simulacro sintético' })).toBeVisible();
   fireEvent.change(screen.getByLabelText('Simulacro realizado'), { target: { value: 'intento' } });
   await avanzar();
   expect(screen.getByText('/ 1000 puntos').parentElement?.textContent).toMatch(/1.?000\.00/);

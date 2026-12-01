@@ -8,7 +8,7 @@ const docente = Usuario.crearDocente({ id: '701', nombre: 'Docente Sintético', 
 
 function preparar() {
   const repo = {
-    registrarNuevo: jest.fn(), consultarAlcance: jest.fn(), listarIdsPorCurso: jest.fn(),
+    registrarNuevo: jest.fn(), consultarAlcance: jest.fn(), listarIdsPorCurso: jest.fn(), listarSedesActivas: jest.fn(),
     vincularSede: jest.fn().mockResolvedValue('VINCULADO'),
     vincularSedes: jest.fn().mockResolvedValue(true),
     desvincularSede: jest.fn().mockResolvedValue(true), cambiarCursoPrincipal: jest.fn().mockResolvedValue(true),

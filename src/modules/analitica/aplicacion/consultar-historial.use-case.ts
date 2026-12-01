@@ -5,11 +5,12 @@ export class ConsultarHistorialUseCase {
   constructor(
     private readonly resultados: (postulanteId: string, cursor?: string) => Promise<ResultadoAcademico[]>,
     private readonly intentos: (ids: string[], postulanteId: string) => Promise<IntentoCerrado[]>,
+    private readonly nombresSimulacros: (ids: string[]) => Promise<{ id: string; nombre: string }[]> = async () => [],
   ) {}
 
   async ejecutar(postulanteId: string) {
     const historial: {
-      simulacroId: string; fecha: string; puntaje: number; correctas: number; incorrectas: number; omitidas: number;
+      simulacroId: string; simulacroNombre?: string; fecha: string; puntaje: number; correctas: number; incorrectas: number; omitidas: number;
     }[] = [];
     const cursos = new Map<string, ConteosCurso>();
     const resultados = [];
@@ -35,6 +36,9 @@ export class ConsultarHistorialUseCase {
       }
     }
     historial.sort((a, b) => a.fecha.localeCompare(b.fecha) || a.simulacroId.localeCompare(b.simulacroId));
+    const nombres = new Map((await this.nombresSimulacros([...new Set(historial.map(fila => fila.simulacroId))]))
+      .map(({ id, nombre }) => [id, nombre]));
+    for (const fila of historial) fila.simulacroNombre = nombres.get(fila.simulacroId) ?? fila.simulacroId;
     const porCurso = [...cursos.values()].sort((a, b) => a.cursoId.localeCompare(b.cursoId)).map(curso => {
       const total = totalEvaluado(curso);
       return { ...curso, total, desempeno: porcentaje(curso.correctas, total) };

@@ -45,6 +45,21 @@ export class PostgresDocenteRepository implements DocenteRepository {
     return fila ? { ...fila, sedesActivas: fila.sedesActivas ?? [] } : null;
   }
 
+  async listarSedesActivas(docenteId: string): Promise<{ id: string; nombre: string }[]> {
+    const id = idEntero(docenteId);
+    if (id === null) return [];
+    const { rows } = await this.bd.query<{ id: string; nombre: string }>(
+      `SELECT s.id::text AS id, s.nombre
+         FROM docentes_sedes ds
+         JOIN usuarios u ON u.id = ds.docente_id
+         JOIN sedes s ON s.id = ds.sede_id
+        WHERE ds.docente_id = $1 AND ds.desvinculado_en IS NULL
+          AND u.rol = 'DOCENTE' AND u.activo
+        ORDER BY s.id`, [id],
+    );
+    return rows;
+  }
+
   async listarIdsPorCurso(cursoId: string): Promise<string[]> {
     const { rows } = await this.bd.query<{ id: string }>(
       `SELECT u.id::text AS id FROM usuarios u

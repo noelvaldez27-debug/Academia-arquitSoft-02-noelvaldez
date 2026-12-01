@@ -28,4 +28,5 @@ export interface ServicioConsultaUsuarios {
   consultarPorId(id: string): Promise<UsuarioPublicoDTO | null>;
   consultarAlcanceDocente(id: string): Promise<AlcanceDocente | null>;
   listarDocentesPorCurso(cursoId: string): Promise<string[]>;
+  listarSedesActivasDocente(id: string): Promise<{ id: string; nombre: string }[]>;
 }

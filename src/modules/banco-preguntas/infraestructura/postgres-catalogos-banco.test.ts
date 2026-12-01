@@ -9,3 +9,43 @@ test('el listado de cursos consulta solo el catálogo oficial y respeta el orden
   expect(query).toHaveBeenCalledWith(expect.stringContaining('catalogo_oficial_cursos_banco'), ['', 11, 0]);
   expect(query.mock.calls[0][0]).toContain('ORDER BY oficial.orden, c.id LIMIT $2 OFFSET $3');
 });
+
+test('RF39 la opción docente consulta solo nombre y cantidad de preguntas del curso permitido', async () => {
+  const query = jest.fn().mockResolvedValue({ rows: [{
+    id: 'simulacro-sintetico', nombre: 'Simulacro sintético', duracionMinutos: 45, cantidadPreguntas: 3,
+  }] });
+  const consultas = crearCatalogosBanco({ query } as unknown as Pick<Pool, 'query'>);
+  await expect(consultas.simulacrosDocente('curso-algebra', { pagina: 2, limite: 10, q: 'sintético' })).resolves.toEqual([{
+    id: 'simulacro-sintetico', nombre: 'Simulacro sintético', duracionMinutos: 45, cantidadPreguntas: 3,
+  }]);
+  expect(query.mock.calls[0][0]).toContain('p.curso_id = $1');
+  expect(query.mock.calls[0][0]).toContain('count(p.id)::integer');
+  expect(query.mock.calls[0][0]).toContain('ORDER BY c.nombre, c.id LIMIT $3 OFFSET $4');
+  expect(query.mock.calls[0][0]).not.toContain('p.contenido');
+  expect(query.mock.calls[0][1]).toEqual(['curso-algebra', 'sintético', 11, 10]);
+});
+
+test('RF39 lista opciones administrativas por nombre e IDs solo para referencia interna', async () => {
+  const query = jest.fn().mockResolvedValue({ rows: [{
+    id: 'simulacro-sintetico', nombre: 'Verano 2027', duracionMinutos: 45, cantidadPreguntas: 12,
+  }] });
+  const consultas = crearCatalogosBanco({ query } as unknown as Pick<Pool, 'query'>);
+  await expect(consultas.simulacrosOpciones({ pagina: 1, limite: 20, q: '' })).resolves.toEqual([{
+    id: 'simulacro-sintetico', nombre: 'Verano 2027', duracionMinutos: 45, cantidadPreguntas: 12,
+  }]);
+  expect(query.mock.calls[0][0]).toContain('ORDER BY nombre, id LIMIT $2 OFFSET $3');
+});
+
+test('HU32 expone solo tema y enunciado del curso docente, sin alternativas ni claves', async () => {
+  const query = jest.fn()
+    .mockResolvedValueOnce({ rows: [{ id: 'tema-sintetico', nombre: 'Álgebra' }] })
+    .mockResolvedValueOnce({ rows: [{ id: 'pregunta-sintetica', enunciado: 'Ecuación ficticia', temaId: 'tema-sintetico' }] });
+  const consultas = crearCatalogosBanco({ query } as unknown as Pick<Pool, 'query'>);
+  await expect(consultas.temasDocente('algebra')).resolves.toEqual([{ id: 'tema-sintetico', nombre: 'Álgebra' }]);
+  await expect(consultas.preguntasDocente('algebra')).resolves.toEqual([{
+    id: 'pregunta-sintetica', enunciado: 'Ecuación ficticia', temaId: 'tema-sintetico',
+  }]);
+  expect(query.mock.calls[1][0]).toContain("contenido->>'enunciado'");
+  expect(query.mock.calls[1][0]).not.toMatch(/correcta|alternativas/);
+  expect(query.mock.calls.every(([, parametros]) => JSON.stringify(parametros) === '["algebra"]')).toBe(true);
+});

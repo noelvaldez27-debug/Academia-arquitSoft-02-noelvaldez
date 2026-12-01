@@ -5,7 +5,7 @@ import { Consulta, formatoNota } from '../ranking-reportes/ranking';
 export const rutaAnalitica = '/api/v1/analitica';
 export const respuestas = [['correctas', 'Correctas'], ['incorrectas', 'Incorrectas'], ['omitidas', 'Omitidas']] as const;
 export type Conteos = Record<typeof respuestas[number][0], number>;
-type Examen = Conteos & { simulacroId: string; fecha: string; puntaje: number };
+type Examen = Conteos & { simulacroId: string; simulacroNombre?: string; fecha: string; puntaje: number };
 type CursoEvaluado = Conteos & { cursoId: string; total: number; desempeno: number };
 interface Historial { historial: Examen[]; porCurso: CursoEvaluado[] }
 const formatoFecha = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' });
@@ -44,7 +44,7 @@ function Evolucion({ examenes }: { examenes: Examen[] }) {
           ))}
         </tr></thead>
         <tbody>{examenes.map(examen => <tr className="border-t" key={examen.simulacroId}>
-          <th scope="row" className="break-words p-2 font-medium">{examen.simulacroId}</th>
+          <th scope="row" className="break-words p-2 font-medium">{examen.simulacroNombre ?? examen.simulacroId}</th>
           <td className="p-2"><time dateTime={examen.fecha}>{formatoFecha.format(new Date(examen.fecha))}</time></td>
           <td className="p-2">{formatoNota.format(examen.puntaje)}</td>
           {respuestas.map(([campo]) => <td key={campo} className="p-2">{examen[campo]}</td>)}

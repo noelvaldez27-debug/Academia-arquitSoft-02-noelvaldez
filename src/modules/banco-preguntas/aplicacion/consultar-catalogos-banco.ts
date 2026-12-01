@@ -10,7 +10,15 @@ export class ConsultarCatalogosBanco {
   constructor(private readonly consultas: {
     separatas(docenteId: string | null, cursoId: string, estado: string, opciones: OpcionesPagina): Promise<ResumenSeparata[]>;
     cursos(opciones: OpcionesPagina): Promise<{ id: string; nombre: string }[]>;
-    simulacros(opciones: OpcionesPagina): Promise<{ id: string; duracionMinutos: number; preguntas: string[] }[]>;
+    simulacros(opciones: OpcionesPagina): Promise<{ id: string; nombre: string; duracionMinutos: number; preguntas: string[] }[]>;
+    simulacrosDocente?(cursoId: string, opciones: OpcionesPagina): Promise<{
+      id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number;
+    }[]>;
+    simulacrosOpciones?(opciones: OpcionesPagina): Promise<{
+      id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number;
+    }[]>;
+    temasDocente?(cursoId: string): Promise<{ id: string; nombre: string }[]>;
+    preguntasDocente?(cursoId: string): Promise<{ id: string; enunciado: string; temaId: string | null }[]>;
     docentes(curso: string, opciones: OpcionesPagina): Promise<{ id: string }[]>;
   }, private readonly accesoDocente: (docenteId: string, cursoId?: string) => Promise<boolean> = async () => false,
   private readonly consultarCursoDocente: (docenteId: string) => Promise<CursoAsignadoDocente | null> = async () => null) {}
@@ -23,6 +31,44 @@ export class ConsultarCatalogosBanco {
   simulacros(actor: ActorBanco, opciones: OpcionesPagina) {
     requerirGeneral(actor);
     return this.pagina(this.consultas.simulacros(opciones), opciones);
+  }
+
+  simulacrosOpciones(actor: ActorBanco, opciones: OpcionesPagina) {
+    if (actor.permiso !== 'general' && actor.permiso !== 'sede') {
+      throw new ErrorBancoPreguntas('acceso', 'Se requiere un administrador para consultar opciones de simulacros.');
+    }
+    if (!this.consultas.simulacrosOpciones) {
+      throw new ErrorBancoPreguntas('acceso', 'Las opciones de simulacro no están disponibles.');
+    }
+    return this.pagina(this.consultas.simulacrosOpciones(opciones), opciones);
+  }
+
+  async simulacrosDocente(actor: ActorBanco, opciones: OpcionesPagina) {
+    if (actor.permiso !== 'docente') throw new ErrorBancoPreguntas('acceso', 'Solo el docente puede consultar simulacros de su curso.');
+    const curso = await this.consultarCursoDocente(actor.id);
+    if (!curso || !this.consultas.simulacrosDocente) {
+      throw new ErrorBancoPreguntas('acceso', 'No tienes un curso y vínculo de sede activos.');
+    }
+    return this.pagina(this.consultas.simulacrosDocente(curso.id, opciones), opciones);
+  }
+
+  async temasDocente(actor: ActorBanco) {
+    const curso = await this.cursoActivoDocente(actor);
+    if (!this.consultas.temasDocente) throw new ErrorBancoPreguntas('acceso', 'Los temas del curso no están disponibles.');
+    return this.consultas.temasDocente(curso.id);
+  }
+
+  async preguntasDocente(actor: ActorBanco) {
+    const curso = await this.cursoActivoDocente(actor);
+    if (!this.consultas.preguntasDocente) throw new ErrorBancoPreguntas('acceso', 'Las preguntas del curso no están disponibles.');
+    return this.consultas.preguntasDocente(curso.id);
+  }
+
+  private async cursoActivoDocente(actor: ActorBanco): Promise<CursoAsignadoDocente> {
+    if (actor.permiso !== 'docente') throw new ErrorBancoPreguntas('acceso', 'Solo el docente puede consultar opciones de su curso.');
+    const curso = await this.consultarCursoDocente(actor.id);
+    if (!curso) throw new ErrorBancoPreguntas('acceso', 'No tienes un curso y vínculo de sede activos.');
+    return curso;
   }
 
   docentes(actor: ActorBanco, curso: string, opciones: OpcionesPagina) {

@@ -43,4 +43,9 @@ export class ConsultarUsuarioUseCase implements ServicioConsultaUsuarios {
     if (!cursoId?.trim() || !this.docenteRepository) return Promise.resolve([]);
     return this.docenteRepository.listarIdsPorCurso(cursoId.trim());
   }
+
+  listarSedesActivasDocente(id: string): Promise<{ id: string; nombre: string }[]> {
+    if (!id?.trim() || !this.docenteRepository) return Promise.resolve([]);
+    return this.docenteRepository.listarSedesActivas(id.trim());
+  }
 }

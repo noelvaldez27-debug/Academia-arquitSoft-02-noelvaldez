@@ -51,7 +51,7 @@ export function Rendicion() {
     {listado?.datos && <ul className="grid gap-3">{listado.datos.map(s => <li key={s.simulacroId} className="panel-acceso flex-wrap">
       <div><strong>{estados[s.estado]}</strong>
         {s.habilitadoEn && <p className="text-sm">Habilitado el {new Date(s.habilitadoEn).toLocaleDateString('es-PE')}</p>}
-        <p className="break-all text-xs">Referencia {s.simulacroId}</p></div>
+        <p className="text-sm">{s.simulacroNombre ?? s.simulacroId}</p></div>
       <Boton className="boton-secundario" disabled={ocupado} onClick={() => { elegir(s); fallar(''); }}>
         {s.estado === 'DISPONIBLE' ? 'Ver instrucciones' : s.estado === 'EN_CURSO' ? 'Reanudar intento' : 'Ver finalización'}
       </Boton>

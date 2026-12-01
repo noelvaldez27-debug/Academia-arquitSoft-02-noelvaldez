@@ -47,18 +47,18 @@ export class PostgresPreguntaRepository implements PreguntaRepository {
     );
   }
 
-  async guardarSimulacro({ id, duracionMinutos, preguntas }: ConfiguracionSimulacro): Promise<void> {
+  async guardarSimulacro({ id, nombre, duracionMinutos, preguntas }: ConfiguracionSimulacro): Promise<void> {
     await this.bd.query(
-      `INSERT INTO configuraciones_simulacro (id, duracion_minutos, preguntas)
-       VALUES ($1, $2, $3) ON CONFLICT (id) DO UPDATE
-       SET duracion_minutos = EXCLUDED.duracion_minutos, preguntas = EXCLUDED.preguntas`,
-      [id, duracionMinutos, JSON.stringify(preguntas)],
+      `INSERT INTO configuraciones_simulacro (id, nombre, duracion_minutos, preguntas)
+       VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO UPDATE
+       SET nombre = EXCLUDED.nombre, duracion_minutos = EXCLUDED.duracion_minutos, preguntas = EXCLUDED.preguntas`,
+      [id, nombre, duracionMinutos, JSON.stringify(preguntas)],
     );
   }
 
   async buscarSimulacro(id: string): Promise<ConfiguracionSimulacro | null> {
     const { rows } = await this.bd.query<ConfiguracionSimulacro>(
-      'SELECT id, duracion_minutos AS "duracionMinutos", preguntas FROM configuraciones_simulacro WHERE id = $1', [id],
+      'SELECT id, nombre, duracion_minutos AS "duracionMinutos", preguntas FROM configuraciones_simulacro WHERE id = $1', [id],
     );
     return rows[0] ?? null;
   }

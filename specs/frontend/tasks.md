@@ -42,15 +42,18 @@ Revisión siguiente tras 0/4 del usuario: la causa de foco persistente estaba en
 - [x] F2.2. Implementar separatas, autorización, estado y revisión. Verificar formatos, procesamiento simulado, error y aprobación por propietario.
 
 - [x] F2.C. Consolidar las pruebas de preguntas y propuestas, revisar el historial y publicar con CI antes de Rendición.
+- [ ] F2.4. Añadir nombre descriptivo obligatorio a la configuración de simulacro, migrar registros existentes de forma compatible y mostrar nombres en el formulario y listado AG. HU33, RF39. Formulario/listado, validación requerida y OpenAPI implementados; Jest de simulacros 2/2 y build aprobados. La integración PostgreSQL de migración 027 sigue pendiente.
 
 ## Fase 3 · Rendición (depende de F1 y F2)
 
 - [x] F3.1. Implementar habilitación, acceso, reanudación y ambas modalidades. Verificar elegibilidad, versión congelada y cronómetro.
 - [x] F3.2. Implementar persistencia local y sincronización por revisiones, finalizar y mostrar estados del cierre general. Verificar AC07 en conexión intermitente, caducidad, recarga y sesión expirada.
+- [x] F3.3. Mostrar el nombre descriptivo del simulacro en el listado/selector del postulante, preservando el ID para iniciar o reanudar el intento. HU33, RF39. Prueba focalizada de Rendición comprueba nombre legible y envío del ID interno al iniciar; build aprobado. E2E de este nuevo dato queda pendiente por proceso Playwright sin resultados.
 
 ## Fase 4 · Procesamiento de Resultados (depende de F3)
 
 - [x] F4.1. Implementar nota propia y sondeo controlado. Verificar pendiente, puntaje cero, desglose, autorización y tiempo visible local.
+- [x] F4.2. Mostrar el nombre del simulacro en el selector y detalle de calificación del postulante sin cambiar resultados ni cálculo. HU33, RF39. Jest focalizado comprueba nombre en selector y detalle y conserva ID/consulta y puntaje; build aprobado.
 
 ## Fase 5 · Ranking y Reportes (depende de F2–F4)
 
@@ -93,5 +96,5 @@ Validación de F1.4a: Jest focalizado 17/17 en 2 suites y compilación TypeScrip
   - [x] Usuarios 56: alta AG con selección múltiple, AS con sede derivada, errores dentro del diálogo y retención del formulario; Jest gestión/cliente REST 17/17, builds aprobados. El Supertest focalizado de registro docente pasó 2/2.
   - Validación PostgreSQL real de persistencia multisedes aún pendiente por falta de `USUARIOS_TEST_DATABASE_URL`; no se registra como aprobada. AC06 humano continúa pendiente.
 - [x] F2.3. Restringir la UI docente de Separatas al curso principal, de solo lectura, conservando el flujo completo de AG. HU32, RF38, CA-BP08. UI focalizada 2/2; el contrato de acceso y el rechazo de curso manipulado están verificados en Banco 16.
-- [ ] F5.3. Simplificar Desempeño del grupo con curso único, simulacros legibles y todas/una de las sedes propias. HU32, RF38.
-- [ ] F6.3. Alinear Analítica docente a curso, sedes y simulacros autorizados con datos históricos y vacíos visibles; AC06 queda pendiente de evaluación humana. HU32, RF38.
+- [x] F5.3. Simplificar Desempeño del grupo con curso único, simulacros seleccionados por nombre y filtro todas/una de las sedes propias; aplicar nombres en reportes administrativos donde haya selector, conservando filtros backend. HU32/HU33, RF38/RF39. Jest focalizado cubre selector descriptivo, curso fijado, sedes y ruta de filtro. AC06 humano permanece pendiente.
+- [x] F6.3. Alinear Analítica docente a curso, sedes y simulacros autorizados; mostrar nombres de simulacro en filtros e historial y conservar datos históricos/vacíos visibles. AC06 queda pendiente de evaluación humana. HU32/HU33, RF38/RF39. Jest focalizado cubre permisos/opciones y parámetros de curso, simulacro, tema, pregunta y sede; no altera datos históricos. AC06 humano permanece pendiente.

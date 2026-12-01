@@ -56,6 +56,8 @@ import { crearRutasRestablecerPassword } from './presentacion/restablecer-passwo
 import { PostgresConsultarHistorialCredenciales } from './infraestructura/postgres-consultar-historial-credenciales';
 import { ConsultarHistorialCredencialesUseCase } from './aplicacion/consultar-historial-credenciales.use-case';
 import { crearRutasHistorialCredenciales } from './presentacion/historial-credenciales.routes';
+import { ConsultarSedesDocenteUseCase } from './aplicacion/consultar-sedes-docente.use-case';
+import { crearRutasSedesDocente } from './presentacion/sedes-docente.routes';
 
 import type { CacheConsultas } from '../../compartido/aplicacion/cache-consultas.port';
 
@@ -205,6 +207,8 @@ export class UsuariosModule {
         new GeneradorPasswordTemporal(), hashAdapter)));
     this.router.use(crearRutasHistorialCredenciales(this.middlewareAutenticacion,
       new ConsultarHistorialCredencialesUseCase(new PostgresConsultarHistorialCredenciales(config.pool))));
+    this.router.use(crearRutasSedesDocente(this.middlewareAutenticacion,
+      new ConsultarSedesDocenteUseCase(docenteRepo)));
     const ciclos = new PostgresCiclosAcademicos(config.pool);
     const consultarDetalleCiclo = new ConsultarDetalleCicloUseCase(ciclos);
     this.router.use(crearRutasCiclos(this.middlewareAutenticacion, () => ciclos.listar(),

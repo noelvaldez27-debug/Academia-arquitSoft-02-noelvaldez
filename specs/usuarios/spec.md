@@ -254,3 +254,7 @@ Esta revisión conserva CA-U15–CA-U26 y agrega criterios de presentación y va
 - **CA-U30 Alta y acciones docentes:** AG registra con uno o más vínculos de sede; AS registra con sede derivada. Cuenta nueva y vínculos son atómicos. DNI existente requiere curso coincidente y vínculo no duplicado. Errores seguros se muestran en el diálogo, conservando el formulario abierto y sus valores. Las acciones mantienen permisos CA-U26.
 
 La evidencia de código y pruebas para esta adenda se incorporará por tarea; AC06 humana, PostgreSQL real cuando aplique y pruebas manuales de usuario permanecerán diferenciadas.
+
+### Contrato de consulta de sedes propias (HU32/RF38)
+
+El docente autenticado puede consultar únicamente las sedes activas vinculadas a su propia cuenta mediante `GET /api/usuarios/docentes/mis-sedes`. El endpoint no admite un identificador de usuario y no reemplaza ni amplía el catálogo administrativo `GET /api/usuarios/sedes`.

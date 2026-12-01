@@ -21,7 +21,7 @@ const puntaje = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 2, maxim
 const fecha = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' });
 const columnas = [['correctas', 'Correctas'], ['incorrectas', 'Incorrectas'], ['omitidas', 'Omitidas']] as const;
 
-function DetalleNota({ id }: { id: string }) {
+function DetalleNota({ id, nombreSimulacro }: { id: string; nombreSimulacro: string }) {
   const { solicitar } = usarSesion();
   const [lectura, cambiarLectura] = useState<Lectura>({ estado: 'carga' });
   const [revision, consultar] = useState(0);
@@ -93,7 +93,7 @@ function DetalleNota({ id }: { id: string }) {
     return <section aria-labelledby="calificacion-titulo" className="panel-acceso grid gap-5">
       <div>
         <h2 id="calificacion-titulo" className="text-xl font-bold">Calificación definitiva</h2>
-        <p className="mt-2 break-all text-sm">Simulacro {nota.simulacroId}</p>
+        <p className="mt-2 text-sm">Simulacro: <strong>{nombreSimulacro || nota.simulacroId}</strong></p>
         <p className="text-sm">Fecha del examen {inicio ? <time dateTime={inicio}>{fecha.format(new Date(inicio))}</time> : 'sin confirmar'}</p>
       </div>
       <p className="text-3xl font-bold tabular-nums">{puntaje.format(nota.puntaje)} <span className="text-lg">/ 1000 puntos</span></p>
@@ -152,11 +152,12 @@ function ConsultaPropia({ referencia }: { referencia: string }) {
       <label htmlFor="nota-simulacro" className="text-sm font-semibold">Simulacro realizado</label>
       <select id="nota-simulacro" className="campo" value={seleccion} onChange={e => cambiarSeleccion(e.target.value)}>
         <option value="">Selecciona un simulacro</option>
-        {opciones.map(s => <option value={s.intentoId} key={s.intentoId}>{s.simulacroId}</option>)}
+        {opciones.map(s => <option value={s.intentoId} key={s.intentoId}>{s.simulacroNombre ?? s.simulacroId}</option>)}
       </select>
     </div>}
     {error && <Estado tipo="error">No se pudo consultar la lista de simulacros realizados.</Estado>}
-    {seleccion ? <DetalleNota key={seleccion} id={seleccion} /> : opciones
+    {seleccion ? <DetalleNota key={seleccion} id={seleccion}
+      nombreSimulacro={opciones?.find(s => s.intentoId === seleccion)?.simulacroNombre ?? ''} /> : opciones
       ? <Estado>{opciones.length ? 'Selecciona un simulacro para consultar tu calificación.' : 'Aún no tienes simulacros finalizados.'}</Estado>
       : !error && <Estado tipo="carga">Consultando tus simulacros finalizados…</Estado>}
   </div>;

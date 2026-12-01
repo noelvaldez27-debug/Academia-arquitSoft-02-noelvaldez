@@ -22,6 +22,7 @@ Calificar en segundo plano los exámenes finalizados, conservar sus resultados e
 | CA-PR05 | La API autenticada permite consultar la nota propia en cuanto queda disponible, distingue un intento propio pendiente de uno ajeno o inexistente y respeta la política aprobada de visibilidad. OpenAPI documenta el contrato. | RF08, RF20, AC01, AC04, ADR-007–008 |
 | CA-PR06 | Los contratos internos permiten consultar resultados para clasificaciones e identificar desempeño y errores por pregunta y curso sin compartir tablas ni exponer claves por HTTP. | RF10–RF12, C4 N3 |
 | CA-PR07 | Jest y el recorrido Compose verifican calificación, autorización, concurrencia, persistencia y recuperación. Se mide la latencia de la nota conforme a AC01 y se documentan las coberturas de líneas y ramas, con objetivos de 80 % y 70 %. | AC01, AC04, Sprint 2 |
+| CA-PR08 | La selección y el detalle de una calificación identifican el simulacro por su nombre descriptivo, conservando el ID, la nota, conteos y snapshots sin recalcularlos. | HU33, RF39 |
 
 ## Decisiones académicas aprobadas
 
@@ -35,3 +36,7 @@ Calificar en segundo plano los exámenes finalizados, conservar sus resultados e
 Jest aprobó 395 pruebas en 67 suites. El módulo alcanzó 82,39 % de líneas (117/142) y 94,44 % de ramas (68/72). El proyecto completo reportó 90,47 % de líneas y 84,60 % de ramas.
 
 El recorrido `pruebas/verificar-resultados-compose.cjs` comprobó un puntaje de 333,33 y el desglose por curso tras editar la configuración y las claves vigentes. Ocho entregas repetidas conservaron una sola fila. Durante la interrupción de RabbitMQ, la consulta respondió 202 y el evento permaneció en la bandeja de Rendición. La nota fue consultable tras recuperar el broker. En una ejecución normal sin inyectar duplicados, el tiempo del cierre a la primera consulta exitosa fue 1124 ms, incluido el intervalo de sondeo (AC01). La medición corresponde al entorno aislado de pruebas.
+
+### Adenda HU33/RF39 — nombre visible en resultados
+
+La selección y el detalle de la calificación mostrarán el nombre descriptivo del simulacro. El ID permanece como clave de consulta y en la trazabilidad técnica; nota, conteos y snapshots no se recalculan. El nombre se obtiene por contrato público y no mediante lectura de tablas de Banco desde Resultados.

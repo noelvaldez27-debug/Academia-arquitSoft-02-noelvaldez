@@ -9,7 +9,7 @@ export interface Intento {
   respuestas: Marca[];
 }
 export interface Opcion {
-  simulacroId: string; intentoId: string | null; habilitadoEn: string | null;
+  simulacroId: string; simulacroNombre?: string; intentoId: string | null; habilitadoEn: string | null;
   estado: 'DISPONIBLE' | 'EN_CURSO' | 'FINALIZADO';
 }
 export type Modo = 'virtual' | 'impreso';

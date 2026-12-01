@@ -45,7 +45,7 @@ const base = '/api/v1/examenes';
 export const rutasOpenApiRendicion = {
   [base + '/simulacros']: {
     get: operacion('Listar simulacros habilitados por padrón e intentos propios', { type: 'array', items: objeto({
-      simulacroId: cadena, intentoId: { ...cadena, nullable: true },
+      simulacroId: cadena, simulacroNombre: cadena, intentoId: { ...cadena, nullable: true },
       habilitadoEn: { ...fecha, nullable: true },
       estado: { ...cadena, enum: ['DISPONIBLE', 'EN_CURSO', 'FINALIZADO'] },
     }) }, false),

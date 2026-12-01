@@ -42,6 +42,7 @@
 | RF36 | La gestión de docentes permitirá a AG buscar por nombre/DNI/correo y filtrar por sede, curso y estado; AS podrá buscar por esos datos y filtrar curso/estado sin seleccionar otras sedes. Filtros y orden estable por nombre/ID precederán a la paginación. Una cuenta aparecerá una sola vez. La tabla compacta mostrará solo datos resumidos autorizados; datos personales completos y acciones estarán en Detalles con controles según CA-U26. |
 | RF37 | El alta de docente por AG requerirá curso oficial único y una o más sedes elegidas; para AS la sede se deriva de la sesión. Validación de curso, DNI, permisos y vínculos se realizará también en backend y las escrituras iniciales serán atómicas. Un DNI existente se vincula solo si coincide el curso, sin duplicar cuenta, rotar credenciales ni crear vínculos repetidos. |
 | RF38 | El docente solo podrá operar separatas, desempeño y analítica para su curso principal y sus sedes vigentes. En Separatas y Desempeño, el curso se mostrará de solo lectura; los filtros de sede ofrecerán todas las sedes propias o una sede propia activa. Los simulacros se identificarán con nombres comprensibles, y temas/preguntas se limitarán al curso. Las API volverán a validar cada alcance. |
+| RF39 | Cada simulacro deberá tener un nombre descriptivo obligatorio al crearse. El nombre se mostrará en los listados y selectores de simulacros pertinentes para estudiantes, docentes y administradores; el identificador actual permanece como clave interna. Una migración asignará un nombre de transición identificable a simulacros existentes sin cambiar sus IDs, duración, preguntas, intentos, calificaciones ni snapshots. |
 
 ## Relación entre historias de usuario y requisitos funcionales
 
@@ -79,6 +80,7 @@
 | HU30 Consultar ciclos y navegar al padrón | RF31, RF35 |
 | HU31 Gestionar docentes con filtros y alta multisedes | RF34, RF36, RF37 |
 | HU32 Consultar desempeño y separatas del curso asignado | RF34, RF38 |
+| HU33 Identificar simulacros por nombre | RF39 |
 
 Las historias y requisitos HU25–HU29 / RF29–RF34 son adendas aprobadas en noviembre de 2026. Mantienen las decisiones previas como historial, pero sustituyen las reglas incompatibles de alcance docente, propiedad de ciclos y matrícula manual.
 ## Revisiones aprobadas para la etapa de validación del Sprint 2

@@ -64,5 +64,6 @@ test('CA-AE05 restringe asignaciones docentes y sedes historicas y aplica filtro
     { temaId: 'sin-clasificar' })).porTema).toEqual([]);
   const docentes = await casos.ejecutar({ rol: 'docente', id: 'docente' }, { sedeId: 'hana' });
   expect(docentes.porCurso[0].total).toBe(2);
+  expect((await casos.ejecutar(sede, { preguntaId: 'pregunta-inexistente' })).porCurso).toEqual([]);
   await expect(casos.ejecutar({ rol: 'docente', id: 'desconocido' }, {})).rejects.toMatchObject({ estado: 403 });
 });

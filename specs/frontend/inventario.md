@@ -79,3 +79,7 @@ El inventario agrupa pantallas, variantes y acciones dentro de destinos comparti
 | M4 · RF07–08 · CA-PR | Nota propia, worker, cero y desglose en Compose. | Validación de rendimiento bajo carga autorizada. |
 | M5 · RF10, RF14 · CA-RR, CA-VS03 | Posición, publicación, participación y Excel en Compose. | Costo de paginación local con conjuntos representativos. |
 | M6 · RF09, RF11–13 · CA-AE | Historial y recomendación propios, estadísticas autorizadas e IA simulada en Compose. | Evaluación humana AC06. |
+
+## Revisión aprobada HU33/RF39 — nombres de simulacro
+
+La decisión anterior de operar únicamente con referencias conocidas queda superada para la identificación visible: AG ingresa un nombre descriptivo obligatorio; los listados y selectores pertinentes de estudiantes, docentes y administradores muestran ese nombre, manteniendo el ID interno para solicitudes. La migración 027 asignará a los simulacros antiguos «Simulacro anterior — {ID}» sin cambiar sus relaciones. La selección docente se limita a su curso y sus sedes activas. Esto no cambia elegibilidad, preguntas congeladas, rendición, resultados ni ranking.

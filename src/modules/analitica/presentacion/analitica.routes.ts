@@ -22,7 +22,7 @@ export function crearRutasAnalitica(auth: MiddlewareAutenticacion,
     const actor = actorEstadisticas(req);
     const filtros = {
       simulacroId: filtro(req, 'simulacroId'), cursoId: filtro(req, 'cursoId'),
-      temaId: filtro(req, 'temaId'), sedeId: filtro(req, 'sedeId'),
+      temaId: filtro(req, 'temaId'), preguntaId: filtro(req, 'preguntaId'), sedeId: filtro(req, 'sedeId'),
     };
     res.set('Cache-Control', 'private, no-store').json(await estadisticas.ejecutar(actor, filtros));
   });

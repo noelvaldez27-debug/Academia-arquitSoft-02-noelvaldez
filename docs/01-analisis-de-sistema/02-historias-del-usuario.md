@@ -31,3 +31,4 @@
 | HU27 | Como administrador, quiero que la vinculación válida a un ciclo establezca la matrícula, para evitar contradicciones entre la condición y la inscripción. |
 | HU28 | Como administrador general, quiero mantener un catálogo único de los 17 cursos oficiales; como administrador de sede y docente, quiero consultarlo sin modificarlo. |
 | HU29 | Como administrador, quiero gestionar docentes con una cuenta, un curso principal y vínculos a sedes autorizadas, para evitar duplicados y limitar el acceso académico por sede. |
+| HU33 | Como administrador general, quiero asignar nombres descriptivos a los simulacros para que estudiantes, docentes y administradores puedan identificarlos con claridad. |

@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { usarSesion } from '../../app/sesion';
 import { Boton, Estado } from '../../compartido/controles';
+import { Selector } from '../usuarios/gestion';
 import { descargar } from '../../compartido/descargar';
-import { ElegirCurso } from '../banco-preguntas/banco';
 import { textoFallo, usarLectura, type Curso } from '../banco-preguntas/lecturas';
 import { Consulta, ElegirSimulacro, FiltrosRanking, Publicacion, RankingAdministrativo, TablaPuestos, rutaRanking,
   type FilaRanking } from './ranking';
@@ -73,14 +73,23 @@ interface ReporteDocente {
 
 export function DesempenoDocente() {
   const [id, elegir] = useState('');
-  const [curso, elegirCurso] = useState<Curso>();
-  const informe = usarLectura<ReporteDocente>(id && curso ? rutaRanking(id) + '/reportes/cursos/' + encodeURIComponent(curso.id) : undefined);
+  const [nombreSimulacro, elegirNombre] = useState('');
+  const [sedeId, elegirSede] = useState('');
+  const curso = usarLectura<Curso>('/api/banco-preguntas/mi-curso');
+  const sedes = usarLectura<{ id: string; nombre: string }[]>('/api/usuarios/docentes/mis-sedes');
+  const ruta = id && curso?.datos ? rutaRanking(id) + '/reportes/cursos/' + encodeURIComponent(curso.datos.id) +
+    (sedeId ? '?sedeId=' + encodeURIComponent(sedeId) : '') : undefined;
+  const informe = usarLectura<ReporteDocente>(ruta);
   const resumen = informe?.datos?.resumen;
   return <div className="mt-6 grid gap-5">
-    <ElegirSimulacro catalogo={false} id={id} elegir={elegir} />
-    {id && <p className="break-all text-sm">Simulacro {id}</p>}
-    <ElegirCurso elegido={curso} seleccionar={elegirCurso} />
-    {id && curso && <Consulta carga={informe}>{resumen && informe.datos && <section className="panel-acceso grid gap-3"
+    <ElegirSimulacro catalogo="docente" id={id} elegir={(seleccion, titulo) => { elegir(seleccion); elegirNombre(titulo ?? ''); }} />
+    {curso?.datos && <p className="text-sm">Curso principal: <strong>{curso.datos.nombre}</strong></p>}
+    {sedes?.datos && <Selector nombre="sedeDocente" etiqueta="Sede" valor={sedeId} vacio="Todas tus sedes"
+      opciones={sedes.datos.map(s => ({ valor: s.id, texto: s.nombre }))} onChange={elegirSede} />}
+    {curso?.error && <Estado tipo="error">{curso.error}</Estado>}
+    {sedes?.error && <Estado tipo="error">{sedes.error}</Estado>}
+    {id && nombreSimulacro && <p className="text-sm">Simulacro: <strong>{nombreSimulacro}</strong></p>}
+    {id && curso?.datos && <Consulta carga={informe}>{resumen && informe.datos && <section className="panel-acceso grid gap-3"
       aria-label="Agregados del curso">
       <Publicacion definitiva={informe.datos.definitiva} />
       <dl className="grid gap-3 sm:grid-cols-2">
@@ -95,14 +104,15 @@ export function DesempenoDocente() {
 
 export function PanelRanking({ general }: { general: boolean }) {
   const [id, elegir] = useState('');
+  const [nombreSimulacro, elegirNombre] = useState('');
   const [query, filtrar] = useState('');
   const [vista, abrir] = useState<'ranking' | TipoReporte>('ranking');
   const base = rutaRanking(id) + (vista === 'ranking' ? '' : '/reportes/' + vista) + (query ? '?' + query : '');
   const vistas = [['ranking', 'Ranking'], ['participacion', 'Participación'], ['resultados', 'Resultados'], ['meritos', 'Cuadro de mérito']] as const;
   return <div className="mt-6 grid gap-5">
-    <ElegirSimulacro catalogo={general} id={id} elegir={elegir} />
+    <ElegirSimulacro catalogo="administrador" id={id} elegir={(seleccion, titulo) => { elegir(seleccion); elegirNombre(titulo ?? ''); }} />
     {id && <>
-      <p className="break-all text-sm">Simulacro {id}</p>
+      <p className="text-sm">Simulacro: <strong>{nombreSimulacro}</strong></p>
       <div className="flex flex-wrap gap-2" role="group" aria-label="Vista de reportes">
         {vistas.map(([clave, titulo]) => <Boton key={clave} aria-pressed={vista === clave}
           className={vista === clave ? '' : 'boton-secundario'} onClick={() => { abrir(clave); filtrar(''); }}>{titulo}</Boton>)}

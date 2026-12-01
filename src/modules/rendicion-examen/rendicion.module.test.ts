@@ -47,10 +47,11 @@ function preparar() {
   const auth = { autenticar, requerirRol: () => (_req: unknown, _res: unknown, next: () => void) => next() };
   const modulo = new RendicionModule(pool, redis as unknown as Redis, {
     existeSimulacro: async id => id === 's',
+    nombresSimulacros: async ids => ids.map(id => ({ id, nombre: 'Simulacro sintético' })),
     consultasVersionadas: () => ({
       consultar: async id => {
         if (id !== 's') throw new ErrorBancoPreguntas('no-encontrado', 'Simulacro no encontrado.');
-        return { id, duracionMinutos: 1, preguntas: [
+        return { id, nombre: 'Simulacro sintético', duracionMinutos: 1, preguntas: [
           { id: 'p', cursoId: 'c', enunciado: 'Pregunta', alternativas: { A: 'a', B: 'b', C: 'c', D: 'd', E: 'e' } },
         ] };
       },

@@ -8,8 +8,8 @@ test('compara resultados por tabla y solicita el refuerzo explícitamente', asyn
   } }));
   await page.route('**/api/v1/analitica/mi-historial', ruta => ruta.fulfill({ json: {
     historial: [
-      { simulacroId: 'SIM-01', fecha: '2026-11-24T14:00:00Z', puntaje: 0, correctas: 0, incorrectas: 2, omitidas: 3 },
-      { simulacroId: 'SIM-02', fecha: '2026-11-25T14:00:00Z', puntaje: 400, correctas: 2, incorrectas: 1, omitidas: 2 },
+      { simulacroId: 'SIM-01', simulacroNombre: 'Primer simulacro sintético', fecha: '2026-11-24T14:00:00Z', puntaje: 0, correctas: 0, incorrectas: 2, omitidas: 3 },
+      { simulacroId: 'SIM-02', simulacroNombre: 'Segundo simulacro sintético', fecha: '2026-11-25T14:00:00Z', puntaje: 400, correctas: 2, incorrectas: 1, omitidas: 2 },
     ],
     porCurso: [{ cursoId: 'MAT', total: 10, desempeno: 20, correctas: 2, incorrectas: 3, omitidas: 5 }],
   } }));
@@ -25,8 +25,8 @@ test('compara resultados por tabla y solicita el refuerzo explícitamente', asyn
   const nav = page.getByRole('navigation');
   await nav.getByRole('link', { name: 'Mi historial' }).click();
   const tabla = page.getByRole('table', { name: 'Comparación de simulacros y distribución de respuestas' });
-  await expect(tabla.getByRole('rowheader', { name: 'SIM-01' })).toBeVisible();
-  await expect(tabla.getByRole('rowheader', { name: 'SIM-02' })).toBeVisible();
+  await expect(tabla.getByRole('rowheader', { name: 'Primer simulacro sintético' })).toBeVisible();
+  await expect(tabla.getByRole('rowheader', { name: 'Segundo simulacro sintético' })).toBeVisible();
   await expect(tabla.getByText('400.00', { exact: true })).toBeVisible();
   const region = page.getByRole('region', { name: 'Tabla desplazable de simulacros' });
   await region.focus();

@@ -70,3 +70,14 @@ test('CA-U30 agrega varias sedes a un docente existente en una sentencia idempot
   expect(query.mock.calls[0][0]).toContain('ON CONFLICT (docente_id, sede_id) WHERE desvinculado_en IS NULL DO NOTHING');
   expect(query.mock.calls[0][1]).toEqual([701, [2, 3]]);
 });
+
+test('HU32 lista solo las sedes propias activas con identificador y nombre', async () => {
+  const query = jest.fn().mockResolvedValue({ rows: [{ id: '3', nombre: 'Hana' }] });
+  await expect(new PostgresDocenteRepository({ query }).listarSedesActivas('701')).resolves.toEqual([
+    { id: '3', nombre: 'Hana' },
+  ]);
+  expect(query.mock.calls[0][0]).toContain('JOIN usuarios u ON u.id = ds.docente_id');
+  expect(query.mock.calls[0][0]).toContain('ds.desvinculado_en IS NULL');
+  expect(query.mock.calls[0][0]).toContain("u.rol = 'DOCENTE' AND u.activo");
+  expect(query.mock.calls[0][1]).toEqual([701]);
+});
