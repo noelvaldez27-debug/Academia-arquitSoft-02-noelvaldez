@@ -13,13 +13,16 @@ test('CA-BP12 arma el cuadernillo previo a publicar con la selección vigente y 
   query.mockResolvedValueOnce({}) // BEGIN
     .mockResolvedValueOnce({ rows: [{ id: 'simulacro-sintetico', nombre: 'Simulacro sintético', sedeId: '4', publicado: false, snapshot: null }] })
     .mockResolvedValueOnce({ rows: [{ cursoId: 'algebra', cursoNombre: 'Álgebra', enunciado: 'Ecuación sintética',
-      alternativas: { A: '1', B: '2', C: '3', D: '4', E: '5' }, tema: null }] })
+      alternativas: { A: '1', B: '2', C: '3', D: '4', E: '5' }, tema: null,
+      visuales: { enunciado: [{ tipo: 'formula', texto: 'x+1' }] } }] })
     .mockResolvedValueOnce({}); // COMMIT
   await expect(repositorio.consultar('simulacro-sintetico', '4')).resolves.toMatchObject({
-    sedeId: '4', publicado: false, cursos: [{ id: 'algebra', nombre: 'Álgebra', preguntas: [{ enunciado: 'Ecuación sintética' }] }],
+    sedeId: '4', publicado: false, cursos: [{ id: 'algebra', nombre: 'Álgebra', preguntas: [{ enunciado: 'Ecuación sintética',
+      visuales: { enunciado: [{ tipo: 'formula', texto: 'x+1' }] } }] }],
   });
   expect(query.mock.calls[1][0]).toContain('c.sede_id = $2::integer');
   expect(query.mock.calls[2][0]).toContain("v.contenido->'alternativas'");
+  expect(query.mock.calls[2][0]).toContain("v.contenido->'visuales'");
   expect(query.mock.calls[2][0]).not.toMatch(/correcta|clave/i);
 });
 

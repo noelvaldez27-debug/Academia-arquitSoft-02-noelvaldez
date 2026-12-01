@@ -5,10 +5,24 @@ const alternativas = {
   additionalProperties: false,
   properties: { A: texto, B: texto, C: texto, D: texto, E: texto },
 };
+const elementoVisual = {
+  oneOf: [
+    { type: 'object', required: ['tipo', 'texto'], properties: { tipo: { type: 'string', enum: ['formula', 'diagrama-textual'] }, texto } },
+    { type: 'object', required: ['tipo', 'filas'], properties: { tipo: { type: 'string', enum: ['tabla'] }, filas: { type: 'array', maxItems: 30, items: { type: 'array', maxItems: 12, items: texto } } } },
+    { type: 'object', required: ['tipo', 'mime', 'datos', 'textoAlternativo'], properties: {
+      tipo: { type: 'string', enum: ['imagen', 'diagrama'] }, mime: { type: 'string', enum: ['image/png', 'image/jpeg'] },
+      datos: { type: 'string', format: 'byte', maxLength: 700000 }, textoAlternativo: { ...texto, maxLength: 240 },
+    } },
+  ],
+};
+const visuales = { type: 'object', properties: {
+  enunciado: { type: 'array', maxItems: 20, items: elementoVisual },
+  alternativas: { type: 'object', properties: Object.fromEntries(['A','B','C','D','E'].map(k => [k, { type: 'array', maxItems: 20, items: elementoVisual }])) },
+} };
 const contenidoPregunta = {
   type: 'object',
   required: ['enunciado', 'alternativas', 'correcta'],
-  properties: { enunciado: texto, alternativas, correcta: { ...texto, enum: alternativas.required },
+  properties: { enunciado: texto, alternativas, correcta: { ...texto, enum: alternativas.required }, visuales,
     temaId: { ...texto, nullable: true, description: 'Tema activo del mismo curso. El valor null retira la clasificación.' } },
 };
 

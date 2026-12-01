@@ -4,11 +4,12 @@ import { Boton, Campo, Estado } from '../../compartido/controles';
 import { descargar } from '../../compartido/descargar';
 import { Selector } from '../usuarios/gestion';
 import { banco, textoFallo, usarLectura, type Curso, type Pagina } from './lecturas';
+import { ElementosVisuales, type ElementoVisualPregunta, type VisualesPregunta } from './elementos-visuales';
 
 interface Simulacro { id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number; sedeId?: string }
 interface Sede { id: string; nombre: string }
 interface Propuesta { id: string; estado: 'PENDIENTE_VALIDACION' | 'VALIDADA' | 'RECHAZADA'; contenido: {
-  enunciado?: string; alternativas?: Record<string, string>; temaId?: string | null;
+  enunciado?: string; alternativas?: Record<string, string>; temaId?: string | null; visuales?: VisualesPregunta;
 } }
 interface Entrega {
   id: string; sedeId: string; cursoId: string; simulacroId: string; docenteId: string; mime: string;
@@ -121,16 +122,37 @@ export function GestionEntregas() {
 
   async function validar(propuesta: Propuesta, evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    const clave = String(new FormData(evento.currentTarget).get('correcta') ?? '');
-    const contenido = propuesta.contenido;
-    if (!/^[A-E]$/.test(clave) || !contenido.enunciado || !contenido.alternativas ||
-        !['A', 'B', 'C', 'D', 'E'].every(letra => contenido.alternativas?.[letra]?.trim())) {
+    const formulario = evento.currentTarget;
+    const datosFormulario = new FormData(formulario);
+    const clave = String(datosFormulario.get('correcta') ?? '');
+    const enunciado = String(datosFormulario.get('enunciado') ?? '').trim();
+    const alternativas = Object.fromEntries(['A', 'B', 'C', 'D', 'E'].map(letra =>
+      [letra, String(datosFormulario.get(`alternativa-${letra}`) ?? '').trim()]));
+    let visuales: VisualesPregunta;
+    try { visuales = JSON.parse(String(datosFormulario.get('visuales') ?? '{}')) as VisualesPregunta; }
+    catch { fallar('Corrige la estructura JSON de fórmulas, tablas o descripciones visuales.'); return; }
+    const entradaImagenes = formulario.elements.namedItem('imagenes') as HTMLInputElement | null;
+    const archivos = Array.from(entradaImagenes?.files ?? []).filter(archivo => archivo.size > 0);
+    const textoAlternativo = String(datosFormulario.get('textoAlternativo') ?? '').trim();
+    if (archivos.some(archivo => !['image/png', 'image/jpeg'].includes(archivo.type) || archivo.size > 512_000)) {
+      fallar('Las imágenes deben ser PNG o JPEG y no superar 512 KB cada una.'); return;
+    }
+    if (archivos.length && (!textoAlternativo || textoAlternativo.length > 240)) {
+      fallar('Describe brevemente las imágenes para que sean comprensibles y accesibles.'); return;
+    }
+    if (!/^[A-E]$/.test(clave) || !enunciado || !['A', 'B', 'C', 'D', 'E'].every(letra => alternativas[letra])) {
       fallar('Completa o corrige el enunciado, las cinco alternativas y la clave correcta antes de validar.');
       return;
     }
+    const imagenes: ElementoVisualPregunta[] = await Promise.all(archivos.map(async archivo => ({
+      tipo: 'imagen' as const, mime: archivo.type as 'image/png' | 'image/jpeg',
+      datos: bytesBase64(await leerArchivo(archivo)), textoAlternativo,
+    })));
+    visuales = { ...visuales, ...(imagenes.length && { enunciado: [...(visuales.enunciado ?? []), ...imagenes] }) };
+    if (JSON.stringify(visuales).length > 1_400_000) { fallar('El contenido visual supera el tamaño máximo permitido.'); return; }
     await operar(async () => {
       await solicitar(banco + `/entregas/${encodeURIComponent(entregaActiva)}/propuestas/${encodeURIComponent(propuesta.id)}/validar`, {
-        method: 'POST', datos: { ...contenido, correcta: clave },
+        method: 'POST', datos: { enunciado, alternativas, temaId: propuesta.contenido.temaId, correcta: clave, visuales },
       });
     }, 'Pregunta validada y agregada al banco de esta sede.');
   }
@@ -262,14 +284,39 @@ export function GestionEntregas() {
           onClick={() => void cargarOriginal(entregaActiva)}>Descargar documento original</Boton>
         {docente && detalle.datos.propuestas?.map(propuesta => <article key={propuesta.id}
           className="grid gap-3 border-t border-slate-200 pt-4">
-          <div><h4 className="font-semibold">Pregunta propuesta</h4><p>{propuesta.contenido.enunciado ?? 'Enunciado pendiente de completar'}</p></div>
-          <ol className="grid list-[upper-alpha] gap-1 pl-6">{['A', 'B', 'C', 'D', 'E'].map(letra =>
-            <li key={letra}>{propuesta.contenido.alternativas?.[letra] ?? 'Alternativa pendiente de completar'}</li>)}</ol>
+          <div><h4 className="font-semibold">Pregunta propuesta</h4><p>{propuesta.contenido.enunciado ?? 'Enunciado pendiente de completar'}</p>
+            <ElementosVisuales elementos={propuesta.contenido.visuales?.enunciado} /></div>
+          <ol className="grid list-[upper-alpha] gap-1 pl-6">{['A', 'B', 'C', 'D', 'E'].map(letra => <li key={letra}>
+            {propuesta.contenido.alternativas?.[letra] ?? 'Alternativa pendiente de completar'}
+            <ElementosVisuales elementos={propuesta.contenido.visuales?.alternativas?.[letra as 'A' | 'B' | 'C' | 'D' | 'E']} />
+          </li>)}</ol>
           {propuesta.estado === 'PENDIENTE_VALIDACION' && <div className="flex flex-wrap gap-3">
-            <form className="flex flex-wrap items-end gap-3" onSubmit={evento => void validar(propuesta, evento)}>
+            <form className="grid w-full max-w-3xl gap-3" onSubmit={evento => void validar(propuesta, evento)}>
+              <label className="grid gap-1 text-sm font-medium">Enunciado corregido
+                <textarea name="enunciado" defaultValue={propuesta.contenido.enunciado ?? ''} required rows={3}
+                  className="min-h-24 rounded-md border border-slate-300 p-3 text-base" />
+              </label>
+              {(['A', 'B', 'C', 'D', 'E'] as const).map(letra => <label key={letra} className="grid gap-1 text-sm font-medium">
+                Alternativa {letra}
+                <textarea name={`alternativa-${letra}`} defaultValue={propuesta.contenido.alternativas?.[letra] ?? ''} required rows={2}
+                  className="min-h-16 rounded-md border border-slate-300 p-3 text-base" />
+              </label>)}
+              <label className="grid gap-1 text-sm font-medium">Fórmulas, tablas o descripciones de diagramas (JSON)
+                <textarea name="visuales" defaultValue={JSON.stringify(propuesta.contenido.visuales ?? { enunciado: [] }, null, 2)} rows={5}
+                  aria-describedby={`ayuda-visuales-${propuesta.id}`} className="min-h-32 rounded-md border border-slate-300 p-3 font-mono text-sm" />
+              </label>
+              <p id={`ayuda-visuales-${propuesta.id}`} className="text-sm text-slate-600">
+                Tipos: formula y diagrama-textual con texto; tabla con filas de celdas. Adjunta imágenes/diagramas PNG o JPEG abajo.
+              </p>
+              <label className="grid gap-1 text-sm font-medium">Adjuntar imágenes o diagramas de esta pregunta
+                <input type="file" name="imagenes" accept="image/png,image/jpeg" multiple className="min-h-11 rounded-md border border-slate-300 p-2" />
+              </label>
+              <label className="grid gap-1 text-sm font-medium">Descripción accesible de las imágenes
+                <input name="textoAlternativo" maxLength={240} className="min-h-11 rounded-md border border-slate-300 px-3" />
+              </label>
               <Selector nombre="correcta" etiqueta="Clave correcta (la proporciona el docente)" requerido
                 vacio="Selecciona A–E" opciones={['A', 'B', 'C', 'D', 'E'].map(letra => ({ valor: letra, texto: letra }))} />
-              <Boton disabled={ocupado}>{ocupado ? 'Guardando…' : 'Validar pregunta'}</Boton>
+              <Boton className="w-fit" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Validar pregunta'}</Boton>
             </form>
             <Boton type="button" className="boton-secundario" disabled={ocupado} onClick={() => {
               if (!window.confirm('¿Rechazar esta propuesta? Se conservará su registro de revisión.')) return;
@@ -283,4 +330,23 @@ export function GestionEntregas() {
       <Boton type="button" className="boton-secundario w-fit" onClick={() => abrirEntrega('')}>Cerrar revisión</Boton>
     </section>}
   </section>;
+}
+
+function bytesBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let binario = '';
+  for (let indice = 0; indice < bytes.length; indice += 0x8000) {
+    binario += String.fromCharCode(...bytes.subarray(indice, indice + 0x8000));
+  }
+  return btoa(binario);
+}
+
+function leerArchivo(archivo: File): Promise<ArrayBuffer> {
+  return new Promise((resolver, rechazar) => {
+    const lector = new FileReader();
+    lector.onload = () => lector.result instanceof ArrayBuffer
+      ? resolver(lector.result) : rechazar(new Error('No se pudo leer la imagen.'));
+    lector.onerror = () => rechazar(new Error('No se pudo leer la imagen.'));
+    lector.readAsArrayBuffer(archivo);
+  });
 }

@@ -11,7 +11,8 @@ const origen: Reloj = {
     estado: 'ACTIVO', tiempoRestanteMs: 60000,
     preguntas: [
       { id: 'p1', enunciado: 'Enunciado sintético uno', alternativas: { A: 'Uno', B: 'Dos', C: 'Tres', D: 'Cuatro', E: 'Cinco' } },
-      { id: 'p2', enunciado: 'Enunciado sintético dos', alternativas: { A: 'Uno', B: 'Dos', C: 'Tres', D: 'Cuatro', E: 'Cinco' } },
+      { id: 'p2', enunciado: 'Enunciado sintético dos', alternativas: { A: 'Uno', B: 'Dos', C: 'Tres', D: 'Cuatro', E: 'Cinco' },
+        visuales: { enunciado: [{ tipo: 'formula', texto: 'x² + y² = z²' }], alternativas: { B: [{ tipo: 'tabla', filas: [['Columna', 'Valor']] }] } } },
     ],
     respuestas: [],
   },
@@ -29,6 +30,8 @@ it('navega a una pregunta pendiente y permite cambiar o quitar la marca', () => 
   fireEvent.click(screen.getByRole('button', { name: 'Quitar respuesta' }));
   expect(marcar.mock.calls).toEqual([[2, 'C'], [2, null]]);
   expect(screen.getByRole('button', { name: 'Pregunta siguiente' })).toBeDisabled();
+  expect(screen.getByText('x² + y² = z²')).toBeVisible();
+  expect(screen.getByText('Columna')).toBeVisible();
 });
 
 it('ofrece la transición a resultados al confirmar el cierre', () => {

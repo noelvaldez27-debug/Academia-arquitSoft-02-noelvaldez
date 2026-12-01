@@ -11,13 +11,13 @@
 | --- | --- | --- |
 | 0 | Base del proyecto (Dockerfile, docker-compose, .env.example, CI con Jest) | terminado |
 | 1 | Gestión de Usuarios | tasks59–62 completadas; CA-U31/U32 integrada en `evalua_net_test`. |
-| 2 | Banco de Preguntas | tasks19–27 completadas; task28 PDF parcial, falta soporte de contenido visual e integración PostgreSQL agrupada en task29. Migraciones 029–032 no aplicadas a la base operativa. |
+| 2 | Banco de Preguntas | tasks19–28 implementadas; task29 mantiene integración PostgreSQL aislada de migraciones 029–033 y Playwright. Migración 033 no aplicada a la base operativa. |
 | 3 | Rendición de Examen | base terminada; adenda task12 implementada. |
 | 4 | Procesamiento de Resultados | base terminada; adenda task10 implementada. |
 | 5 | Ranking y Reportes | base y adenda task11 implementadas. |
 | 6 | Analítica del Estudiante | base y adendas task10 implementadas; AC06 humano pendiente. |
 | - | Validación de carga k6 | 3 VU conformes, 50 VU con incumplimiento; tarea 8 abierta |
-| - | Aplicación web (`frontend/`, React + Tailwind) | F1.12/F2.5 implementadas; F5.4 parcial con descarga del cuadernillo. Playwright focalizado de Banco y AC06 humano pendientes. |
+| - | Aplicación web (`frontend/`, React + Tailwind) | F1.12/F2.5 implementadas; F5.4 parcial con revisión visual de preguntas, rendición visual y descarga del cuadernillo; resultados/ranking y Playwright focalizado pendientes. AC06 humano pendiente. |
 
 ## Decisiones ya tomadas (no reabrir sin avisar al usuario)
 - Nadie se registra solo: las cuentas las crea siempre un administrador (RC09)
@@ -554,4 +554,8 @@ Se incorporó el puerto GeneradorCuadernillo, la consulta transaccional del alca
 
 Evidencias reales: Jest de aplicación/repositorio/PDFKit 8/8 en 3 suites; contrato HTTP/OpenAPI 2/2; frontend de entregas y descarga 2/2; builds backend y frontend aprobados. No se hizo integración PostgreSQL real, Playwright, prueba manual ni aplicación de migraciones. La instalación de PDFKit reportó 21 vulnerabilidades en el árbol resultante y avisos de paquetes deprecados; no se ejecutó npm audit fix.
 
-Task28 permanece abierta: el modelo versiones_pregunta_banco.contenido no almacena adjuntos/referencias visuales por pregunta y el original puede contener claves o soluciones. No es seguro anexar el documento fuente entero al cuadernillo. La representación de imágenes/formato visual requiere ampliar el flujo de extracción/revisión y se documenta como brecha, no como funcionalidad aprobada. Task29 conserva pendientes la integración PostgreSQL aislada, regresión/E2E focalizadas y registro de migraciones no aplicadas.
+La nota previa queda conservada como evidencia del estado parcial antes de la nueva autorización; Banco 28 se implementó después. La solución usa `contenido.visuales` dentro de la versión JSON inmutable: bloques de fórmula/diagrama textual, tabla, PNG/JPEG con alt. El docente puede corregir la propuesta y adjuntar imagen durante la misma revisión; no hay registro manual independiente. Migración 033 verifica el tipo de la propiedad y conserva filas legadas; no se aplicó. La selección/snapshot consulta la versión exacta validada de la sede. La UI virtual y el PDF consumen su contenido sin clave, soluciones ni documento original. Metadatos de imagen se eliminan antes de persistir.
+
+Evidencia actual: backend focalizado 23/23 en seis suites; frontend 4/4 en dos suites; contrato HTTP/OpenAPI 2/2; compilaciones backend y frontend aprobadas. Se agregó integración `contenido-visual-pregunta.integration.test.ts`, pendiente de ejecutar contra `evalua_net_test` como parte de task29. Playwright de navegador no ejecutado. Ninguna migración se aplicó a la base operativa. Task28 está implementada; task29 conserva integración PostgreSQL y E2E. F5.4 sigue parcial por resultados/ranking y E2E; AC03/AC06 pendientes.
+
+Revalidación de esta sesión: backend 14/14 en 5 suites y frontend 4/4 en 2 suites; builds backend y frontend aprobados; `git diff --check` aprobado. La primera corrida encontró una aserción SQL desfasada y un fixture de archivo entre contextos Node/JSDOM; se corrigieron las expectativas/lectura del input y la segunda ejecución focalizada pasó. La integración 033 corrió sin URL de prueba y quedó omitida (1 suite/1 prueba skipped), no aprobada; se requiere `USUARIOS_TEST_DATABASE_URL` apuntando exclusivamente a `evalua_net_test`. Contrato HTTP/OpenAPI 2/2 corresponde a la ejecución focalizada previa y no se repitió. Playwright sigue pendiente.

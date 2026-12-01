@@ -1,7 +1,10 @@
+import { VisualesPregunta } from './pregunta';
+
 export interface PreguntaCuadernillo {
   enunciado: string;
   alternativas: Record<'A' | 'B' | 'C' | 'D' | 'E', string>;
   tema?: string | null;
+  visuales?: VisualesPregunta;
 }
 
 export interface CursoCuadernillo {

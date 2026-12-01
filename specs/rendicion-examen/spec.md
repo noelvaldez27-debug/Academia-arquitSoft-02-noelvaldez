@@ -59,3 +59,11 @@ La hora de inicio y fin pertenece al simulacro/sede y la autoridad temporal es e
 ### Estado vigente de RF43 · análisis actualizado
 
 Se aprueba que cada simulacro pertenece a una sede y tiene ventanas controladas por servidor; solo estudiantes de la sede son elegibles. AS configura cantidades por curso y la publicación requiere que cada pregunta solicitada esté completa y validada. El ingreso tardío solo dispone del tiempo restante hasta la hora programada de finalización. Intento único, persistencia/idempotencia, recuperación, cierre, versión congelada y claves protegidas permanecen; modalidades virtual e impresa se conservan. En el diseño técnico se verifica duración frente a ventana. Los detalles de reemplazos/preguntas sobrantes se definen en Banco.
+
+### Adenda CA-RE02 · contenido visual de la versión congelada
+
+La rendición virtual consume los elementos visuales asociados a las preguntas incluidas en el snapshot del simulacro. La selección se congela únicamente desde las versiones exactas validadas de la sede configurada; el payload visible puede contener enunciado, alternativas y representación visual, pero no clave, solución ni documento original. La clave continúa disponible solo por el contrato interno de calificación. Se conserva intento único, orden, duración y sincronización.
+
+### Adenda CA-RE02 · contenido visual de la versión congelada
+
+La rendición virtual consume los elementos visuales asociados a las preguntas incluidas en el snapshot del simulacro. La selección se congela únicamente desde las versiones exactas validadas de la sede configurada; el payload visible puede contener enunciado, alternativas y representación visual, pero no clave, solución ni documento original. La clave continúa disponible solo por el contrato interno de calificación. Se conserva intento único, orden, duración y sincronización.

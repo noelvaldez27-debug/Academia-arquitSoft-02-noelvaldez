@@ -23,12 +23,16 @@ it('serializa la congelación del simulacro con la selección de preguntas', asy
     .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [{
       id: 's', nombre: 'Simulacro sintético', duracionMinutos: 30,
-      preguntas: [{ id: 'p', cursoId: 'algebra', enunciado: 'Pregunta sintética', alternativas: { A: 'a', B: 'b', C: 'c', D: 'd', E: 'e' }, correcta: 'A' }],
+      preguntas: [{ id: 'p', cursoId: 'algebra', enunciado: 'Pregunta sintética', alternativas: { A: 'a', B: 'b', C: 'c', D: 'd', E: 'e' },
+        visuales: { enunciado: [{ tipo: 'formula', texto: 'x+1' }] }, correcta: 'A' }],
     }] });
   const consulta = new PostgresVersionSimulacro({ query });
   await expect(consulta.congelar('s')).resolves.toMatchObject({
-    id: 's', nombre: 'Simulacro sintético', preguntas: [{ id: 'p', cursoId: 'algebra' }],
+    id: 's', nombre: 'Simulacro sintético', preguntas: [{ id: 'p', cursoId: 'algebra', visuales: { enunciado: [{ tipo: 'formula', texto: 'x+1' }] } }],
   });
   expect(query.mock.calls[0][0]).toContain('FOR UPDATE');
   expect(query.mock.calls[0][1]).toEqual(['s']);
+  expect(query.mock.calls[2][0]).toContain("v.estado = 'VALIDADA'");
+  expect(query.mock.calls[2][0]).toContain('seleccion_preguntas_simulacro');
+  expect(query.mock.calls[2][0]).toContain("'visuales', v.contenido->'visuales'");
 });

@@ -48,6 +48,7 @@ beforeEach(() => {
       docenteId: 'actor-sintetico', mime: 'application/pdf', estado: 'PENDIENTE_REVISION', motivoError: null,
       propuestas: [{ id: 'propuesta-sintetica', estado: 'PENDIENTE_VALIDACION', contenido: {
         enunciado: '¿Cuánto es 2 + 2?', alternativas: { A: '3', B: '4', C: '5', D: '6', E: '7' },
+        visuales: { enunciado: [{ tipo: 'formula', texto: 'x² + y² = z²' }] },
       } }],
     };
     return undefined;
@@ -74,12 +75,30 @@ it('docente envía un documento y aporta explícitamente la clave al validar una
     method: 'POST', datos: expect.any(FormData), headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }),
   })));
   await screen.findByText('Pregunta propuesta');
+  expect(screen.getByText('x² + y² = z²')).toBeVisible();
+  const campoVisual = screen.getByLabelText('Fórmulas, tablas o descripciones de diagramas (JSON)');
+  await user.clear(campoVisual);
+  fireEvent.change(campoVisual, { target: { value: '{"enunciado":[{"tipo":"tabla","filas":[["Dato","Valor"]]}]}' } });
+  const imagen = new window.File([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/wioAAAAASUVORK5CYII=', 'base64')],
+    'archivo-privado-sintetico.png', { type: 'image/png' });
+  const entradaImagen = screen.getByLabelText('Adjuntar imágenes o diagramas de esta pregunta') as HTMLInputElement;
+  await user.upload(entradaImagen, imagen);
+  expect(entradaImagen.files).toHaveLength(1);
+  expect(new window.FormData(entradaImagen.form!).getAll('imagenes')).toHaveLength(1);
+  await user.type(screen.getByLabelText('Descripción accesible de las imágenes'), 'Gráfico sintético de la pregunta');
   await user.selectOptions(screen.getByLabelText('Clave correcta (la proporciona el docente)'), 'B');
   await user.click(screen.getByRole('button', { name: 'Validar pregunta' }));
-  await waitFor(() => expect(solicitar).toHaveBeenCalledWith(
-    '/api/banco-preguntas/entregas/entrega-sintetica/propuestas/propuesta-sintetica/validar',
-    { method: 'POST', datos: expect.objectContaining({ correcta: 'B', enunciado: '¿Cuánto es 2 + 2?' }) },
-  ));
+  await waitFor(() => {
+    const llamada = solicitar.mock.calls.find(([ruta]) => ruta ===
+      '/api/banco-preguntas/entregas/entrega-sintetica/propuestas/propuesta-sintetica/validar');
+    expect(llamada).toBeDefined();
+    expect(llamada?.[1]).toEqual(expect.objectContaining({ method: 'POST', datos: expect.objectContaining({
+      correcta: 'B', enunciado: '¿Cuánto es 2 + 2?',
+      visuales: { enunciado: [{ tipo: 'tabla', filas: [['Dato', 'Valor']] },
+        { tipo: 'imagen', mime: 'image/png', datos: expect.any(String),
+          textoAlternativo: 'Gráfico sintético de la pregunta' }] },
+    }) }));
+  });
 });
 
 it('administrador de sede configura el cupo, selecciona exactamente una candidata y publica', async () => {

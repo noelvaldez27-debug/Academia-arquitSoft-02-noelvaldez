@@ -70,17 +70,20 @@ export class PostgresVersionSimulacro {
       const { rows } = await this.bd.query<Version>(
         `INSERT INTO versiones_simulacro (id, nombre, duracion_minutos, preguntas)
          SELECT c.id, c.nombre, c.duracion_minutos,
-           jsonb_agg(jsonb_build_object('id', p.id, 'cursoId', p.curso_id,
-             'enunciado', p.contenido->'enunciado', 'alternativas', p.contenido->'alternativas',
-             'correcta', p.contenido->'correcta',
+           jsonb_agg(jsonb_build_object('id', v.pregunta_id, 'cursoId', s.curso_id,
+             'enunciado', v.contenido->'enunciado', 'alternativas', v.contenido->'alternativas',
+             'visuales', v.contenido->'visuales', 'correcta', v.contenido->'correcta',
              'tema', CASE WHEN t.id IS NOT NULL THEN jsonb_build_object('id', t.id, 'nombre', t.nombre) END
            ) ORDER BY q.orden)
          FROM configuraciones_simulacro c
          CROSS JOIN LATERAL jsonb_array_elements_text(c.preguntas) WITH ORDINALITY q(id, orden)
-         LEFT JOIN preguntas_banco p ON p.id = q.id AND p.habilitada
-         LEFT JOIN temas_banco t ON t.id = p.contenido->>'temaId' AND t.curso_id = p.curso_id
-         WHERE c.id = $1 GROUP BY c.id
-         HAVING count(*) = count(p.id)
+         JOIN seleccion_preguntas_simulacro s ON s.simulacro_id = c.id AND s.pregunta_id = q.id AND s.sede_id = c.sede_id
+         JOIN preguntas_banco p ON p.id = s.pregunta_id AND p.sede_id = s.sede_id AND p.curso_id = s.curso_id AND p.habilitada
+         JOIN versiones_pregunta_banco v ON v.pregunta_id = s.pregunta_id AND v.numero_version = s.numero_version
+              AND v.sede_id = s.sede_id AND v.estado = 'VALIDADA'
+         LEFT JOIN temas_banco t ON t.id = v.contenido->>'temaId' AND t.curso_id = s.curso_id
+         WHERE c.id = $1 AND c.sede_id IS NOT NULL GROUP BY c.id
+         HAVING count(*) = jsonb_array_length(c.preguntas)
          ON CONFLICT (id) DO NOTHING
          RETURNING id, nombre, duracion_minutos AS "duracionMinutos", preguntas`, [id],
       );
@@ -93,7 +96,9 @@ export class PostgresVersionSimulacro {
     }
     return {
       id: version.id, nombre: version.nombre, duracionMinutos: version.duracionMinutos,
-      preguntas: version.preguntas.map(({ id, cursoId, enunciado, alternativas }) => ({ id, cursoId, enunciado, alternativas })),
+      preguntas: version.preguntas.map(({ id, cursoId, enunciado, alternativas, visuales }) => ({
+        id, cursoId, enunciado, alternativas, ...(visuales && { visuales }),
+      })),
     };
   }
 

@@ -1,5 +1,5 @@
 import { ErrorBancoPreguntas } from '../dominio/errores';
-import { ClaveAlternativa, ConfiguracionSimulacro } from '../dominio/pregunta';
+import { ClaveAlternativa, ConfiguracionSimulacro, VisualesPregunta } from '../dominio/pregunta';
 import { PreguntaRepository } from '../dominio/pregunta-repository';
 import { ActorBanco } from './actor-banco';
 import { requerirGeneral } from './gestionar-preguntas.use-case';
@@ -8,7 +8,7 @@ export interface SimulacroParaRendicion {
   id: string;
   nombre: string;
   duracionMinutos: number;
-  preguntas: { id: string; cursoId: string; enunciado: string; alternativas: Record<ClaveAlternativa, string> }[];
+  preguntas: { id: string; cursoId: string; enunciado: string; alternativas: Record<ClaveAlternativa, string>; visuales?: VisualesPregunta }[];
 }
 
 export interface ConsultaSimulacros {
@@ -47,8 +47,8 @@ export class GestionarSimulacrosUseCase implements ConsultaSimulacros, ConsultaC
     const preguntas = await this.preguntasDisponibles(configuracion);
     return {
       id, nombre: configuracion.nombre, duracionMinutos: configuracion.duracionMinutos,
-      preguntas: preguntas.map(({ id: preguntaId, cursoId, enunciado, alternativas }) => ({
-        id: preguntaId, cursoId, enunciado, alternativas,
+      preguntas: preguntas.map(({ id: preguntaId, cursoId, enunciado, alternativas, visuales }) => ({
+        id: preguntaId, cursoId, enunciado, alternativas, ...(visuales && { visuales }),
       })),
     };
   }

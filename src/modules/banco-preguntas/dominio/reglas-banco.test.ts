@@ -15,6 +15,20 @@ describe('Reglas de Banco de Preguntas', () => {
       .toThrow('cinco alternativas');
   });
 
+  test('CA-BP11 conserva fórmulas, tablas e imágenes únicamente en contenido sometido a revisión', () => {
+    const visuales = { enunciado: [
+      { tipo: 'formula' as const, texto: 'x² + y² = z²' },
+      { tipo: 'tabla' as const, filas: [['Dato', 'Valor'], ['x', '2']] },
+      { tipo: 'imagen' as const, mime: 'image/png' as const,
+        datos: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/wioAAAAASUVORK5CYII=',
+        textoAlternativo: 'Diagrama sintético' },
+    ], alternativas: { B: [{ tipo: 'diagrama-textual' as const, texto: 'Triángulo con vértice A' }] } };
+    expect(validarContenidoPregunta({ ...contenido, visuales })).toMatchObject({ visuales });
+    expect(() => validarContenidoPregunta({ ...contenido, visuales: { enunciado: [
+      { tipo: 'imagen', mime: 'image/svg+xml', datos: 'PHN2Zz4=', textoAlternativo: 'SVG no permitido' },
+    ] } as never })).toThrow('PNG o JPEG');
+  });
+
   test('CA-BP05 vuelve a exigir validación tras corregir una propuesta aprobada', () => {
     const aprobada = resolverPropuesta({ ...contenido, id: 'p1', separataId: 's1', estado: 'PROPUESTA' }, 'APROBADA');
     expect(corregirPropuesta(aprobada, { ...contenido, correcta: 'B' })).toMatchObject({

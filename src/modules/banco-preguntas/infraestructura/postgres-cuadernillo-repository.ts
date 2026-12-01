@@ -7,7 +7,8 @@ interface Configuracion {
   nombre: string;
   sedeId: string;
   publicado: boolean;
-  snapshot: { id: string; cursoId: string; enunciado: string; alternativas: PreguntaCuadernillo['alternativas']; tema?: { nombre: string } | null }[] | null;
+  snapshot: { id: string; cursoId: string; enunciado: string; alternativas: PreguntaCuadernillo['alternativas'];
+    visuales?: PreguntaCuadernillo['visuales']; tema?: { nombre: string } | null }[] | null;
 }
 
 interface PreguntaFila {
@@ -16,6 +17,7 @@ interface PreguntaFila {
   enunciado: string;
   alternativas: PreguntaCuadernillo['alternativas'];
   tema: string | null;
+  visuales?: PreguntaCuadernillo['visuales'];
 }
 
 export class PostgresCuadernilloRepository implements RepositorioCuadernillo {
@@ -51,7 +53,8 @@ export class PostgresCuadernilloRepository implements RepositorioCuadernillo {
     const { rows } = await tx.query<PreguntaFila>(
       `SELECT s.curso_id AS "cursoId", oficial.nombre AS "cursoNombre",
               v.contenido->>'enunciado' AS enunciado,
-              v.contenido->'alternativas' AS alternativas, t.nombre AS tema
+              v.contenido->'alternativas' AS alternativas, t.nombre AS tema,
+              v.contenido->'visuales' AS visuales
          FROM seleccion_preguntas_simulacro s
          JOIN preguntas_banco p ON p.id = s.pregunta_id AND p.sede_id = s.sede_id AND p.curso_id = s.curso_id
          JOIN versiones_pregunta_banco v ON v.pregunta_id = s.pregunta_id
@@ -76,7 +79,7 @@ export class PostgresCuadernilloRepository implements RepositorioCuadernillo {
     return preguntas.flatMap(pregunta => {
       const cursoNombre = nombres.get(pregunta.cursoId);
       return cursoNombre ? [{ cursoId: pregunta.cursoId, cursoNombre, enunciado: pregunta.enunciado,
-        alternativas: pregunta.alternativas, tema: pregunta.tema?.nombre ?? null }] : [];
+        alternativas: pregunta.alternativas, tema: pregunta.tema?.nombre ?? null, visuales: pregunta.visuales }] : [];
     }).sort((a, b) => catalogo.find(c => c.id === a.cursoId)!.orden - catalogo.find(c => c.id === b.cursoId)!.orden);
   }
 }
@@ -93,6 +96,7 @@ function agrupar(filas: PreguntaFila[]): CursoCuadernillo[] {
       enunciado: fila.enunciado,
       alternativas: fila.alternativas,
       tema: fila.tema,
+      ...(fila.visuales && { visuales: fila.visuales }),
     });
   }
   return [...cursos.values()];

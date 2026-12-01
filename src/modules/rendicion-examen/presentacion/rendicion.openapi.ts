@@ -2,10 +2,22 @@ const cadena = { type: 'string' };
 const fecha = { ...cadena, format: 'date-time' };
 const entero = { type: 'integer' };
 const alternativa = { ...cadena, enum: ['A', 'B', 'C', 'D', 'E', null], nullable: true };
+const elementoVisual = { oneOf: [
+  { type: 'object', required: ['tipo', 'texto'], properties: { tipo: { type: 'string', enum: ['formula', 'diagrama-textual'] }, texto: cadena } },
+  { type: 'object', required: ['tipo', 'filas'], properties: { tipo: { type: 'string', enum: ['tabla'] }, filas: { type: 'array', items: { type: 'array', items: cadena } } } },
+  { type: 'object', required: ['tipo', 'mime', 'datos', 'textoAlternativo'], properties: {
+    tipo: { type: 'string', enum: ['imagen', 'diagrama'] }, mime: { type: 'string', enum: ['image/png', 'image/jpeg'] },
+    datos: { ...cadena, format: 'byte' }, textoAlternativo: cadena,
+  } },
+] };
+const visuales = { type: 'object', description: 'Solo contenido de versiones validadas; sin claves ni documento original.', properties: {
+  enunciado: { type: 'array', items: elementoVisual }, alternativas: { type: 'object', additionalProperties: { type: 'array', items: elementoVisual } },
+} };
 const respuesta = objeto({ numero: { ...entero, minimum: 1 }, alternativa, revision: { ...entero, minimum: 1 } });
 const pregunta = objeto({
   id: cadena, cursoId: cadena, enunciado: cadena,
   alternativas: objeto({ A: cadena, B: cadena, C: cadena, D: cadena, E: cadena }),
+  visuales: { ...visuales, nullable: true },
 });
 const examen = objeto({
   id: cadena, simulacroId: cadena, inicio: fecha, vence: fecha,

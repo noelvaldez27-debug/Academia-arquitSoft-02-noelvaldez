@@ -9,6 +9,7 @@ import {
 } from '../dominio/version-pregunta';
 import { ContenidoPregunta, validarContenidoPregunta } from '../dominio/pregunta';
 import { transaccionBanco } from './transaccion-banco';
+import { sanitizarVisuales } from './sanitizar-imagen';
 
 type Base = Pick<Pool, 'query' | 'connect'>;
 
@@ -156,6 +157,8 @@ export class PostgresEntregaPreguntasRepository implements EntregaPreguntasRepos
   async validarPropuesta(entregaId: string, propuestaId: string, docenteId: string,
     contenido: ContenidoPregunta, preguntaId: string): Promise<void> {
     const normalizado = validarContenidoPregunta(contenido);
+    const contenidoValidado = { ...normalizado,
+      ...(normalizado.visuales && { visuales: sanitizarVisuales(normalizado.visuales) }) };
     await transaccionBanco(this.bd as Pool, async tx => {
       const { rows: entrega } = await tx.query<{ sedeId: string; cursoId: string; docenteId: string; simulacroId: string; estado: string }>(
         `SELECT sede_id::text AS "sedeId", curso_id AS "cursoId", docente_id AS "docenteId",
@@ -176,13 +179,13 @@ export class PostgresEntregaPreguntasRepository implements EntregaPreguntasRepos
       await tx.query(
         `INSERT INTO preguntas_banco (id, curso_id, contenido, habilitada, sede_id, version_actual)
          VALUES ($1,$2,$3,true,$4,1)`,
-        [preguntaId, entrega[0].cursoId, JSON.stringify(normalizado), Number(entrega[0].sedeId)],
+        [preguntaId, entrega[0].cursoId, JSON.stringify(contenidoValidado), Number(entrega[0].sedeId)],
       );
       await tx.query(
         `INSERT INTO versiones_pregunta_banco
           (pregunta_id, numero_version, sede_id, contenido, estado, autor_docente_id, validada_por, validada_en)
          VALUES ($1,1,$2,$3,'VALIDADA',$4,$4,CURRENT_TIMESTAMP)`,
-        [preguntaId, Number(entrega[0].sedeId), JSON.stringify(normalizado), docenteId],
+        [preguntaId, Number(entrega[0].sedeId), JSON.stringify(contenidoValidado), docenteId],
       );
       await tx.query("UPDATE propuestas_entrega_preguntas SET estado = 'VALIDADA' WHERE id = $1", [propuestaId]);
       await this.actualizarEstadoEntrega(tx, entregaId);
@@ -476,5 +479,6 @@ function contenidoDe(pregunta: VersionPregunta): ContenidoPregunta {
   return {
     enunciado: pregunta.enunciado, alternativas: pregunta.alternativas, correcta: pregunta.correcta,
     ...(pregunta.temaId !== undefined && { temaId: pregunta.temaId }),
+    ...(pregunta.visuales && { visuales: sanitizarVisuales(pregunta.visuales) }),
   };
 }

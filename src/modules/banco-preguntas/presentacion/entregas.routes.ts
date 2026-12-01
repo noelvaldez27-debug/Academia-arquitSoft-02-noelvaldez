@@ -61,6 +61,7 @@ export function crearRutasEntregas(
       alternativas: body.alternativas,
       correcta: body.correcta,
       temaId: body.temaId,
+      visuales: body.visuales,
     });
   }, 201));
   router.post('/entregas/:id/propuestas/:propuestaId/rechazar', responder(req =>
@@ -69,6 +70,7 @@ export function crearRutasEntregas(
     const body = req.body ?? {};
     return gestionar.crearVersion(actorBanco(req), parametro(req, 'id'), {
       enunciado: body.enunciado, alternativas: body.alternativas, correcta: body.correcta, temaId: body.temaId,
+      visuales: body.visuales,
     });
   }, 201));
   router.post('/preguntas/:id/versiones/:numero/validar', responder(req => {

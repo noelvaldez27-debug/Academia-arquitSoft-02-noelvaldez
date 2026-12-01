@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Boton, Estado } from '../../compartido/controles';
 import { alternativas, formatoTiempo, restante, type Alternativa, type Modo, type Reloj } from './contratos';
+import { ElementosVisuales, VisualesAlternativas } from '../banco-preguntas/elementos-visuales';
 
 export interface MarcaVisible { numero: number; alternativa: Alternativa | null; pendiente?: boolean }
 
@@ -57,13 +58,16 @@ export function VistaIntento({ origen, modo, marcas, bloqueado = true, marcar, a
     </nav>
     {pregunta && <div className="grid gap-5 rounded-xl border border-slate-200 bg-white p-5">
       <h2 id="enunciado-rendicion" tabIndex={-1} className="text-lg font-bold">Pregunta {numero} de {total}</h2>
-      {modo === 'virtual' && <p className="whitespace-pre-wrap">{pregunta.enunciado}</p>}
+      {modo === 'virtual' && <><p className="whitespace-pre-wrap">{pregunta.enunciado}</p>
+        <ElementosVisuales elementos={pregunta.visuales?.enunciado} /></>}
       <fieldset disabled={bloqueado || tiempo <= 0} className="grid gap-3">
         <legend className="mb-2 font-semibold">Elige una alternativa</legend>
-        {alternativas.map(letra => <label key={letra} className="flex items-center gap-3 rounded-lg border border-slate-300 px-3 py-3">
-          <input type="radio" name="respuesta" checked={marca?.alternativa === letra} onChange={() => marcar?.(numero, letra)} />
-          <span>{letra}{modo === 'virtual' ? ' · ' + pregunta.alternativas[letra] : ''}</span>
-        </label>)}
+        {alternativas.map(letra => <div key={letra} className="flex items-start gap-3 rounded-lg border border-slate-300 px-3 py-3">
+          <input id={`respuesta-${letra}`} type="radio" name="respuesta" checked={marca?.alternativa === letra}
+            onChange={() => marcar?.(numero, letra)} />
+          <div><label htmlFor={`respuesta-${letra}`} className="cursor-pointer">{letra}{modo === 'virtual' ? ' · ' + pregunta.alternativas[letra] : ''}</label>
+            {modo === 'virtual' && <VisualesAlternativas visuales={pregunta.visuales} letra={letra} />}</div>
+        </div>)}
         <Boton type="button" className="boton-secundario w-fit" disabled={!marca?.alternativa}
           onClick={() => marcar?.(numero, null)}>Quitar respuesta</Boton>
       </fieldset>

@@ -1,12 +1,14 @@
 import { ErrorRendicion } from './error-rendicion';
 import { EstadoExamen } from './estado-examen';
 import { Alternativa } from './respuesta';
+import { VisualesPregunta } from '../../../compartido/dominio/elementos-visuales';
 
 export interface PreguntaVisible {
   id: string;
   cursoId: string;
   enunciado: string;
   alternativas: Record<Alternativa, string>;
+  visuales?: VisualesPregunta;
 }
 
 export interface SimulacroVisible {
