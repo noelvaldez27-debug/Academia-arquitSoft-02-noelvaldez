@@ -97,9 +97,15 @@ export class BancoPreguntasModule {
       return Boolean(alcance?.activo && alcance.cursoPrincipalId === cursoId &&
         vinculos.some(vinculo => vinculo.id === sedeId && vinculo.tipoAsignacion === 'TITULAR_TEORIA'));
     };
+    const sedesTitulares = async (docenteId: string) =>
+      (await consultaUsuarios.listarSedesActivasDocente(docenteId))
+        .filter(vinculo => vinculo.tipoAsignacion === 'TITULAR_TEORIA')
+        .map(({ id, nombre }) => ({ id, nombre }));
+    const cursoPrincipal = async (docenteId: string) =>
+      (await consultaUsuarios.consultarAlcanceDocente(docenteId))?.cursoPrincipalId ?? null;
     this.rutas.use(crearRutasEntregas(
       new SubirEntregaPreguntasUseCase(consultaUsuarios, entregas, almacen, randomUUID, maxBytes),
-      new GestionarEntregasPreguntasUseCase(entregas, randomUUID, titularVigente), maxBytes, auth,
+      new GestionarEntregasPreguntasUseCase(entregas, randomUUID, titularVigente, sedesTitulares, cursoPrincipal), maxBytes, auth, almacen,
     ));
   }
 

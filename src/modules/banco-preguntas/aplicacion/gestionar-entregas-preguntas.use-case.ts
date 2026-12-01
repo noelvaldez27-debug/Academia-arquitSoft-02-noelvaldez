@@ -7,14 +7,30 @@ import { ActorBanco } from './actor-banco';
 type RepositorioEntregas = Pick<EntregaPreguntasRepository,
   'buscar' | 'listar' | 'consultarPropuestas' | 'validarPropuesta' | 'rechazarPropuesta' |
   'configurarCantidad' | 'prepararSeleccion' | 'sedeSimulacro' | 'listarCandidatas' |
-  'guardarSeleccionCurso' | 'publicar' | 'versionActualPregunta' | 'guardarVersionNueva' | 'validarVersion'>;
+  'guardarSeleccionCurso' | 'publicar' | 'versionActualPregunta' | 'guardarVersionNueva' | 'validarVersion' |
+  'simulacrosDisponibles'>;
 
 export class GestionarEntregasPreguntasUseCase {
   constructor(
     private readonly repositorio: RepositorioEntregas,
     private readonly generarId: () => string,
     private readonly titularVigente: (docenteId: string, sedeId: string, cursoId: string) => Promise<boolean> = async () => false,
+    private readonly sedesTitulares: (docenteId: string) => Promise<{ id: string; nombre: string }[]> = async () => [],
+    private readonly cursoPrincipal: (docenteId: string) => Promise<string | null> = async () => null,
   ) {}
+
+  async sedesDocente(actor: ActorBanco) {
+    if (actor.permiso !== 'docente') throw new ErrorBancoPreguntas('acceso', 'Solo docentes pueden consultar sus sedes titulares.');
+    return this.sedesTitulares(actor.id);
+  }
+
+  async simulacrosDocente(actor: ActorBanco, sedeId: string) {
+    const cursoId = actor.permiso === 'docente' ? await this.cursoPrincipal(actor.id) : null;
+    if (!cursoId || !/^\d+$/.test(sedeId) || !await this.titularVigente(actor.id, sedeId, cursoId)) {
+      throw new ErrorBancoPreguntas('acceso', 'No tienes una asignación titular vigente para esa sede.');
+    }
+    return this.repositorio.simulacrosDisponibles(sedeId, cursoId);
+  }
 
   async listar(actor: ActorBanco, simulacroId: string, sedeSolicitada?: string) {
     if (actor.permiso !== 'docente' && actor.permiso !== 'sede' && actor.permiso !== 'general') {
@@ -23,12 +39,17 @@ export class GestionarEntregasPreguntasUseCase {
     const sedeIds = actor.permiso === 'docente' ? null : this.sedesAdministrador(actor, sedeSolicitada, false);
     const docenteId = actor.permiso === 'docente' ? actor.id : undefined;
     const entregas = await this.repositorio.listar(sedeIds, simulacroId, docenteId);
-    return Promise.all(entregas.map(entrega => this.detalleVisible(actor, entrega)));
+    return { datos: await Promise.all(entregas.map(entrega => this.detalleVisible(actor, entrega))), pagina: 1, hayMas: false };
   }
 
   async consultar(actor: ActorBanco, id: string) {
     const entrega = await this.obtenerAutorizada(actor, id);
     return this.detalleVisible(actor, entrega);
+  }
+
+  async archivoOriginal(actor: ActorBanco, id: string) {
+    const entrega = await this.obtenerAutorizada(actor, id);
+    return { rutaAlmacenada: entrega.archivo, mime: entrega.mime };
   }
 
   async validar(actor: ActorBanco, entregaId: string, propuestaId: string, contenido: ContenidoPregunta) {

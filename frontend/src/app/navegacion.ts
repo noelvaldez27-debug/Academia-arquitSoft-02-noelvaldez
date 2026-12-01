@@ -33,7 +33,7 @@ const { cargas, sedes, ciclos, usuarios, docentes, estudiantes, banco, separatas
 
 export const navegacion: Record<Perfil, readonly Destino[]> = {
   general: [usuarios, docentes, cargas, sedes, ciclos, banco, separatas, simulacros, reportes, analitica],
-  sede: [estudiantes, docentes, cargas, ciclos, reportes, analitica],
-  docente: [separatas, desempeno],
+  sede: [estudiantes, docentes, cargas, sedes, ciclos, banco, reportes, analitica],
+  docente: [banco, separatas, desempeno],
   postulante: [simulacros, nota, ranking, historial, recomendacion],
 };

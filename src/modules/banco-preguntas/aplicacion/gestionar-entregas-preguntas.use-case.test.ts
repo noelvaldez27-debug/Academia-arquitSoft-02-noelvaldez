@@ -24,16 +24,19 @@ function preparar() {
       validadaPor: 'docente-sintetico', validadaEn: new Date(0), enunciado: 'Versión anterior', correcta: 'A',
       alternativas: { A: '1', B: '2', C: '3', D: '4', E: '5' } }),
     guardarVersionNueva: jest.fn(), validarVersion: jest.fn().mockResolvedValue({ numeroVersion: 2, estado: 'VALIDADA' }),
+    simulacrosDisponibles: jest.fn().mockResolvedValue([{ id: 'simulacro-sintetico', nombre: 'Simulacro de prueba',
+      duracionMinutos: 45, cantidadPreguntas: 1 }]),
   };
   return { repositorio, caso: new GestionarEntregasPreguntasUseCase(repositorio,
-    () => 'pregunta-nueva-sintetica', async () => true) };
+    () => 'pregunta-nueva-sintetica', async () => true,
+    async () => [{ id: '4', nombre: 'Sede sintética' }], async () => 'algebra') };
 }
 
 test('filtra entregas por sede de sesión y docente autenticado, y no serializa ruta, hash ni clave', async () => {
   const { caso, repositorio } = preparar();
   await caso.listar({ id: 'admin-sede', permiso: 'sede', sedeId: '4' }, entrega.simulacroId);
   expect(repositorio.listar).toHaveBeenLastCalledWith(['4'], entrega.simulacroId, undefined);
-  const [detalle] = await caso.listar({ id: entrega.docenteId, permiso: 'docente' }, entrega.simulacroId);
+  const detalle = await caso.listar({ id: entrega.docenteId, permiso: 'docente' }, entrega.simulacroId);
   expect(repositorio.listar).toHaveBeenLastCalledWith(null, entrega.simulacroId, entrega.docenteId);
   expect(JSON.stringify(detalle)).not.toContain('privado/original.pdf');
   expect(JSON.stringify(detalle)).not.toContain('huellaSha256');
@@ -78,4 +81,15 @@ test('una edición crea versión pendiente y requiere validación docente vigent
   expect(version).toMatchObject({ numeroVersion: 2, estado: 'PENDIENTE_VALIDACION', enunciado: 'Enunciado corregido' });
   await caso.validarVersion({ id: 'docente-sintetico', permiso: 'docente' }, 'pregunta-sintetica', 2);
   expect(repositorio.validarVersion).toHaveBeenCalledWith('pregunta-sintetica', 2, 'docente-sintetico', expect.any(Date));
+});
+
+test('docente consulta solo sus sedes titulares y simulacros configurados de su curso', async () => {
+  const { caso, repositorio } = preparar();
+  await expect(caso.sedesDocente({ id: 'docente-sintetico', permiso: 'docente' }))
+    .resolves.toEqual([{ id: '4', nombre: 'Sede sintética' }]);
+  await expect(caso.sedesDocente({ id: 'as', permiso: 'sede', sedeId: '4' }))
+    .rejects.toMatchObject({ tipo: 'acceso' });
+  await expect(caso.simulacrosDocente({ id: 'docente-sintetico', permiso: 'docente' }, '4'))
+    .resolves.toEqual([{ id: 'simulacro-sintetico', nombre: 'Simulacro de prueba', duracionMinutos: 45, cantidadPreguntas: 1 }]);
+  expect(repositorio.simulacrosDisponibles).toHaveBeenCalledWith('4', 'algebra');
 });

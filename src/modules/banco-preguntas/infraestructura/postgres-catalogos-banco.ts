@@ -65,10 +65,12 @@ export function crearCatalogosBanco(bd: Pick<Pool, 'query'>, cache?: CacheConsul
     },
     async simulacrosOpciones(opciones: OpcionesPagina, sedeId?: string) {
       const args = parametros(opciones);
-      return (await bd.query<{ id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number }>(
-        `SELECT id, nombre, duracion_minutos AS "duracionMinutos", jsonb_array_length(preguntas)::integer AS "cantidadPreguntas"
+      return (await bd.query<{ id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number; sedeId: string }>(
+        `SELECT id, nombre, sede_id::text AS "sedeId", duracion_minutos AS "duracionMinutos",
+                jsonb_array_length(preguntas)::integer AS "cantidadPreguntas"
            FROM configuraciones_simulacro
-          WHERE ($1 = '' OR strpos(lower(nombre), lower($1)) > 0) AND ($4::integer IS NULL OR sede_id = $4)
+          WHERE ($1 = '' OR strpos(lower(nombre), lower($1)) > 0) AND sede_id IS NOT NULL
+            AND ($4::integer IS NULL OR sede_id = $4)
           ORDER BY nombre, id LIMIT $2 OFFSET $3`, [...args, sedeId ? Number(sedeId) : null])).rows;
     },
     async nombresSimulacros(ids: string[]) {

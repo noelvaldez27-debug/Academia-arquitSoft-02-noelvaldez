@@ -118,3 +118,11 @@ Operaciones añadidas por task26: `POST /entregas` (multipart, docente titular),
 ### Persistencia asíncrona de entregas (task23)
 
 La aceptación de una entrega y la fila pendiente de publicación a RabbitMQ se escriben en una misma transacción. La clave de idempotencia se restringe por sede y se compara con SHA-256 del archivo y su contexto; reintentos iguales devuelven el registro existente y reutilizar la clave con contenido/contexto distinto es conflicto. La migración incremental no presupone que no haya filas creadas tras 029: la huella puede quedar nula en filas preexistentes, mientras toda nueva solicitud debe aportar huella válida; el outbox se repuebla con entregas `RECIBIDA` no publicadas y el consumidor debe ser idempotente. El mensaje Rabbit contiene solo ID opaco de entrega, nunca el documento ni clave de respuesta.
+
+### Implementación tasks 26–27 · 1 de diciembre de 2026
+
+La interfaz de entregas ofrece al docente únicamente sedes con vínculo titular vigente y simulacros no publicados de su curso/sede; permite cargar DOCX/PDF, consultar el procesamiento, descargar su original y revisar o rechazar propuestas. La clave correcta solo se incorpora en la validación explícita del docente. AG mantiene alcance global y AS opera en su sede para configurar cupos, consultar candidatas validadas, seleccionar exactamente la cantidad y confirmar publicación. El backend vuelve a verificar permisos.
+
+Rutas de apoyo reflejadas en OpenAPI: GET /mi-curso/sedes, GET /mi-curso/simulacros?sedeId=... y GET /entregas/{id}/archivo. La descarga del original revalida el alcance y no serializa la ruta almacenada al cliente. Las opciones administrativas incluyen sedeId para filtrar; las opciones de selección no exponen claves.
+
+Evidencia de task27: backend focalizado 19/19 en 3 suites; contrato HTTP/OpenAPI 2/2; frontend 2/2; compilaciones backend y frontend aprobadas. Datos sintéticos y API simulada. Sin PostgreSQL real, Playwright ni validación manual; migraciones 029–032 no aplicadas a la base operativa. Task28 (cuadernillo PDF) y task29 (validación agrupada) siguen abiertas.

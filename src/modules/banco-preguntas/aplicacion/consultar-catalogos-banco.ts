@@ -15,7 +15,7 @@ export class ConsultarCatalogosBanco {
       id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number;
     }[]>;
     simulacrosOpciones?(opciones: OpcionesPagina, sedeId?: string): Promise<{
-      id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number;
+      id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number; sedeId: string;
     }[]>;
     temasDocente?(cursoId: string): Promise<{ id: string; nombre: string }[]>;
     preguntasDocente?(cursoId: string): Promise<{ id: string; enunciado: string; temaId: string | null }[]>;

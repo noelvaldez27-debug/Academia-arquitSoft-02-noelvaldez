@@ -11,13 +11,13 @@
 | --- | --- | --- |
 | 0 | Base del proyecto (Dockerfile, docker-compose, .env.example, CI con Jest) | terminado |
 | 1 | Gestión de Usuarios | tasks59–62 completadas; CA-U31/U32 integrada en `evalua_net_test`. |
-| 2 | Banco de Preguntas | tasks16–18 implementadas; migración 027 verificada en PostgreSQL aislado. |
+| 2 | Banco de Preguntas | tasks19–27 implementadas localmente; cuadernillo PDF y validación técnica agrupada pendientes. Migraciones 029–032 no aplicadas a la base operativa. |
 | 3 | Rendición de Examen | base terminada; adenda task12 implementada. |
 | 4 | Procesamiento de Resultados | base terminada; adenda task10 implementada. |
 | 5 | Ranking y Reportes | base y adenda task11 implementadas. |
 | 6 | Analítica del Estudiante | base y adendas task10 implementadas; AC06 humano pendiente. |
 | - | Validación de carga k6 | 3 VU conformes, 50 VU con incumplimiento; tarea 8 abierta |
-| - | Aplicación web (`frontend/`, React + Tailwind) | F1.12 y tareas previas implementadas; AC06 humano pendiente. |
+| - | Aplicación web (`frontend/`, React + Tailwind) | F1.12/F2.5 y tareas previas implementadas; Playwright focalizado de Banco y AC06 humano pendientes. |
 
 ## Decisiones ya tomadas (no reabrir sin avisar al usuario)
 - Nadie se registra solo: las cuentas las crea siempre un administrador (RC09)
@@ -539,3 +539,11 @@ Limitación explícita: el extractor actual no interpreta contenido incrustado e
 ### Banco task26 · API/OpenAPI de entregas y selección
 
 API autenticada implementada para carga idempotente, seguimiento/revisión docente, versiones, cantidades por curso, candidatas, selección exacta y publicación. AS queda restringido a sede de sesión también en las opciones de simulacro; AG global o filtrado. Serialización excluye archivo, hash y claves. El endpoint heredado no sobrescribe preguntas versionadas de sede. Evidencia: 5 suites/31 Jest PASS, contrato HTTP/OpenAPI 2/2 PASS (loopback autorizado), backend build y diff-check PASS; sin PostgreSQL real. Próximo: tarea 27, interfaz con evalua-net-ui.
+
+### Implementación tasks 26–27 · 1 de diciembre de 2026
+
+La interfaz de entregas ofrece al docente únicamente sedes con vínculo titular vigente y simulacros no publicados de su curso/sede; permite cargar DOCX/PDF, consultar el procesamiento, descargar su original y revisar o rechazar propuestas. La clave correcta solo se incorpora en la validación explícita del docente. AG mantiene alcance global y AS opera en su sede para configurar cupos, consultar candidatas validadas, seleccionar exactamente la cantidad y confirmar publicación. El backend vuelve a verificar permisos.
+
+Rutas de apoyo reflejadas en OpenAPI: GET /mi-curso/sedes, GET /mi-curso/simulacros?sedeId=... y GET /entregas/{id}/archivo. La descarga del original revalida el alcance y no serializa la ruta almacenada al cliente. Las opciones administrativas incluyen sedeId para filtrar; las opciones de selección no exponen claves.
+
+Evidencia de task27: backend focalizado 19/19 en 3 suites; contrato HTTP/OpenAPI 2/2; frontend 2/2; compilaciones backend y frontend aprobadas. Datos sintéticos y API simulada. Sin PostgreSQL real, Playwright ni validación manual; migraciones 029–032 no aplicadas a la base operativa. Task28 (cuadernillo PDF) y task29 (validación agrupada) siguen abiertas.

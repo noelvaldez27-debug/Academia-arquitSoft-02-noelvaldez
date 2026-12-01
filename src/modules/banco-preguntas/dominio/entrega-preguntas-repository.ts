@@ -46,4 +46,5 @@ export interface EntregaPreguntasRepository {
   publicar(simulacroId: string): Promise<void>;
   listarCandidatas(sedeId: string, cursoId: string): Promise<CandidataSeleccion[]>;
   versionActualPregunta(id: string): Promise<VersionPregunta | null>;
+  simulacrosDisponibles(sedeId: string, cursoId: string): Promise<{ id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number }[]>;
 }

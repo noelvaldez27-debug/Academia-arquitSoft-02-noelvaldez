@@ -139,3 +139,14 @@ test('CA-BP12 congela solamente una selección completa y validada', async () =>
   expect(query.mock.calls[6][0]).toContain('INSERT INTO versiones_simulacro');
   expect(query.mock.calls[6][1][3]).toContain('"correcta":"A"');
 });
+
+test('las opciones docentes de simulacro filtran por curso, sede y estado no publicado', async () => {
+  const { repo, query } = preparar();
+  query.mockResolvedValueOnce({ rows: [{ id: 'simulacro-sintetico', nombre: 'Simulacro sintético',
+    duracionMinutos: 40, cantidadPreguntas: 5 }] });
+  await expect(repo.simulacrosDisponibles('4', 'algebra')).resolves.toHaveLength(1);
+  expect(query.mock.calls[0][0]).toContain('c.sede_id = $1');
+  expect(query.mock.calls[0][0]).toContain('cc.curso_id = $2');
+  expect(query.mock.calls[0][0]).toContain('NOT EXISTS (SELECT 1 FROM versiones_simulacro');
+  expect(query.mock.calls[0][1]).toEqual([4, 'algebra']);
+});

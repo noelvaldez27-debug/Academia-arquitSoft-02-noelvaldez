@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import multer from 'multer';
 import { MiddlewareAutenticacion } from '../../usuarios';
+import { AlmacenArchivos } from '../../../compartido/aplicacion/almacen-archivos';
 import { SubirEntregaPreguntasUseCase } from '../aplicacion/subir-entrega-preguntas.use-case';
 import { GestionarEntregasPreguntasUseCase } from '../aplicacion/gestionar-entregas-preguntas.use-case';
 import { ErrorBancoPreguntas } from '../dominio/errores';
@@ -12,6 +13,7 @@ export function crearRutasEntregas(
   gestionar: GestionarEntregasPreguntasUseCase,
   maxBytes: number,
   auth: MiddlewareAutenticacion,
+  almacen: AlmacenArchivos,
 ): Router {
   const router = Router();
   router.use(auth.autenticar);
@@ -38,6 +40,20 @@ export function crearRutasEntregas(
     gestionar.listar(actorBanco(req), parametro(req, 'simulacroId'),
       typeof req.query.sedeId === 'string' ? req.query.sedeId : undefined)));
   router.get('/entregas/:id', responder(req => gestionar.consultar(actorBanco(req), parametro(req, 'id'))));
+  router.get('/entregas/:id/archivo', responder(async (req, res) => {
+    const original = await gestionar.archivoOriginal(actorBanco(req), parametro(req, 'id'));
+    const contenido = await almacen.obtener(original.rutaAlmacenada);
+    res.setHeader('Content-Type', original.mime);
+    res.setHeader('Content-Disposition', 'attachment; filename="entrega-docente"');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(contenido);
+    return undefined;
+  }));
+  router.get('/mi-curso/sedes', responder(req => gestionar.sedesDocente(actorBanco(req))));
+  router.get('/mi-curso/simulacros', responder(req => {
+    if (typeof req.query.sedeId !== 'string') throw new ErrorBancoPreguntas('validacion', 'Selecciona una sede titular.');
+    return gestionar.simulacrosDocente(actorBanco(req), req.query.sedeId);
+  }));
   router.post('/entregas/:id/propuestas/:propuestaId/validar', responder(req => {
     const body = req.body ?? {};
     return gestionar.validar(actorBanco(req), parametro(req, 'id'), parametro(req, 'propuestaId'), {

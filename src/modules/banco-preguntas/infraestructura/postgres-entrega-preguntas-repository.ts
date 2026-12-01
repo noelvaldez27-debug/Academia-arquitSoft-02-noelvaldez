@@ -133,6 +133,18 @@ export class PostgresEntregaPreguntasRepository implements EntregaPreguntasRepos
     return rows[0].sedeId;
   }
 
+  async simulacrosDisponibles(sedeId: string, cursoId: string) {
+    const { rows } = await this.bd.query<{ id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number }>(
+      `SELECT c.id, c.nombre, c.duracion_minutos AS "duracionMinutos", cc.cantidad AS "cantidadPreguntas"
+         FROM configuraciones_simulacro c JOIN cantidades_curso_simulacro cc
+           ON cc.simulacro_id = c.id AND cc.curso_id = $2
+        WHERE c.sede_id = $1
+          AND NOT EXISTS (SELECT 1 FROM versiones_simulacro v WHERE v.id = c.id)
+        ORDER BY c.nombre, c.id`, [Number(sedeId), cursoId],
+    );
+    return rows;
+  }
+
   async consultarPropuestas(entregaId: string): Promise<PropuestaEntregaPregunta[]> {
     const { rows } = await this.bd.query<PropuestaEntregaPregunta>(
       `SELECT id, contenido, estado FROM propuestas_entrega_preguntas

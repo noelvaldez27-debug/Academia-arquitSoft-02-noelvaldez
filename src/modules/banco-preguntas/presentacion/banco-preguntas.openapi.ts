@@ -110,7 +110,7 @@ export const rutasOpenApiBanco = {
   },
   '/api/banco-preguntas/simulacros/opciones': {
     get: listadoBanco('Listar nombres de simulacro para AG global o AS según su sede autenticada', {
-      id: texto, nombre: texto, duracionMinutos: { type: 'integer' }, cantidadPreguntas: { type: 'integer' },
+      id: texto, nombre: texto, sedeId: texto, duracionMinutos: { type: 'integer' }, cantidadPreguntas: { type: 'integer' },
     }, [], true),
   },
   '/api/banco-preguntas/mi-curso/temas': {
@@ -200,6 +200,18 @@ export const rutasOpenApiBanco = {
   },
   '/api/banco-preguntas/entregas/{id}': {
     get: operacionBanco('Consultar estado y propuestas propias de una entrega sin exponer archivo, hash o claves', 200, ['id']),
+  },
+  '/api/banco-preguntas/entregas/{id}/archivo': {
+    get: operacionBanco('Descargar el original de una entrega dentro del alcance autorizado, sin caché', 200, ['id']),
+  },
+  '/api/banco-preguntas/mi-curso/sedes': {
+    get: operacionBanco('Listar sedes titulares vigentes del docente autenticado', 200, [], undefined, {
+      type: 'array', items: { type: 'object', required: ['id', 'nombre'], properties: { id: texto, nombre: texto } },
+    }),
+  },
+  '/api/banco-preguntas/mi-curso/simulacros': {
+    get: { ...operacionBanco('Listar simulacros no publicados con cupo del curso y sede titular', 200),
+      parameters: [{ name: 'sedeId', in: 'query', required: true, schema: { ...texto, pattern: '^[1-9][0-9]*$' } }] },
   },
   '/api/banco-preguntas/entregas/{id}/propuestas/{propuestaId}/validar': {
     post: operacionBanco('Validar una pregunta y proporcionar la clave correcta como docente responsable', 201,
