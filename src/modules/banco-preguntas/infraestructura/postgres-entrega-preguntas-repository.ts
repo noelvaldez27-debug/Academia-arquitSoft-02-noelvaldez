@@ -15,6 +15,18 @@ type Base = Pick<Pool, 'query' | 'connect'>;
 export class PostgresEntregaPreguntasRepository implements EntregaPreguntasRepository {
   constructor(private readonly bd: Base) {}
 
+  async permiteEntrega(sedeId: string, cursoId: string, simulacroId: string): Promise<boolean> {
+    const { rows } = await this.bd.query<{ permitida: boolean }>(
+      `SELECT EXISTS (
+         SELECT 1 FROM configuraciones_simulacro c
+         JOIN cantidades_curso_simulacro cc ON cc.simulacro_id = c.id AND cc.curso_id = $2
+         WHERE c.id = $3 AND c.sede_id = $1
+           AND NOT EXISTS (SELECT 1 FROM versiones_simulacro v WHERE v.id = c.id)
+       ) AS permitida`, [Number(sedeId), cursoId, simulacroId],
+    );
+    return rows[0]?.permitida ?? false;
+  }
+
   async buscarPorClave(sedeId: string, claveIdempotencia: string): Promise<EntregaPregunta | null> {
     const { rows } = await this.bd.query<EntregaPregunta>(
       `SELECT id, sede_id::text AS "sedeId", curso_id AS "cursoId", simulacro_id AS "simulacroId",

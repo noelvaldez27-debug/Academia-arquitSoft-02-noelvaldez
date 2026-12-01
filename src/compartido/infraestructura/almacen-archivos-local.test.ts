@@ -79,6 +79,14 @@ describe('AlmacenArchivosLocal (Adaptador de almacenamiento en disco)', () => {
       expect(obtenido.toString()).toBe('Texto extraído');
     });
 
+    it('elimina solo el archivo temporal solicitado y admite reintento si ya no existe', async () => {
+      const almacen = new AlmacenArchivosLocal(directorioTemporal);
+      const ruta = await almacen.guardar('entregas-preguntas/2/ficticia.pdf', Buffer.from('PDF sintético'));
+      await almacen.eliminar('entregas-preguntas/2/ficticia.pdf');
+      expect(fs.existsSync(ruta)).toBe(false);
+      await expect(almacen.eliminar('entregas-preguntas/2/ficticia.pdf')).resolves.toBeUndefined();
+    });
+
     it('debe lanzar un error claro cuando el archivo a obtener no existe', async () => {
       const almacen = new AlmacenArchivosLocal(directorioTemporal);
 

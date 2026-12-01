@@ -5,4 +5,5 @@
 export interface AlmacenArchivos {
   guardar(rutaRelativa: string, contenido: Buffer): Promise<string>;
   obtener(rutaRelativa: string): Promise<Buffer>;
+  eliminar?(rutaRelativa: string): Promise<void>;
 }

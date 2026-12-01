@@ -98,15 +98,19 @@ test('el puerto público expone solo el curso y sedes activas del alcance docent
     registrarNuevo: jest.fn(),
     consultarAlcance: jest.fn().mockResolvedValue(alcance),
     listarIdsPorCurso: jest.fn().mockResolvedValue(['701']),
-    listarSedesActivas: jest.fn().mockResolvedValue([]),
+    listarSedesActivas: jest.fn().mockResolvedValue([{ id: '3', nombre: 'Urin', tipoAsignacion: 'TITULAR_TEORIA' }]),
     vincularSede: jest.fn(), vincularSedes: jest.fn(), desvincularSede: jest.fn(), cambiarCursoPrincipal: jest.fn(),
     cambiarTipoAsignacion: jest.fn(), clasificarAsignacion: jest.fn(),
   };
   const caso = new ConsultarUsuarioUseCase({} as never, docenteRepository);
   await expect(caso.consultarAlcanceDocente('701')).resolves.toEqual(alcance);
   await expect(caso.listarDocentesPorCurso('algebra')).resolves.toEqual(['701']);
+  await expect(caso.listarSedesActivasDocente('701')).resolves.toEqual([
+    { id: '3', nombre: 'Urin', tipoAsignacion: 'TITULAR_TEORIA' },
+  ]);
   expect(docenteRepository.consultarAlcance).toHaveBeenCalledWith('701');
   expect(docenteRepository.listarIdsPorCurso).toHaveBeenCalledWith('algebra');
+  expect(docenteRepository.listarSedesActivas).toHaveBeenCalledWith('701');
 });
 
 test('el puerto público falla cerrado si no se inyectó el repositorio docente', async () => {

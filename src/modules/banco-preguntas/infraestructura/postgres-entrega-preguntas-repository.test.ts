@@ -15,6 +15,16 @@ function preparar() {
   return { repo: new PostgresEntregaPreguntasRepository(bd as never), query, cliente };
 }
 
+test('CA-BP10 solo abre una entrega antes de publicar para el curso y sede configurados', async () => {
+  const { repo, query } = preparar();
+  query.mockResolvedValueOnce({ rows: [{ permitida: true }] });
+  await expect(repo.permiteEntrega('2', 'algebra', 'simulacro-sintetico')).resolves.toBe(true);
+  expect(query.mock.calls[0][0]).toContain('c.sede_id = $1');
+  expect(query.mock.calls[0][0]).toContain('cc.curso_id = $2');
+  expect(query.mock.calls[0][0]).toContain('NOT EXISTS (SELECT 1 FROM versiones_simulacro');
+  expect(query.mock.calls[0][1]).toEqual([2, 'algebra', 'simulacro-sintetico']);
+});
+
 test('CA-BP11 registra entrega y outbox en la misma transacción', async () => {
   const { repo, query } = preparar();
   query.mockResolvedValueOnce({}) // BEGIN

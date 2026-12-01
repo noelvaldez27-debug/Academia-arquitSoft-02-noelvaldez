@@ -82,4 +82,13 @@ export class AlmacenArchivosLocal implements AlmacenArchivos {
       throw error;
     }
   }
+
+  async eliminar(rutaRelativa: string): Promise<void> {
+    const rutaDestino = this.resolverRutaSegura(rutaRelativa);
+    try {
+      await fsPromises.unlink(rutaDestino);
+    } catch (error: any) {
+      if (error?.code !== 'ENOENT') throw error;
+    }
+  }
 }

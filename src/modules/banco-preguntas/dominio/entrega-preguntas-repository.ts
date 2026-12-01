@@ -26,6 +26,7 @@ export interface PropuestaEntregaPregunta {
 }
 
 export interface EntregaPreguntasRepository {
+  permiteEntrega(sedeId: string, cursoId: string, simulacroId: string): Promise<boolean>;
   buscarPorClave(sedeId: string, claveIdempotencia: string): Promise<EntregaPregunta | null>;
   registrar(entrega: EntregaPregunta): Promise<{ entrega: EntregaPregunta; duplicada: boolean }>;
   buscar(id: string): Promise<EntregaPregunta | null>;

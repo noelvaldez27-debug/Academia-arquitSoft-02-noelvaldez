@@ -25,6 +25,7 @@ export {
   UsuarioPublicoDTO,
 } from './aplicacion/consultar-usuario.port';
 export type { AlcanceDocente } from './dominio/docente-repository';
+export type { TipoAsignacionDocente } from './dominio/docente-repository';
 
 export {
   ConsultarUsuarioUseCase,
