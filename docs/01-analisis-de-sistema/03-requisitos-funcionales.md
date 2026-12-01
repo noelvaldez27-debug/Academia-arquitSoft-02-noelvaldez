@@ -108,4 +108,14 @@ Esta adenda revisa las reglas compartidas de Banco y configuración descritas an
 
 No se asignará sede inventada a preguntas, entregas o simulacros históricos. Antes de una migración, se deberá clasificar procedencia con evidencia, conservar IDs, claves, snapshots e historial y dejar fuera de consultas por sede cualquier registro cuya propiedad no pueda determinarse hasta su resolución autorizada. La propuesta de tipo de vínculo docente-sede es un campo de asignación con restricción de un titular activo por (sede, curso); la migración de vínculos históricos necesita clasificación explícita y no puede inferir titulares.
 
-Las adendas RF40–RF45 están aprobadas para análisis y planificación. Los criterios CA-U31, CA-BP10–BP12, CA-RE09, CA-PR09, CA-RR07 y CA-AE08 son criterios propuestos pendientes de completar tras resolver decisiones de negocio; no se consideran validados ni implementados.
+Las adendas RF40–RF45 y los criterios CA-U31/U32, CA-BP10–BP12, CA-RE09, CA-PR09, CA-RR07 y CA-AE08 están aprobados funcionalmente. Su implementación corresponde a tareas abiertas y cada validación se registrará solo tras ejecutarse.
+
+### Resoluciones aprobadas para RF40–RF45
+
+RF42: únicamente titulares de teoría entregan preguntas; docentes de reforzamiento publican separatas/materiales por el flujo vigente y no entregan preguntas de simulacro. Inicialmente se aceptan DOCX y PDF con imágenes, fórmulas, tablas y gráficos. La clave correcta es obligatoria, la proporciona el docente y este valida la extracción; la IA nunca elige la respuesta. No se transferirá el documento confidencial a Gemini sin autorización específica.
+
+RF43: AS configura las cantidades por curso; solo puede publicarse cuando todas las preguntas requeridas están completas y validadas. El tiempo de rendición termina en la hora final de servidor incluso si el postulante ingresa tarde. Se mantienen las modalidades virtual e impresa, el intento único, respuestas offline/idempotentes, versión congelada y cierre automático.
+
+RF44: se permite descargar el cuadernillo consolidado antes de la publicación, con una sola versión y sin claves, respuestas correctas marcadas, soluciones ni explicaciones. Una pregunta puede reutilizarse únicamente en simulacros futuros de la misma sede.
+
+La migración conservará sin inferencia la sede de filas históricas ambiguas. Las reglas anteriores de RF40–45 se consideran aprobadas para análisis y SDD; las pruebas y contratos se incorporan en sus tareas, todavía no implementadas fuera del bloque Usuarios.

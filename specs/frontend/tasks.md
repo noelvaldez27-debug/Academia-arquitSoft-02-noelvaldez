@@ -104,4 +104,4 @@ Validación de F1.4a: Jest focalizado 17/17 en 2 suites y compilación TypeScrip
 - [ ] F3.4. Diseñar configuración/programación/publicación por sede, respetando permisos, ventana horaria y estados validados por backend. RF43.
 - [ ] F5.4. Diseñar descarga de cuadernillo por sede y presentación de resultados/ranking con filtros autorizados; verificar ausencia de claves en el archivo. RF44–45.
 - [ ] F6.4. Alinear analítica y navegación con la sede y simulacro autorizados, preservando historial y estados vacíos. RF45.
-- [ ] F7.1. Definir y validar un sistema de diseño institucional reutilizable (tipografía, color, tablas, formularios, modales accesibles, móvil y estados) sobre React/Tailwind existentes, sin rediseñar durante esta fase documental. La evaluación humana AC06 se mantiene separada.
+- [x] F7.1. Documentar el sistema de diseño institucional reutilizable en `docs/frontend/sistema-diseno.md` y crear Skill personal `evalua-net-ui`; reutiliza tokens/componentes existentes y conserva WCAG 2.2 AA como objetivo, sin afirmar conformidad ni sustituir AC06. Catálogo Skill no refrescable en esta sesión; guía versionada disponible como alternativa.

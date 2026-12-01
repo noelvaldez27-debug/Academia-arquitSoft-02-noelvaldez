@@ -565,3 +565,11 @@ La adenda RF40–RF45/HU34–HU37 y los criterios candidatos están en análisis
 Postman queda planificado para después de estabilizar OpenAPI; no se creó colección. En `package.json` solo se identificó `pdf-parse` como herramienta de lectura, no un generador PDF dedicado; la opción se evaluará antes de añadir dependencias. En las Skills disponibles no se encontró una especializada en Frontend Design/UI-UX/design system; Playwright es herramienta E2E y las Skills existentes del repositorio son para implementación, pruebas Jest y cierre de sesión. No se instaló nada.
 
 Evidencia de esta sesión: revisión documental y Git únicamente. No se ejecutaron Jest, compilaciones, Playwright, Postman, PostgreSQL, Docker, Gemini ni pruebas de carga. AC03/AC06 siguen pendientes; no se cierra Sprint 2 ni inicia Sprint 3.
+
+## Confirmación de reglas y bloque Usuarios · 1 de diciembre de 2026
+
+El usuario confirmó las reglas RF40–RF45: solo titulares entregan preguntas; reforzamiento usa Separatas; primera versión acepta DOCX/PDF con clave requerida por el docente y validación humana; AS configura cantidades por curso y publicación exige todo completo/validado; ingreso tardío solo obtiene tiempo restante; pregunta reutilizable solo dentro de la misma sede; cuadernillo único sin clave se descarga antes de publicar; continúan las modalidades virtual e impresa; documentos confidenciales no van a Gemini sin permiso específico. Las filas históricas sin procedencia no reciben sede inferida.
+
+Se completó Usuarios task58 (documentación/criterios) y quedan abiertos los pasos 59–62 de aplicación, migración compatible, contratos/OpenAPI, UI y validación. La migración 028 se diseñará con clasificación pendiente explícita y unicidad de titular en PostgreSQL; no se aplicará a la base operativa. No se inició Banco ni el flujo de simulacros.
+
+Se definió el sistema de diseño en `docs/frontend/sistema-diseno.md`, reutilizando tokens ya presentes, y se añadió referencia a la Skill `evalua-net-ui`. Esta guía es la alternativa versionada si el catálogo activo no descubre la Skill personal.

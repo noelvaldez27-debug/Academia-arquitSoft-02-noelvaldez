@@ -34,7 +34,7 @@ No se crea un ADR nuevo ni se altera ADR-001/002/004/007/009–012/014/015/016: 
 - Resultados y agregados conservan identidad exacta de simulacro y sede, sin reconstrucción especulativa del historial.
 - Antes de definir migración: auditoría de referencias, unicidad, procedencia y claves foráneas. Sin sede verificable se preserva el registro y se marca pendiente de clasificación en el plan; no se genera sede ficticia ni se impone una restricción que impida conservar historia.
 
-### Decisiones de negocio por resolver en una sola revisión
+### Decisiones de negocio pendientes en el corte inicial (resueltas en adenda posterior)
 
 1. **Responsabilidad docente:** recomendación: AS designa responsables de su sede; AG puede corregir globalmente. Titular y refuerzo pueden entregar preguntas cuando son responsables del simulacro, con permisos específicos. Confirmar si solo titular entrega y si refuerzo publica separatas.
 2. **Documentos y claves:** recomendación inicial: DOCX/PDF con plantilla institucional y clave explícita por pregunta; revisión humana obligatoria de enunciado, cinco opciones y clave; extracción automática nunca aprueba ni publica por sí sola. Confirmar formatos y validación.
@@ -45,4 +45,25 @@ No se crea un ADR nuevo ni se altera ADR-001/002/004/007/009–012/014/015/016: 
 7. **Confidencialidad/IA:** recomendación: extracción local siempre que sea viable; documentos confidenciales no se envían a Gemini por la autorización de separatas existente. Una eventual transferencia requiere consentimiento separado y alcance trazable. Confirmar política.
 8. **Seguimiento:** recomendación: actualización periódica simple/recarga, no WebSockets; fijar intervalo al implementar según volumen. No se agrega infraestructura.
 
-Estas recomendaciones no se incorporan como reglas aprobadas hasta la respuesta del usuario. Los contratos OpenAPI y esquemas públicos se actualizan después de su resolución.
+Historial del corte inicial: estas recomendaciones aún no se habían aprobado; la respuesta del usuario y las reglas vigentes se registran en la adenda siguiente. Los contratos OpenAPI y esquemas públicos se actualizan después de su resolución.
+
+## Resolución aprobada por el usuario · 2026-12-01
+
+Esta resolución sustituye las recomendaciones de la sección anterior en los puntos confirmados; se conserva esa sección para trazabilidad. No introduce infraestructura nueva ni autoriza el trabajo de Banco/simulacros en este bloque.
+
+- Solo el docente titular de teoría entrega preguntas para un simulacro. Reforzamiento publica separatas/materiales de estudio en el flujo existente y no entrega preguntas.
+- Primera versión de documentos de preguntas: Word/DOCX y PDF, con soporte necesario para imágenes, fórmulas, tablas y gráficos. El docente proporciona la clave correcta y valida la extracción; IA no determina ni aprueba claves. La clave no podrá omitirse en el paquete que se entrega a revisión.
+- AS define la cantidad requerida por curso. La publicación requiere que cada pregunta solicitada esté completa y validada.
+- El postulante que inicia tarde dispone solo del tiempo hasta la hora final fijada por el servidor; no se extiende el cierre.
+- Una pregunta podrá seleccionarse de nuevo en futuros simulacros de la misma sede. No se copia a otra sede por reutilización.
+- Administradores pueden generar/descargar el cuadernillo consolidado antes de publicar. Hay una sola versión; omite claves, marca de respuesta correcta, soluciones y explicaciones. Se conservan modalidades virtual e impresa.
+- Las relaciones históricas sin procedencia demostrable se preservan y no reciben sede inferida.
+- Documento confidencial no se envía a Gemini bajo la autorización de separatas. Toda prueba usa ServicioIA simulado; una futura transferencia real requiere autorización específica.
+
+La propuesta anterior de recuento libre se cierra: el conteo por curso lo configura AS. La sugerencia anterior de exigir solo titulares y el resto de recomendaciones de publicación/horario se resuelven conforme a esta lista. No queda pendiente aclaración funcional para modelar CA-U31 y empezar Usuarios; la semántica exacta de clasificación legada se implementará con estado pendiente y asignación administrativa explícita.
+
+### Propuesta técnica para CA-U31/U32 — esquema de Usuarios
+
+La migración 028 añadirá `tipo_asignacion` a `docentes_sedes`; filas existentes tomarán `PENDIENTE_CLASIFICACION`, sin inferir tipo. Una tabla de ocupación vigente de titular por sede/curso, con clave primaria `(sede_id, curso_id)`, será mantenida transaccionalmente por triggers o una operación SQL atómica. Las escrituras validarán vínculo vigente, cuenta docente y curso oficial. Cambio de curso actualiza las ocupaciones dentro de la misma transacción; si colisiona en alguna sede, falla completo. La restricción única PostgreSQL resuelve carreras concurrentes; aplicación traduce violación a conflicto seguro.
+
+La clasificación explícita de filas legadas será una acción administrativa auditable, limitada por sede. El historial original (ID, timestamps, vinculación/desvinculación) se preserva. Preflight detectará cursos faltantes, asociaciones huérfanas y conflictos; no se cambia esquema operativo. La implementación validará la estrategia en esquema aislado antes de considerar cualquier despliegue.

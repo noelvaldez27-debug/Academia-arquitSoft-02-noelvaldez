@@ -43,4 +43,8 @@ La selección y el detalle de la calificación mostrarán el nombre descriptivo 
 
 ## Revisión de análisis: resultados de simulacros por sede · RF45
 
-- **CA-PR09 (propuesto):** cada resultado conserva la sede y el identificador/versión del simulacro de origen mediante datos verificables; score 0–1000, fórmula, claves y snapshots anteriores permanecen intactos. No se agrupan como una misma evaluación intentos de IDs de simulacro distintos. La historia antigua sin sede demostrable permanece preservada y no se atribuye arbitrariamente; definir si se presenta como no clasificada requiere aprobación.
+- **CA-PR09 (aprobado):** cada resultado conserva la sede y el identificador/versión del simulacro de origen mediante datos verificables; score 0–1000, fórmula, claves y snapshots anteriores permanecen intactos. No se agrupan como una misma evaluación intentos de IDs de simulacro distintos. La historia antigua sin sede demostrable permanece preservada y no se atribuye arbitrariamente; se presenta como no clasificada y no se atribuye a una sede.
+
+### CA-PR09 aprobado · trazabilidad sede/simulacro
+
+Los resultados mantienen la sede y el ID/versión del simulacro de origen verificables, nota 0–1000, fórmula, clave interna protegida e instantáneas. Solo se agregan/comparan intentos del mismo ID de simulacro. Historial sin procedencia se preserva sin atribuir sede arbitrariamente y se expone como no clasificado/no filtrable por sede hasta una resolución autorizada.

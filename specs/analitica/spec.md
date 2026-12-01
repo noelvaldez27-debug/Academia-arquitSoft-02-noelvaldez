@@ -89,4 +89,8 @@ Historial, filtros y referencias de simulacro mostrarán el nombre descriptivo a
 
 ## Revisión de análisis: analítica por sede y simulacro · RF45
 
-- **CA-AE08 (propuesto):** historial, agregados, filtros y recomendaciones respetan sede, curso y simulacro autorizados en backend; docentes quedan limitados a curso principal y sedes vigentes. Métricas, snapshots, cálculo histórico y privacidad de claves no cambian; distintos IDs de simulacro no se presentan como comparables. No se altera la historia sin procedencia verificable.
+- **CA-AE08 (aprobado):** historial, agregados, filtros y recomendaciones respetan sede, curso y simulacro autorizados en backend; docentes quedan limitados a curso principal y sedes vigentes. Métricas, snapshots, cálculo histórico y privacidad de claves no cambian; distintos IDs de simulacro no se presentan como comparables. La historia sin procedencia verificable se preserva no clasificada y sin sede inferida.
+
+### CA-AE08 aprobado · analítica por sede/simulacro
+
+Historial, métricas, filtros y recomendaciones respetan sede, curso y simulacro autorizados en servidor; docente requiere cuenta activa, curso principal y sedes vigentes. Se conservan escala, snapshots, cálculos y claves protegidas. No se comparan IDs de examen distintos; registros antiguos sin procedencia quedan sin clasificar y no se asignan arbitrariamente.

@@ -86,4 +86,8 @@ Los selectores de Desempeño docente y reportes administrativos mostrarán los n
 
 ## Revisión de análisis: ranking y reportes de simulacros por sede · RF45
 
-- **CA-RR07 (propuesto):** AG mantiene consulta global; AS solo consulta/exporta su sede; docente usa curso y sedes vinculadas con cuenta activa. Ranking, reportes y comparaciones se filtran por ID de simulacro y sede autorizados; no se comparan puntajes de exámenes diferentes como si fueran una misma prueba. Se mantienen criterios históricos CA-RR01–RR06 y privacidad. Resolver presentación de datos legados no clasificables antes de cerrar.
+- **CA-RR07 (aprobado):** AG mantiene consulta global; AS solo consulta/exporta su sede; docente usa curso y sedes vinculadas con cuenta activa. Ranking, reportes y comparaciones se filtran por ID de simulacro y sede autorizados; no se comparan puntajes de exámenes diferentes como si fueran una misma prueba. Se mantienen criterios históricos CA-RR01–RR06 y privacidad. Los datos legados no clasificables se preservan sin atribuir sede.
+
+### CA-RR07 aprobado · ámbito de sede y examen comparable
+
+AG consulta globalmente; AS queda limitado a su sede; docentes activos a curso principal y sedes vigentes. Ranking, reportes y exportaciones siempre conservan el ID del simulacro; puntajes de distintos IDs no se comparan como una misma evaluación. Historia sin procedencia se conserva marcada no clasificada, sin atribución automática.

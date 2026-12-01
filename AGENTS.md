@@ -81,6 +81,7 @@ Están en la carpeta `skills/`. Léelos cuando la tarea coincida; no los reinven
 - `skills/implementar-caso-de-uso.md`: cómo escribir un caso de uso por capas, de adentro hacia afuera
 - `skills/escribir-pruebas-jest.md`: cómo probar un caso de uso y revisar la cobertura
 - `skills/cerrar-sesion.md`: cómo dejar el traspaso listo antes de cambiar de IDE o cuando se acaben los tokens. Úsalo siempre al terminar
+- En cambios de interfaz, utilizar la Skill `evalua-net-ui` si está disponible; si no aparece en el catálogo activo, leer `docs/frontend/sistema-diseno.md` como fuente versionada. No instalar Skills externas sin autorización.
 
 ## Enunciados del docente
 - `docs/sprint-2.md`: lo que se evalúa en la implementación del backend

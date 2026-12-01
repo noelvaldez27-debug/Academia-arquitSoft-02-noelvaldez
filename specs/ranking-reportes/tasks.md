@@ -25,4 +25,4 @@ Regresión consolidada posterior: Jest backend completo aprobó 119 suites y 569
   - Estado revisado: el código y la prueba focalizada ya cumplen el alcance descrito; la frase anterior sobre controles todavía pendientes se conserva como historial de análisis, no como estado actual. AC06 humano e integración PostgreSQL de migración continúan pendientes.
 
 ## Planificación de ranking e informes por sede · HU37
-- [ ] 12. Adaptar el diseño de filtros/agregados para simulacros por sede, comparar únicamente participantes del mismo simulacro y conservar permisos/exports existentes. Especificar contratos con Resultados/Rendición y tratamiento histórico sin procedencia. CA-RR07, RF45.
+- [ ] 12. Adaptar el diseño de filtros/agregados para simulacros por sede, comparar únicamente participantes del mismo simulacro y conservar permisos/exports existentes. Especificar contratos con Resultados/Rendición y histórico sin procedencia no clasificado y sin inferencia de sede. CA-RR07, RF45.
