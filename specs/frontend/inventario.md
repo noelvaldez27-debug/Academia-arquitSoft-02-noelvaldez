@@ -40,7 +40,7 @@ Los verbos se aplican al prefijo del módulo: U = /api/usuarios, B = /api/banco-
 
 | Pantalla y rol | Módulo · RF · HU | Función y REST | Carga · error · vacío | Dependencia y aceptación |
 | --- | --- | --- | --- | --- |
-| Subir separata · D | B · RF15–17 · HU12 | POST /cursos/{cursoId}/separatas | Subiendo/procesando · formato/tamaño/error de extracción · sin archivo | Curso conocido. CA-BP02–04: DOCX, PDF, JPEG/JPG y PNG; máximo inicial configurable de 20 MB; confirma antes de procesar. |
+| Subir separata · D | B · RF15–17/38 · HU12/32 | GET /mi-curso; POST /cursos/{cursoId}/separatas | Consultando curso/subiendo/procesando · curso no asignado, formato/tamaño/error de extracción · sin archivo | Curso actual de Usuarios, solo lectura. CA-BP02–04/08: el docente no busca ni elige cursos; la API valida el curso asignado. AG conserva el catálogo completo. |
 | Estado, archivo y revisión de propuestas · D propietario, AG según acción | B · RF16–18/03 · HU12/13 | GET /separatas/{id} y /separatas/{id}/archivo; PUT /propuestas/{id}; POST /propuestas/{id}/aprobar o /descartar | Procesando/guardando · error de extracción/propuesta o permiso · sin propuestas | Separata y autorización. CA-BP03–06: edición y descarte según permiso; aprobación solo del docente responsable, reevaluación tras cambios cuando corresponda. |
 | Desempeño del grupo · D | Q/A · RF12 · HU10 | GET /{simulacroId}/reportes/cursos/{cursoId} (Q); GET /estadisticas (A) | Consultando · curso sin asignación · sin datos agregados | Curso asignado e ID de simulacro. CA-RR03/04 y CA-AE04/05: presenta agregados y temas/preguntas con error dentro de su asignación. |
 

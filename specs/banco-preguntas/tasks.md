@@ -25,3 +25,4 @@ Antes de la tarea que corresponda, registrar decisiones sobre el contrato de adj
 
 ### Adenda por pruebas manuales (pendiente)
 - [ ] 16. Mostrar el curso único del docente como lectura en Separatas, ocultar selector general y rechazar en backend un curso manipulado, sin afectar la gestión del catálogo por AG. RF38, CA-BP08.
+  - Contrato acordado: `GET /api/banco-preguntas/mi-curso`, solo docente autenticado; obtiene alcance por el puerto público Usuarios y nombre oficial por el catálogo de Banco. Sin parámetros de curso, tablas nuevas ni dependencias.
