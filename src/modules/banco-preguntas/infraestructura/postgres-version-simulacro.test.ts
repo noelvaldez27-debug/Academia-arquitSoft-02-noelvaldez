@@ -16,3 +16,19 @@ it('CA-PR01 lee exclusivamente la versión congelada y conserva el orden y curso
   expect(query).toHaveBeenCalledTimes(2);
   expect(query).toHaveBeenCalledWith(expect.stringContaining('FROM versiones_simulacro'), ['s']);
 });
+
+it('serializa la congelación del simulacro con la selección de preguntas', async () => {
+  const query = jest.fn()
+    .mockResolvedValueOnce({ rows: [{ id: 's' }] })
+    .mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: [{
+      id: 's', nombre: 'Simulacro sintético', duracionMinutos: 30,
+      preguntas: [{ id: 'p', cursoId: 'algebra', enunciado: 'Pregunta sintética', alternativas: { A: 'a', B: 'b', C: 'c', D: 'd', E: 'e' }, correcta: 'A' }],
+    }] });
+  const consulta = new PostgresVersionSimulacro({ query });
+  await expect(consulta.congelar('s')).resolves.toMatchObject({
+    id: 's', nombre: 'Simulacro sintético', preguntas: [{ id: 'p', cursoId: 'algebra' }],
+  });
+  expect(query.mock.calls[0][0]).toContain('FOR UPDATE');
+  expect(query.mock.calls[0][1]).toEqual(['s']);
+});

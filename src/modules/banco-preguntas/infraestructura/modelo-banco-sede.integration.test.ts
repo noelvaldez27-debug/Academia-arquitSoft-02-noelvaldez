@@ -57,6 +57,19 @@ pruebaPostgres('migraci√≥n de Banco conserva legados sin sede y restringe versi√
 
     const sql = await readFile(path.resolve(process.cwd(), 'migraciones/029_banco_preguntas_por_sede.sql'), 'utf8');
     await cliente.query(sql);
+    await cliente.query(`
+      INSERT INTO sedes VALUES (1, 'Hana'), (2, 'Urin');
+      INSERT INTO configuraciones_simulacro (id,nombre,duracion_minutos,preguntas,sede_id)
+      VALUES ('simulacro-hana','Simulacro Hana',30,'[]',1);
+      INSERT INTO entregas_preguntas
+        (id,sede_id,curso_id,simulacro_id,docente_id,archivo,mime,clave_idempotencia,estado)
+      VALUES ('entrega-entre-migraciones',1,'curso-sintetico','simulacro-hana','docente-sintetico',
+        'entregas/sintetica.pdf','application/pdf','clave-entre-migraciones','RECIBIDA');
+    `);
+    const outbox = await readFile(path.resolve(process.cwd(), 'migraciones/030_outbox_entregas_preguntas.sql'), 'utf8');
+    await cliente.query(outbox);
+    const congelamiento = await readFile(path.resolve(process.cwd(), 'migraciones/031_congelar_seleccion_simulacro.sql'), 'utf8');
+    await cliente.query(congelamiento);
 
     const legada = await cliente.query(`
       SELECT p.sede_id, v.sede_id AS version_sede, v.estado, v.contenido
@@ -71,9 +84,12 @@ pruebaPostgres('migraci√≥n de Banco conserva legados sin sede y restringe versi√
       .resolves.toMatchObject({ rows: [{ nombre: 'Simulacro legado', preguntas: ['pregunta-legada'], sede_id: null }] });
     await expect(cliente.query("SELECT preguntas FROM versiones_simulacro WHERE id='simulacro-legado'"))
       .resolves.toMatchObject({ rows: [{ preguntas: [{ id: 'pregunta-legada' }] }] });
+    await expect(cliente.query("SELECT publicado, intentos FROM envios_entregas_preguntas WHERE entrega_id='entrega-entre-migraciones'"))
+      .resolves.toMatchObject({ rows: [{ publicado: false, intentos: 0 }] });
+    await expect(cliente.query("SELECT huella_sha256 FROM entregas_preguntas WHERE id='entrega-entre-migraciones'"))
+      .resolves.toMatchObject({ rows: [{ huella_sha256: null }] });
 
-    await cliente.query("INSERT INTO sedes VALUES (1, 'Hana'), (2, 'Urin')");
-    await cliente.query("INSERT INTO configuraciones_simulacro (id,nombre,duracion_minutos,preguntas,sede_id) VALUES ('simulacro-hana','Simulacro Hana',30,'[]',1), ('simulacro-urin','Simulacro Urin',30,'[]',2)");
+    await cliente.query("INSERT INTO configuraciones_simulacro (id,nombre,duracion_minutos,preguntas,sede_id) VALUES ('simulacro-urin','Simulacro Urin',30,'[]',2)");
     await cliente.query("INSERT INTO cantidades_curso_simulacro VALUES ('simulacro-hana','curso-sintetico',1),('simulacro-urin','curso-sintetico',1)");
     await cliente.query(`
       INSERT INTO preguntas_banco (id,curso_id,contenido,habilitada,propuesta_id,sede_id)

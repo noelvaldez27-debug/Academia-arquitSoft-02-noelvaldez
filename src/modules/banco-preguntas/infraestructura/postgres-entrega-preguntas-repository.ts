@@ -1,0 +1,323 @@
+import { Pool, PoolClient } from 'pg';
+import { ErrorBancoPreguntas } from '../dominio/errores';
+import {
+  EntregaPregunta, EntregaPreguntasRepository, PropuestaEntregaPregunta,
+} from '../dominio/entrega-preguntas-repository';
+import {
+  CandidataSeleccion, CursoSimulacroBanco, VersionPregunta,
+  seleccionarPreguntasCurso, validarPublicacionBanco, validarVersionPregunta,
+} from '../dominio/version-pregunta';
+import { ContenidoPregunta } from '../dominio/pregunta';
+import { transaccionBanco } from './transaccion-banco';
+
+type Base = Pick<Pool, 'query' | 'connect'>;
+
+export class PostgresEntregaPreguntasRepository implements EntregaPreguntasRepository {
+  constructor(private readonly bd: Base) {}
+
+  async buscarPorClave(sedeId: string, claveIdempotencia: string): Promise<EntregaPregunta | null> {
+    const { rows } = await this.bd.query<EntregaPregunta>(
+      `SELECT id, sede_id::text AS "sedeId", curso_id AS "cursoId", simulacro_id AS "simulacroId",
+              docente_id AS "docenteId", archivo, mime, clave_idempotencia AS "claveIdempotencia",
+              huella_sha256 AS "huellaSha256", estado, motivo_error AS "motivoError"
+       FROM entregas_preguntas WHERE sede_id = $1 AND clave_idempotencia = $2`,
+      [Number(sedeId), claveIdempotencia],
+    );
+    return rows[0] ?? null;
+  }
+
+  async registrar(entrega: EntregaPregunta): Promise<{ entrega: EntregaPregunta; duplicada: boolean }> {
+    return transaccionBanco(this.bd as Pool, async tx => {
+      const { rows } = await tx.query<EntregaPregunta>(
+        `INSERT INTO entregas_preguntas
+          (id, sede_id, curso_id, simulacro_id, docente_id, archivo, mime, clave_idempotencia, huella_sha256, estado)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'RECIBIDA')
+         ON CONFLICT (sede_id, clave_idempotencia) DO NOTHING
+         RETURNING id, sede_id::text AS "sedeId", curso_id AS "cursoId", simulacro_id AS "simulacroId",
+                   docente_id AS "docenteId", archivo, mime, clave_idempotencia AS "claveIdempotencia",
+                   huella_sha256 AS "huellaSha256", estado, motivo_error AS "motivoError"`,
+        [entrega.id, Number(entrega.sedeId), entrega.cursoId, entrega.simulacroId, entrega.docenteId,
+          entrega.archivo, entrega.mime, entrega.claveIdempotencia, entrega.huellaSha256],
+      );
+      if (rows[0]) {
+        await tx.query('INSERT INTO envios_entregas_preguntas (entrega_id) VALUES ($1)', [entrega.id]);
+        return { entrega: rows[0], duplicada: false };
+      }
+      const existente = await this.buscarEn(tx, entrega.sedeId, entrega.claveIdempotencia, true);
+      if (!existente) throw new ErrorBancoPreguntas('conflicto', 'No se pudo confirmar la idempotencia de la entrega.');
+      if (!mismoContenido(existente, entrega)) {
+        throw new ErrorBancoPreguntas('conflicto', 'La clave de idempotencia ya se utilizó con otra entrega.');
+      }
+      return { entrega: existente, duplicada: true };
+    });
+  }
+
+  async buscar(id: string): Promise<EntregaPregunta | null> {
+    const { rows } = await this.bd.query<EntregaPregunta>(
+      `SELECT id, sede_id::text AS "sedeId", curso_id AS "cursoId", simulacro_id AS "simulacroId",
+              docente_id AS "docenteId", archivo, mime, clave_idempotencia AS "claveIdempotencia",
+              huella_sha256 AS "huellaSha256", estado, motivo_error AS "motivoError"
+       FROM entregas_preguntas WHERE id = $1`, [id],
+    );
+    return rows[0] ?? null;
+  }
+
+  async listar(sedeIds: string[], simulacroId: string): Promise<EntregaPregunta[]> {
+    const { rows } = await this.bd.query<EntregaPregunta>(
+      `SELECT id, sede_id::text AS "sedeId", curso_id AS "cursoId", simulacro_id AS "simulacroId",
+              docente_id AS "docenteId", archivo, mime, clave_idempotencia AS "claveIdempotencia",
+              huella_sha256 AS "huellaSha256", estado, motivo_error AS "motivoError"
+       FROM entregas_preguntas WHERE sede_id = ANY($1::integer[]) AND simulacro_id = $2
+       ORDER BY curso_id, creada_en, id`,
+      [sedeIds.map(Number), simulacroId],
+    );
+    return rows;
+  }
+
+  async reclamarParaProceso(id: string): Promise<EntregaPregunta | null> {
+    return transaccionBanco(this.bd as Pool, async tx => {
+      const { rows } = await tx.query<EntregaPregunta>(
+        `UPDATE entregas_preguntas SET estado = 'EN_PROCESO', motivo_error = NULL
+         WHERE id = $1 AND estado IN ('RECIBIDA', 'ERROR')
+         RETURNING id, sede_id::text AS "sedeId", curso_id AS "cursoId", simulacro_id AS "simulacroId",
+                   docente_id AS "docenteId", archivo, mime, clave_idempotencia AS "claveIdempotencia",
+                   huella_sha256 AS "huellaSha256", estado, motivo_error AS "motivoError"`, [id],
+      );
+      return rows[0] ?? null;
+    });
+  }
+
+  async guardarPropuestas(id: string, propuestas: PropuestaEntregaPregunta[]): Promise<void> {
+    await transaccionBanco(this.bd as Pool, async tx => {
+      const { rows } = await tx.query<{ estado: string }>(
+        'SELECT estado FROM entregas_preguntas WHERE id = $1 FOR UPDATE', [id],
+      );
+      if (!rows[0] || !['EN_PROCESO', 'PENDIENTE_REVISION'].includes(rows[0].estado)) {
+        throw new ErrorBancoPreguntas('conflicto', 'La entrega no está disponible para registrar propuestas.');
+      }
+      for (const propuesta of propuestas) {
+        const { rows: insertadas } = await tx.query<{ id: string }>(
+          `INSERT INTO propuestas_entrega_preguntas (id, entrega_id, contenido, estado)
+           VALUES ($1,$2,$3,$4) ON CONFLICT (id) DO NOTHING RETURNING id`,
+          [propuesta.id, id, JSON.stringify(propuesta.contenido), propuesta.estado],
+        );
+        if (!insertadas[0]) {
+          const { rows: existente } = await tx.query<{ entregaId: string; contenido: unknown; estado: string }>(
+            `SELECT entrega_id AS "entregaId", contenido, estado FROM propuestas_entrega_preguntas WHERE id = $1`,
+            [propuesta.id],
+          );
+          if (!existente[0] || existente[0].entregaId !== id ||
+              JSON.stringify(existente[0].contenido) !== JSON.stringify(propuesta.contenido)) {
+            throw new ErrorBancoPreguntas('conflicto', 'La propuesta ya existe con otro contenido.');
+          }
+        }
+      }
+      await tx.query("UPDATE entregas_preguntas SET estado = 'PENDIENTE_REVISION' WHERE id = $1", [id]);
+    });
+  }
+
+  async marcarError(id: string, motivoSeguro: string): Promise<void> {
+    await this.bd.query(
+      `UPDATE entregas_preguntas SET estado = 'ERROR', motivo_error = $2
+       WHERE id = $1 AND estado IN ('RECIBIDA', 'EN_PROCESO')`, [id, motivoSeguro],
+    );
+  }
+
+  async guardarVersionNueva(version: VersionPregunta): Promise<void> {
+    await transaccionBanco(this.bd as Pool, async tx => {
+      const { rows } = await tx.query<{ sedeId: string | null; cursoId: string; versionActual: number }>(
+        `SELECT sede_id::text AS "sedeId", curso_id AS "cursoId", version_actual AS "versionActual"
+           FROM preguntas_banco WHERE id = $1 FOR UPDATE`, [version.preguntaId],
+      );
+      if (!rows[0]) throw new ErrorBancoPreguntas('no-encontrado', 'Pregunta no encontrada.');
+      if (!rows[0].sedeId || rows[0].sedeId !== version.sedeId || rows[0].cursoId !== version.cursoId ||
+          version.estado !== 'PENDIENTE_VALIDACION') {
+        throw new ErrorBancoPreguntas('acceso', 'La nueva versión no corresponde al alcance de la pregunta.');
+      }
+      const { rows: estado } = await tx.query<{ ultima: number; pendientes: number }>(
+        `SELECT COALESCE(MAX(numero_version), 0)::integer AS ultima,
+                count(*) FILTER (WHERE estado = 'PENDIENTE_VALIDACION')::integer AS pendientes
+           FROM versiones_pregunta_banco WHERE pregunta_id = $1`, [version.preguntaId],
+      );
+      if (estado[0].pendientes || version.numeroVersion !== estado[0].ultima + 1) {
+        throw new ErrorBancoPreguntas('conflicto', 'La pregunta tiene una versión pendiente o cambió de manera concurrente.');
+      }
+      await tx.query(
+        `INSERT INTO versiones_pregunta_banco
+          (pregunta_id, numero_version, sede_id, contenido, estado, autor_docente_id)
+         VALUES ($1,$2,$3,$4,'PENDIENTE_VALIDACION',$5)`,
+        [version.preguntaId, version.numeroVersion, Number(version.sedeId), JSON.stringify(contenidoDe(version)), version.autorDocenteId],
+      );
+    });
+  }
+
+  async validarVersion(preguntaId: string, numeroVersion: number, docenteId: string, fecha: Date): Promise<VersionPregunta> {
+    return transaccionBanco(this.bd as Pool, async tx => {
+      const { rows } = await tx.query<Omit<VersionPregunta, keyof ContenidoPregunta> & { contenido: ContenidoPregunta }>(
+        `SELECT pregunta_id AS "preguntaId", numero_version AS "numeroVersion", sede_id::text AS "sedeId",
+                p.curso_id AS "cursoId", contenido, estado, autor_docente_id AS "autorDocenteId",
+                validada_por AS "validadaPor", validada_en AS "validadaEn"
+           FROM versiones_pregunta_banco v JOIN preguntas_banco p ON p.id = v.pregunta_id
+          WHERE pregunta_id = $1 AND numero_version = $2 FOR UPDATE OF v, p`, [preguntaId, numeroVersion],
+      );
+      if (!rows[0]) throw new ErrorBancoPreguntas('no-encontrado', 'Versión de pregunta no encontrada.');
+      const version = { ...rows[0], ...rows[0].contenido } as VersionPregunta;
+      const validada = validarVersionPregunta(version, docenteId, fecha);
+      const { rowCount } = await tx.query(
+        `UPDATE versiones_pregunta_banco SET estado = 'VALIDADA', validada_por = $3, validada_en = $4
+          WHERE pregunta_id = $1 AND numero_version = $2 AND estado = 'PENDIENTE_VALIDACION'
+            AND autor_docente_id = $3
+            AND numero_version = (SELECT MAX(numero_version) FROM versiones_pregunta_banco WHERE pregunta_id = $1)`,
+        [preguntaId, numeroVersion, docenteId, fecha],
+      );
+      if (!rowCount) throw new ErrorBancoPreguntas('conflicto', 'La versión cambió o ya fue validada.');
+      await tx.query(
+        `UPDATE preguntas_banco SET contenido = $2, version_actual = $3, habilitada = true
+          WHERE id = $1`, [preguntaId, JSON.stringify(contenidoDe(validada)), numeroVersion],
+      );
+      return validada;
+    });
+  }
+
+  async guardarSeleccionCurso(curso: CursoSimulacroBanco, ids: string[]): Promise<void> {
+    await transaccionBanco(this.bd as Pool, async tx => {
+      const { rows: config } = await tx.query<{ id: string; sedeId: string | null }>(
+        `SELECT id, sede_id::text AS "sedeId" FROM configuraciones_simulacro WHERE id = $1 FOR UPDATE`,
+        [curso.simulacroId],
+      );
+      if (!config[0]) throw new ErrorBancoPreguntas('no-encontrado', 'Simulacro no encontrado.');
+      if (config[0].sedeId !== curso.sedeId) throw new ErrorBancoPreguntas('acceso', 'El simulacro no pertenece a la sede solicitada.');
+      if (await this.estaPublicado(tx, curso.simulacroId)) {
+        throw new ErrorBancoPreguntas('conflicto', 'El simulacro publicado no admite cambios.');
+      }
+      const { rows: cantidad } = await tx.query<{ cantidad: number }>(
+        'SELECT cantidad FROM cantidades_curso_simulacro WHERE simulacro_id = $1 AND curso_id = $2',
+        [curso.simulacroId, curso.cursoId],
+      );
+      if (!cantidad[0]) throw new ErrorBancoPreguntas('no-encontrado', 'El curso no está configurado en este simulacro.');
+      const { rows: seleccionActual } = await tx.query<CursoSimulacroBanco['seleccion'][number]>(
+        `SELECT pregunta_id AS "preguntaId", numero_version AS "numeroVersion", orden
+           FROM seleccion_preguntas_simulacro WHERE simulacro_id = $1 AND curso_id = $2 ORDER BY orden`,
+        [curso.simulacroId, curso.cursoId],
+      );
+      const { rows: candidatas } = await tx.query<CandidataSeleccion & { contenido: ContenidoPregunta }>(
+        `SELECT p.id AS "preguntaId", p.version_actual AS "numeroVersion", p.sede_id::text AS "sedeId",
+                p.curso_id AS "cursoId", p.habilitada, v.contenido, v.estado,
+                v.autor_docente_id AS "autorDocenteId", v.validada_por AS "validadaPor", v.validada_en AS "validadaEn"
+           FROM preguntas_banco p JOIN versiones_pregunta_banco v
+             ON v.pregunta_id = p.id AND v.numero_version = p.version_actual
+          WHERE p.id = ANY($1::text[]) FOR SHARE OF p, v`, [ids],
+      );
+      const disponibles = candidatas.map(({ contenido, ...fila }) => ({ ...contenido, ...fila }));
+      const propuesta = seleccionarPreguntasCurso({ ...curso, cantidad: cantidad[0].cantidad, publicado: false,
+        seleccion: seleccionActual }, ids, disponibles);
+      await tx.query('DELETE FROM seleccion_preguntas_simulacro WHERE simulacro_id = $1 AND curso_id = $2',
+        [curso.simulacroId, curso.cursoId]);
+      for (const seleccion of propuesta) {
+        await tx.query(
+          `INSERT INTO seleccion_preguntas_simulacro
+            (simulacro_id, sede_id, curso_id, pregunta_id, numero_version, orden)
+           VALUES ($1,$2,$3,$4,$5,$6)`,
+          [curso.simulacroId, Number(curso.sedeId), curso.cursoId, seleccion.preguntaId,
+            seleccion.numeroVersion, seleccion.orden],
+        );
+      }
+      await tx.query(
+        `UPDATE configuraciones_simulacro SET preguntas = COALESCE(
+          (SELECT jsonb_agg(pregunta_id ORDER BY curso_id, orden)
+             FROM seleccion_preguntas_simulacro WHERE simulacro_id = $1), '[]'::jsonb)
+         WHERE id = $1`, [curso.simulacroId],
+      );
+    });
+  }
+
+  async publicar(simulacroId: string): Promise<void> {
+    await transaccionBanco(this.bd as Pool, async tx => {
+      const { rows: config } = await tx.query<{ id: string; nombre: string; duracionMinutos: number; sedeId: string | null }>(
+        `SELECT id, nombre, duracion_minutos AS "duracionMinutos", sede_id::text AS "sedeId"
+           FROM configuraciones_simulacro WHERE id = $1 FOR UPDATE`, [simulacroId],
+      );
+      if (!config[0]) throw new ErrorBancoPreguntas('no-encontrado', 'Simulacro no encontrado.');
+      if (!config[0].sedeId) throw new ErrorBancoPreguntas('conflicto', 'El simulacro histórico no tiene sede clasificable.');
+      if (await this.estaPublicado(tx, simulacroId)) throw new ErrorBancoPreguntas('conflicto', 'El simulacro ya fue publicado.');
+
+      const { rows: cantidades } = await tx.query<{ cursoId: string; cantidad: number }>(
+        `SELECT curso_id AS "cursoId", cantidad FROM cantidades_curso_simulacro
+          WHERE simulacro_id = $1 ORDER BY curso_id`, [simulacroId],
+      );
+      const { rows: seleccion } = await tx.query<CandidataSeleccion & { orden: number; contenido: ContenidoPregunta }>(
+        `SELECT p.id AS "preguntaId", s.numero_version AS "numeroVersion", p.sede_id::text AS "sedeId",
+                p.curso_id AS "cursoId", p.habilitada, v.contenido, v.estado,
+                v.autor_docente_id AS "autorDocenteId", v.validada_por AS "validadaPor", v.validada_en AS "validadaEn",
+                s.orden
+           FROM seleccion_preguntas_simulacro s
+           JOIN preguntas_banco p ON p.id = s.pregunta_id
+           JOIN versiones_pregunta_banco v ON v.pregunta_id = s.pregunta_id AND v.numero_version = s.numero_version
+          WHERE s.simulacro_id = $1 ORDER BY p.curso_id, s.orden FOR SHARE OF p, v`, [simulacroId],
+      );
+      const cursos = cantidades.map(c => ({
+        simulacroId, sedeId: config[0].sedeId!, cursoId: c.cursoId, cantidad: c.cantidad,
+        publicado: false,
+        seleccion: seleccion.filter(p => p.cursoId === c.cursoId)
+          .map(p => ({ preguntaId: p.preguntaId, numeroVersion: p.numeroVersion, orden: p.orden })),
+      }));
+      const todasLasPreguntas = seleccion.map(({ contenido, ...fila }) => ({ ...contenido, ...fila }));
+      const { rows: entregas } = await tx.query<{ entregaId: string; estado: 'RECIBIDA' | 'EN_PROCESO' | 'PENDIENTE_REVISION' | 'VALIDADA' | 'ERROR' }>(
+        `SELECT id AS "entregaId", estado FROM entregas_preguntas
+          WHERE simulacro_id = $1 ORDER BY id FOR SHARE`, [simulacroId],
+      );
+      validarPublicacionBanco(cursos, todasLasPreguntas, entregas);
+      const preguntas = seleccion.map(({ preguntaId, cursoId, contenido }) => ({
+        id: preguntaId, cursoId, ...contenido,
+      }));
+      await tx.query(
+        `INSERT INTO versiones_simulacro (id, nombre, duracion_minutos, preguntas)
+         VALUES ($1,$2,$3,$4)`,
+        [simulacroId, config[0].nombre, config[0].duracionMinutos, JSON.stringify(preguntas)],
+      );
+    });
+  }
+
+  async listarCandidatas(sedeId: string, cursoId: string): Promise<CandidataSeleccion[]> {
+    const { rows } = await this.bd.query<CandidataSeleccion & { contenido: ContenidoPregunta }>(
+      `SELECT p.id AS "preguntaId", p.version_actual AS "numeroVersion", p.sede_id::text AS "sedeId",
+              p.curso_id AS "cursoId", p.habilitada, v.contenido, v.estado,
+              v.autor_docente_id AS "autorDocenteId", v.validada_por AS "validadaPor", v.validada_en AS "validadaEn"
+         FROM preguntas_banco p JOIN versiones_pregunta_banco v
+           ON v.pregunta_id = p.id AND v.numero_version = p.version_actual
+        WHERE p.sede_id = $1 AND p.curso_id = $2 AND p.habilitada
+        ORDER BY p.id`, [Number(sedeId), cursoId],
+    );
+    return rows.map(({ contenido, ...fila }) => ({ ...contenido, ...fila }));
+  }
+
+  private async buscarEn(tx: PoolClient, sedeId: string, claveIdempotencia: string, bloquear: boolean) {
+    const { rows } = await tx.query<EntregaPregunta>(
+      `SELECT id, sede_id::text AS "sedeId", curso_id AS "cursoId", simulacro_id AS "simulacroId",
+              docente_id AS "docenteId", archivo, mime, clave_idempotencia AS "claveIdempotencia",
+              huella_sha256 AS "huellaSha256", estado, motivo_error AS "motivoError"
+       FROM entregas_preguntas WHERE sede_id = $1 AND clave_idempotencia = $2${bloquear ? ' FOR UPDATE' : ''}`,
+      [Number(sedeId), claveIdempotencia],
+    );
+    return rows[0] ?? null;
+  }
+
+  private async estaPublicado(tx: PoolClient, simulacroId: string): Promise<boolean> {
+    const { rows } = await tx.query<{ publicado: boolean }>(
+      'SELECT EXISTS (SELECT 1 FROM versiones_simulacro WHERE id = $1) AS publicado', [simulacroId],
+    );
+    return rows[0]?.publicado ?? false;
+  }
+}
+
+function mismoContenido(actual: EntregaPregunta, nueva: EntregaPregunta): boolean {
+  return actual.huellaSha256 === nueva.huellaSha256 && actual.docenteId === nueva.docenteId &&
+    actual.cursoId === nueva.cursoId && actual.simulacroId === nueva.simulacroId && actual.mime === nueva.mime;
+}
+
+function contenidoDe(pregunta: VersionPregunta): ContenidoPregunta {
+  return {
+    enunciado: pregunta.enunciado, alternativas: pregunta.alternativas, correcta: pregunta.correcta,
+    ...(pregunta.temaId !== undefined && { temaId: pregunta.temaId }),
+  };
+}

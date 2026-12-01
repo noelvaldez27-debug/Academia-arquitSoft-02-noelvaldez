@@ -63,6 +63,8 @@ export class PostgresVersionSimulacro {
   }
 
   async congelar(id: string): Promise<SimulacroParaRendicion> {
+    // Rendición proporciona una transacción compartida; esta fila serializa la congelación con los cambios de selección.
+    await this.bd.query('SELECT id FROM configuraciones_simulacro WHERE id = $1 FOR UPDATE', [id]);
     let version = await this.buscar(id);
     if (!version) {
       const { rows } = await this.bd.query<Version>(
