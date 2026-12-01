@@ -118,6 +118,10 @@ RF43: AS configura las cantidades por curso; solo puede publicarse cuando todas 
 
 RF44: se permite descargar el cuadernillo consolidado antes de la publicación, con una sola versión y sin claves, respuestas correctas marcadas, soluciones ni explicaciones. Una pregunta puede reutilizarse únicamente en simulacros futuros de la misma sede.
 
+### Resolución aprobada de reemplazos y preguntas sobrantes · 2026-12-01
+
+Antes de publicar, el administrador puede reemplazar preguntas seleccionadas únicamente con preguntas validadas del mismo curso y sede. Modificar el contenido de una pregunta crea una versión nueva, que requiere validación docente; se conservan versiones anteriores, trazabilidad y preguntas históricas. La publicación congela la versión del simulacro. El docente puede entregar más preguntas que las requeridas; todas pasan por validación docente y el administrador selecciona explícitamente el número configurado. Las preguntas válidas sobrantes quedan disponibles solo en el banco de la sede de origen para futuros simulacros; no se agregan automáticamente ni se comparten entre sedes. No se permiten duplicados dentro del mismo simulacro ni superar la cantidad configurada.
+
 La migración conservará sin inferencia la sede de filas históricas ambiguas. Las reglas anteriores de RF40–45 se consideran aprobadas para análisis y SDD; las pruebas y contratos se incorporan en sus tareas, todavía no implementadas fuera del bloque Usuarios.
 
 ### Reglas confirmadas y decisiones pendientes restantes

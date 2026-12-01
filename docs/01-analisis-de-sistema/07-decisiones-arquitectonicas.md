@@ -81,4 +81,10 @@ La clasificación explícita de filas legadas será una acción administrativa a
 | Cuadernillo | Regla aprobada. | AG global y AS de su sede descargan antes o después de publicar; archivo consolidado sin claves, respuestas marcadas ni soluciones. | Banco, Rendición, Frontend |
 | Historial, IA y seguimiento | Confidencialidad e historia aprobadas; cadencia de actualización es detalle técnico. | No asignar sedes arbitrariamente; no enviar a Gemini sin autorización específica; pruebas simuladas; preferir recarga/sondeo simple antes de añadir WebSockets. | Banco, Rendición, Resultados, Ranking, Analítica, Frontend |
 
+### Resolución final de reemplazos y sobrantes · 2026-12-01
+
+El usuario aprobó que, antes de publicación, las preguntas seleccionadas pueden reemplazarse solo por otras ya validadas del mismo curso y sede. Si cambia el contenido, se crea una versión nueva y requiere validación docente; las anteriores y su trazabilidad permanecen, sin eliminar preguntas históricas. La publicación congela la versión del simulacro. El docente puede presentar más preguntas que las requeridas; todas se validan y el administrador elige exactamente el cupo. Las válidas no seleccionadas permanecen en el banco de origen para futuros simulacros de esa sede, sin selección automática ni cruce entre sedes. No hay duplicados dentro de un simulacro ni se supera el cupo configurado.
+
+La tabla anterior que mostraba estos dos puntos como pendientes se conserva como historial y queda supersedida por esta decisión. Las reglas se implementarán con versiones append-only y selección explícita, sin alterar IDs históricos o publicar cambios en base operativa.
+
 En el alcance autorizado de esta continuación se implementa solo Usuarios 59–62; Banco y Simulacros quedan fuera por restricción de alcance, no por falta de aprobación de las reglas 1–12. Reemplazos y preguntas sobrantes deben quedar definidos antes de implementar esas operaciones de Banco. Los cambios de código de Usuarios preexistentes se conservaron fuera del commit documental anterior.
