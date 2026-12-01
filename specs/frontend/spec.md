@@ -189,3 +189,6 @@ El alta o vínculo de estudiante ya no ofrece selector de condición: el ciclo a
 - La ruta de vínculo de AG debe coincidir exactamente con `/api/usuarios/docentes/{id}/sedes` de Express/OpenAPI. No se agregan rutas alias.
 
 Estas especificaciones no acreditan usabilidad AC06: las pruebas automatizadas con API simulada y datos ficticios se reportan separadas de la validación manual del usuario.
+
+### Evidencia de cierre HU33/RF39
+La integración PostgreSQL aislada de la migración 027 aprobó 1/1 prueba real (evidencia del usuario, `evalua_net_test`). Los recorridos E2E focalizados de creación/listado, rendición e historial aprobaron 6/6 con Chrome, 3 en escritorio y 3 en móvil. F2.4 se cierra por cumplir migración, formulario/listado y validaciones automatizadas; las corridas E2E usan API simulada y datos sintéticos, por lo que no reemplazan AC06 ni pruebas manuales del sistema.

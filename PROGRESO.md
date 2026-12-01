@@ -11,13 +11,13 @@
 | --- | --- | --- |
 | 0 | Base del proyecto (Dockerfile, docker-compose, .env.example, CI con Jest) | terminado |
 | 1 | Gestión de Usuarios | mejoras 53–57 implementadas; integración PostgreSQL de alta docente multisedes pendiente. |
-| 2 | Banco de Preguntas | task16/18 implementadas; task17 espera integración de migración 027. |
+| 2 | Banco de Preguntas | tasks16–18 implementadas; migración 027 verificada en PostgreSQL aislado. |
 | 3 | Rendición de Examen | base terminada; adenda task12 implementada. |
 | 4 | Procesamiento de Resultados | base terminada; adenda task10 implementada. |
 | 5 | Ranking y Reportes | base y adenda task11 implementadas. |
 | 6 | Analítica del Estudiante | base y adendas task10 implementadas; AC06 humano pendiente. |
 | - | Validación de carga k6 | 3 VU conformes, 50 VU con incumplimiento; tarea 8 abierta |
-| - | Aplicación web (`frontend/`, React + Tailwind) | F2.3/F3.3/F4.2/F5.3/F6.3 implementadas; F2.4 espera integración de migración 027. AC06 humano pendiente. |
+| - | Aplicación web (`frontend/`, React + Tailwind) | F2.3/F2.4/F3.3/F4.2/F5.3/F6.3 implementadas; AC06 humano pendiente. |
 
 ## Decisiones ya tomadas (no reabrir sin avisar al usuario)
 - Nadie se registra solo: las cuentas las crea siempre un administrador (RC09)
@@ -120,6 +120,13 @@ Código de Banco17/18, Usuarios57 y propagación de nombres a Rendición, Result
 Validaciones ejecutadas en esta continuación: frontend Jest 5 suites/20 pruebas aprobadas; backend focalizado 11 suites/35 pruebas aprobadas y una integración PostgreSQL omitida por falta de `USUARIOS_TEST_DATABASE_URL`; contrato Banco HTTP/OpenAPI 1 suite/2 pruebas aprobado tras permitir loopback; compilaciones backend y frontend aprobadas. La última compilación backend terminó correctamente; la compilación frontend previa a los últimos cambios de prueba también aprobó, repetirla tras este ajuste. Una corrida combinada de Jest backend falló únicamente al abrir listeners dentro del sandbox (`connect EACCES 127.0.0.1`); la misma suite HTTP puntual pasó autorizada. Sin migraciones aplicadas, PostgreSQL operativo, Docker, `.env`, llamadas Gemini ni pruebas de carga.
 
 Pendiente técnico agrupado: configurar temporalmente `USUARIOS_TEST_DATABASE_URL` hacia `evalua_net_test` y ejecutar desde la raíz `npm test -- --runInBand src/modules/banco-preguntas/infraestructura/nombres-simulacro.integration.test.ts`; la prueba crea un esquema sintético dentro de transacción y hace rollback. La integración de Usuarios56, informada pendiente anteriormente, se puede ejecutar en el mismo entorno aislado. No ejecutar migración 027 sobre `evalua_net` sin autorización. E2E afectado quedó sin resultado por bloqueo de navegador en esta sesión. Código y documentación de esta entrega se registraron en `8c12a70 feat: nombrar simulacros y limitar consultas docentes`; el árbol estaba limpio y `git diff --check` aprobó. Siguiente paso exacto: desde PowerShell, con la variable temporal apuntando a `evalua_net_test`, repetir el Jest de integración de migración 027; luego volver a ejecutar el E2E focalizado `frontend/e2e/banco.spec.ts` con Chrome. No hacer push sin autorización.
+
+### Cierre de Banco 17 y Frontend F2.4 · 01/12/2026
+El usuario ejecutó la integración de `migraciones/027_nombres_descriptivos_simulacros.sql` contra `evalua_net_test`: PASS para CA-BP09, 1/1 suite y 1/1 prueba, 182 ms de prueba y 3.221 s total; PostgreSQL healthy y variables temporales eliminadas. La prueba confirmó nombres legibles de transición para configuraciones/snapshots preservando IDs y contenido. No aplicó la migración a la base operativa.
+
+Playwright focalizado se ejecutó con Chrome instalado y pasó 6/6 en 13.9 s: `banco.spec.ts` creación/listado del nombre, `rendicion.spec.ts` nombre al iniciar/reanudar, y `analitica.spec.ts` historial, en escritorio y móvil (3 por proyecto). La primera ejecución restringida se detuvo sin resultados; la corrida autorizada con acceso de proceso local completó. Junto a la evidencia anterior de Jest (frontend 20/20, backend 35/35, HTTP/OpenAPI 2/2) y builds backend/frontend, se cierran Banco17 y Frontend F2.4. No se repitieron Jest, builds ni PostgreSQL en esta continuación.
+
+AC03 y AC06 siguen pendientes; E2E automatizado no equivale a usabilidad manual. Sprint 2 permanece abierto; Sprint 3 no iniciado. No hubo push, cambio a PostgreSQL operativo, migración operativa, Docker, Gemini ni carga. Próximo paso: detener el desarrollo y esperar las nuevas reglas de negocio; antes de implementarlas, actualizar el análisis del sistema según instrucción del usuario.
 
 ### Punto de continuidad actualizado
 - Último commit funcional: `348b485 feat: limitar separatas al curso docente`; commit documental anterior `2b7206d`. Rama `main`, sin push. F2.3 validada; no repetir las pruebas aprobadas.
