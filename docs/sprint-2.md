@@ -633,3 +633,9 @@ Revalidación observada: Jest backend 14/14 en 5 suites, Jest frontend 4/4 en 2 
 ### Diseño RF43 / Rendición task13
 
 La SDD define programación por sede con reloj de servidor y vencimiento individual `min(inicio del intento + duración, fin programado)`. AS administra su sede y AG conserva alcance global; matrícula/eligibilidad, intento único, snapshots, recuperación, sincronización, claves y modalidades virtual/impresa siguen vigentes. Programación legada sin procedencia no se completa por inferencia, y no se modifica tras abrir la ventana. Banco expone los metadatos por puerto público para evitar acceso cruzado a sus tablas. Task13 queda cerrada como diseño; task14 implementará migración/contrato/validación, sin aplicar cambios a la base operativa.
+
+### Resultados por sede y adaptaciones esenciales de Ranking/Analítica
+
+Resultados 11 implementada: el cierre de Rendición transmite la sede del intento; Resultados la persiste y filtra sus consultas internas por simulacro/sede. Migración 034 asigna sede a legado solo por coincidencia exacta con un intento que registra sede; el resto se conserva sin clasificación. Ranking compara sede y simulacro del resultado frente al intento histórico. Analítica aplica filtros autorizados y valida cada cierre. No se cambiaron permisos, cálculo, snapshots ni contratos HTTP públicos. Swagger está disponible en `http://localhost:3000/api-docs/` y reúne los seis módulos.
+
+Validación real: compilaciones backend y frontend aprobadas; Jest focalizado: 13 suites aprobaron, 24 pruebas pasaron y la integración PostgreSQL quedó omitida por no tener configurada la URL aislada; el contrato REST/OpenAPI aprobó 1/1. La corrida inicial encontró una sede incoherente en el fixture de Ranking; corregido el fixture, la siguiente corrida aprobó. Falta ejecutar `postgres-resultados-sede.integration.test.ts` en `evalua_net_test`; no aplicar esta migración sobre la base operativa. AC03/AC06 pendientes, Sprint 2 abierto.

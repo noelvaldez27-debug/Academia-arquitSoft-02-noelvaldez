@@ -11,11 +11,11 @@ import { crearRutasReportes } from './reportes.routes';
 
 it('CA-RR03–CA-RR04 aplica los mismos filtros y permisos en JSON y Excel', async () => {
   const intentos = ['1', '2', '3'].map(id => ({
-    id, postulanteId: id, sedeId: id === '3' ? '2' : '1', carrera: 'MEDICINA', condicion: null,
+    id, simulacroId: 'sintetico', postulanteId: id, sedeId: id === '3' ? '2' : '1', carrera: 'MEDICINA', condicion: null,
     inicio: '2026-11-25T12:00:00.000Z', cierre: id === '2' ? null : '2026-11-25T12:10:00.000Z',
   }));
   const proyeccion = proyectarRanking(intentos, [intentos[0], intentos[2]].map(({ id }) => ({
-    examenId: id, puntajeCentesimos: 50000, correctas: 1, incorrectas: 0, omitidas: 1,
+    examenId: id, simulacroId: 'sintetico', sedeId: id === '3' ? '2' : '1', puntajeCentesimos: 50000, correctas: 1, incorrectas: 0, omitidas: 1,
     porCurso: [{ cursoId: 'c', correctas: 1, incorrectas: 0, omitidas: 1 }],
   })), false);
   const consultar = async () => proyeccion;

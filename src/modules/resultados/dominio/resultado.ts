@@ -8,6 +8,7 @@ export interface ExamenParaCalificar {
   examenId: string;
   postulanteId: string;
   simulacroId: string;
+  sedeId?: string | null;
   respuestas: { numero: number; alternativa: Alternativa | null }[];
 }
 type Correccion = 'correctas' | 'incorrectas' | 'omitidas';
@@ -20,6 +21,7 @@ export interface Resultado extends Conteos {
   examenId: string;
   postulanteId: string;
   simulacroId: string;
+  sedeId: string | null;
   puntajeCentesimos: number;
   porCurso: (Conteos & { cursoId: string })[];
   detalle: { preguntaId: string; cursoId: string; correccion: Correccion }[];
@@ -62,7 +64,7 @@ export function calificar(examen: ExamenParaCalificar, claves: ClavePregunta[]):
   const puntajeCentesimos = Number((2n * numerador + cantidad) / (2n * cantidad));
   const { examenId, postulanteId, simulacroId } = examen;
   return {
-    examenId, postulanteId, simulacroId, puntajeCentesimos, ...generales, detalle,
+    examenId, postulanteId, simulacroId, sedeId: examen.sedeId ?? null, puntajeCentesimos, ...generales, detalle,
     porCurso: Array.from(cursos, ([cursoId, conteo]) => ({ cursoId, ...conteo })),
   };
 }

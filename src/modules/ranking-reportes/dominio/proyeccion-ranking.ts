@@ -2,6 +2,7 @@ import { clasificar, ParticipanteRanking } from './clasificacion';
 
 export interface IntentoRanking {
   id: string;
+  simulacroId: string;
   postulanteId: string;
   carrera: string | null;
   sedeId: string | null;
@@ -12,6 +13,8 @@ export interface IntentoRanking {
 
 export interface CalificacionRanking {
   examenId: string;
+  simulacroId?: string;
+  sedeId?: string | null;
   puntajeCentesimos: number;
   correctas: number;
   incorrectas: number;
@@ -35,7 +38,11 @@ export function proyectarRanking(
   intentos: IntentoRanking[], resultados: CalificacionRanking[], cerrado: boolean,
 ): ProyeccionRanking {
   const cerrados = new Map(intentos.filter(intento => intento.cierre !== null).map(intento => [intento.id, intento]));
-  const calificaciones = resultados.filter(resultado => cerrados.has(resultado.examenId));
+  const calificaciones = resultados.filter(resultado => {
+    const intento = cerrados.get(resultado.examenId);
+    return intento && (!resultado.simulacroId || resultado.simulacroId === intento.simulacroId) &&
+      (resultado.sedeId == null || resultado.sedeId === intento.sedeId);
+  });
   const grupos = new Map<string, ProyeccionRanking['ambitos'][number]>();
   const general = { carrera: null, sedeId: null, filas: [] as FilaRanking[] };
   grupos.set(JSON.stringify([null, null]), general);

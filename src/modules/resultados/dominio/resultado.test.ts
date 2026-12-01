@@ -1,7 +1,7 @@
 import { calificar, ClavePregunta, ExamenParaCalificar } from './resultado';
 
 const examen = (respuestas: ExamenParaCalificar['respuestas'] = []): ExamenParaCalificar => ({
-  examenId: 'e', postulanteId: 'u', simulacroId: 's', respuestas,
+  examenId: 'e', postulanteId: 'u', simulacroId: 's', sedeId: 'sede-sintetica', respuestas,
 });
 const claves = (n: number): ClavePregunta[] => Array.from({ length: n }, (_, i) => ({
   preguntaId: 'p' + i, cursoId: i % 2 ? 'c2' : 'c1', correcta: 'A',
@@ -33,6 +33,13 @@ it('CA-PR02 agrupa aciertos, errores y omisiones, incluida una marca borrada', (
       { cursoId: 'c1', correctas: 1, incorrectas: 0, omitidas: 1 },
       { cursoId: 'c2', correctas: 0, incorrectas: 1, omitidas: 1 },
     ] });
+});
+
+it('CA-PR09 conserva la sede verificada junto al ID del simulacro sin alterar la calificación', () => {
+  expect(calificar(examen([{ numero: 1, alternativa: 'A' }]), claves(1))).toMatchObject({
+    sedeId: 'sede-sintetica', simulacroId: 's', puntajeCentesimos: 100_000,
+  });
+  expect(calificar({ ...examen(), sedeId: null }, claves(1))).toMatchObject({ sedeId: null });
 });
 
 it('CA-PR01 rechaza una versión vacía o duplicada y marcas ajenas o duplicadas', () => {

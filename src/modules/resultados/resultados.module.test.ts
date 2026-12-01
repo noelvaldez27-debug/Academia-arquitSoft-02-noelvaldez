@@ -7,7 +7,7 @@ import { rutasOpenApiResultados } from './presentacion/resultados.openapi';
 
 it('CA-PR05 distingue pendiente, ajeno y procesado y proyecta solo campos autorizados', async () => {
   let listo = false;
-  const guardado = { examenId: 'e', simulacroId: 's', postulanteId: 'u', puntajeCentesimos: 33_333,
+  const guardado = { examenId: 'e', simulacroId: 's', postulanteId: 'u', sedeId: 'sede-sintetica', puntajeCentesimos: 33_333,
     correctas: 1, incorrectas: 1, omitidas: 1,
     porCurso: [{ cursoId: 'mat', correctas: 1, incorrectas: 1, omitidas: 1 }], detalle: [{ preguntaId: 'p' }] };
   const query = jest.fn(async () => ({ rows: listo ? [guardado] : [] }));
@@ -18,7 +18,7 @@ it('CA-PR05 distingue pendiente, ajeno y procesado y proyecta solo campos autori
     next();
   };
   const auth = { autenticar, requerirRol: () => (_req: unknown, _res: unknown, next: () => void) => next() };
-  const consultar = jest.fn(async id => id === 'e' ? { examenId: id, postulanteId: 'u', simulacroId: 's', respuestas: [] } : null);
+  const consultar = jest.fn(async id => id === 'e' ? { examenId: id, postulanteId: 'u', simulacroId: 's', sedeId: 'sede-sintetica', respuestas: [] } : null);
   const nombres = jest.fn(async (_ids: string[]) => [{ id: 'mat', nombre: 'Matemática' }]);
   const modulo = new ResultadosModule({ query } as unknown as Pool, { consultar }, auth as unknown as MiddlewareAutenticacion, nombres);
   const http = request(crearApp({ rutasResultados: modulo.rutas, rutasOpenApiAdicionales: rutasOpenApiResultados }));
@@ -38,7 +38,7 @@ it('CA-PR05 distingue pendiente, ajeno y procesado y proyecta solo campos autori
   expect(nombres).toHaveBeenCalledWith(['mat']);
   expect(await modulo.consultas.porSimulacro('s')).toEqual([guardado]);
   expect(await modulo.consultas.porPostulante('u', 'a')).toEqual([guardado]);
-  expect(query).toHaveBeenCalledWith(expect.stringContaining('postulante_id = $1'), ['u', 'a']);
+  expect(query).toHaveBeenCalledWith(expect.stringContaining('postulante_id = $1'), ['u', 'a', null]);
   query.mockRejectedValueOnce(new Error('BD'));
   await http.get(url).set('x-usuario', 'u').expect(503);
 });

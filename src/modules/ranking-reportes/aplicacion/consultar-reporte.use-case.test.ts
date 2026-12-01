@@ -3,11 +3,12 @@ import { proyectarRanking } from '../dominio/proyeccion-ranking';
 
 function preparar() {
   const intentos = ['1', '2', '3'].map((id, index) => ({
-    id, postulanteId: `p${id}`, sedeId: ['hana', 'urin', 'central'][index], carrera: 'MEDICINA',
+    id, simulacroId: 'sintetico', postulanteId: `p${id}`, sedeId: ['hana', 'urin', 'central'][index], carrera: 'MEDICINA',
     condicion: null, inicio: '2026-11-28T12:00:00.000Z', cierre: '2026-11-28T12:10:00.000Z',
   }));
   const proyeccion = proyectarRanking(intentos, intentos.map((intento, index) => ({
-    examenId: intento.id, puntajeCentesimos: 50000, correctas: index + 1, incorrectas: 0, omitidas: 0,
+    examenId: intento.id, simulacroId: intento.simulacroId, sedeId: intento.sedeId,
+    puntajeCentesimos: 50000, correctas: index + 1, incorrectas: 0, omitidas: 0,
     porCurso: [{ cursoId: 'algebra', correctas: index + 1, incorrectas: 0, omitidas: 0 }],
   })), true);
   const consultar = jest.fn().mockResolvedValue(proyeccion);

@@ -97,4 +97,4 @@ Historial, métricas, filtros y recomendaciones respetan sede, curso y simulacro
 
 ### Estado vigente de RF45 · análisis actualizado
 
-Se confirman autorización por sede/curso/simulacro, conservación de historia, escala y snapshots, y no comparar exámenes distintos. Los contratos entre Banco/Rendición/Resultados/Ranking/Analítica siguen por definir; los registros históricos sin origen probado no se asignan y las métricas no se recalculan.
+Se confirma autorización por sede/curso/simulacro, conservación de historia, escala y snapshots, y no comparar exámenes distintos. Analítica solicita a Resultados páginas con filtro de simulacro/sede y verifica la sede contra el cierre exacto del intento. Los registros históricos sin origen probado no reciben sede inferida y las métricas originales no se recalculan.

@@ -13,11 +13,11 @@
 | 1 | Gestión de Usuarios | tasks59–62 completadas; CA-U31/U32 integrada en `evalua_net_test`. |
 | 2 | Banco de Preguntas | tasks19–28 implementadas; task29 mantiene integración PostgreSQL aislada de migraciones 029–033 y Playwright. Migración 033 no aplicada a la base operativa. |
 | 3 | Rendición de Examen | base terminada; adenda task12 implementada. |
-| 4 | Procesamiento de Resultados | base terminada; adenda task10 implementada. |
-| 5 | Ranking y Reportes | base y adenda task11 implementadas. |
-| 6 | Analítica del Estudiante | base y adendas task10 implementadas; AC06 humano pendiente. |
+| 4 | Procesamiento de Resultados | task11 implementada; integración aislada de migración 034 pendiente. |
+| 5 | Ranking y Reportes | task12 de filtros por simulacro/sede implementada y probada. |
+| 6 | Analítica del Estudiante | task11 de alcance histórico por sede/simulacro implementada y probada; AC06 humano pendiente. |
 | - | Validación de carga k6 | 3 VU conformes, 50 VU con incumplimiento; tarea 8 abierta |
-| - | Aplicación web (`frontend/`, React + Tailwind) | F1.12/F2.5 implementadas; F5.4 parcial con revisión visual de preguntas, rendición visual y descarga del cuadernillo; resultados/ranking y Playwright focalizado pendientes. AC06 humano pendiente. |
+| - | Aplicación web (`frontend/`, React + Tailwind) | F1.12/F2.5 implementadas; F5.4 parcial con revisión visual, rendición visual y descarga del cuadernillo; queda Playwright focalizado y AC06 humano. |
 
 ## Decisiones ya tomadas (no reabrir sin avisar al usuario)
 - Nadie se registra solo: las cuentas las crea siempre un administrador (RC09)
@@ -563,3 +563,9 @@ Revalidación de esta sesión: backend 14/14 en 5 suites y frontend 4/4 en 2 sui
 Intento de Playwright de Banco: `npm run test:e2e -- e2e/banco.spec.ts` inició la vista previa, pero no produjo salida ni resultados por ~70 s; se interrumpió una sola vez. No se declara E2E aprobado.
 
 Rendición task13: SDD de RF43 cerrada con la regla aprobada de plazo efectivo `min(inicio + duración, fin_programado)`, permisos AG/AS, publicación solo tras selección completa y validada, timestamps de servidor, preservación de legados no clasificables y contrato por puerto Banco→Rendición. Es diseño documentado, sin cambio de código ni pruebas. Nueva task14 deja pendiente implementación y pruebas. Sprint 2 sigue abierto.
+
+### Resultados 11 y adaptaciones mínimas de Ranking/Analítica · preparación de demo
+
+Resultados conserva sede y simulacro verificados del intento; la migración 034 añade `sede_id`, completa solo coincidencias exactas con sede explícita y crea índice. Los datos sin evidencia siguen sin clasificar. Ranking contrasta sede/simulacro de cada calificación con el intento y Analítica limita agregados a los filtros autorizados. Se mantienen APIs públicas, cálculos, permisos y snapshots; Swagger presenta rutas de los seis módulos en `/api-docs/`. No se aplicó la migración a la base operativa.
+
+Validación real de esta continuación: `npm run build` backend y `npm run build --prefix frontend` aprobados; Jest focalizado final: 13 suites aprobadas, 24 pruebas aprobadas y una integración omitida por ausencia de `USUARIOS_TEST_DATABASE_URL`; contrato REST/OpenAPI: 1 suite y 1 prueba aprobadas. La primera ejecución con permiso local detectó fixture de Ranking con sede distinta del intento; se corrigió el dato sintético y la segunda corrida aprobó. Un primer intento fue bloqueado por `EACCES 127.0.0.1`. Integración PostgreSQL 034 y validación manual siguen pendientes; AC03/AC06 pendientes, Sprint 2 abierto y Sprint 3 no iniciado.

@@ -7,27 +7,27 @@ import { PostgresResultadoRepository } from './infraestructura/postgres-resultad
 import { crearRutasResultados } from './presentacion/resultado.routes';
 
 export interface ConsultaResultadosInterna {
-  porSimulacro(id: string, despues?: string): Promise<Resultado[]>;
+  porSimulacro(id: string, despues?: string, sedeId?: string): Promise<Resultado[]>;
   porPostulante(id: string, despues?: string): Promise<Resultado[]>;
   contarCalificados(ids: string[]): Promise<number>;
-  totalesPorSimulacro(): Promise<{ id: string; total: number }[]>;
+  totalesPorSimulacro(sedeId?: string): Promise<{ id: string; total: number }[]>;
 }
 
 export class ResultadosModule {
   readonly rutas;
   readonly consultas: ConsultaResultadosInterna;
-  readonly resultadosParaAnalitica: (simulacroId: string | undefined, despues?: string) => Promise<Resultado[]>;
+  readonly resultadosParaAnalitica: (simulacroId: string | undefined, despues?: string, sedeId?: string) => Promise<Resultado[]>;
 
   constructor(pool: Pool, examenes: ExamenesFinalizadosPort, auth: MiddlewareAutenticacion, nombresCursos: NombresCursos) {
     const repo = new PostgresResultadoRepository(pool);
-    this.resultadosParaAnalitica = (simulacroId, despues) => repo.listarParaAnalitica(simulacroId, despues);
+    this.resultadosParaAnalitica = (simulacroId, despues, sedeId) => repo.listarParaAnalitica(simulacroId, despues, sedeId);
     this.rutas = crearRutasResultados(new ConsultarResultadoUseCase(id => repo.buscar(id), examenes, nombresCursos),
       auth.autenticar, auth.requerirRol(RolUsuario.Postulante));
     this.consultas = {
-      porSimulacro: (id, despues) => repo.listar('simulacro_id', id, despues),
+      porSimulacro: (id, despues, sedeId) => repo.listar('simulacro_id', id, despues, sedeId),
       porPostulante: (id, despues) => repo.listar('postulante_id', id, despues),
       contarCalificados: ids => repo.contarCalificados(ids),
-      totalesPorSimulacro: () => repo.totalesPorSimulacro(),
+      totalesPorSimulacro: sedeId => repo.totalesPorSimulacro(sedeId),
     };
   }
 }

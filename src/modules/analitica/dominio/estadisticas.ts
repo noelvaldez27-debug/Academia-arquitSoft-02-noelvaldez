@@ -12,6 +12,7 @@ export interface ResultadoAcademico extends Conteos {
   examenId: string;
   postulanteId: string;
   simulacroId: string;
+  sedeId?: string | null;
   puntajeCentesimos: number;
   porCurso: ConteosCurso[];
 }

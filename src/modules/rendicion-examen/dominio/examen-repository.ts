@@ -5,6 +5,7 @@ export interface ExamenFinalizado {
   examenId: string;
   postulanteId: string;
   simulacroId: string;
+  sedeId: string | null;
   respuestas: Respuesta[];
 }
 

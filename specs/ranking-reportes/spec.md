@@ -94,4 +94,4 @@ AG consulta globalmente; AS queda limitado a su sede; docentes activos a curso p
 
 ### Estado vigente de RF45 · análisis actualizado
 
-Se confirman permisos globales/locales y comparación solo dentro del mismo simulacro. Representación y tratamiento de resultados legados sin sede demostrable requieren auditoría; conservarlos sin atribuir sede y definir luego una clasificación autorizada.
+Se confirman permisos globales/locales y comparación solo dentro del mismo simulacro. La proyección usa la sede y simulacro del intento cerrado como referencia; descarta metadatos contradictorios en el resultado. Los resultados legados sin sede demostrable se preservan y no se atribuyen a una sede.

@@ -122,7 +122,8 @@ export class PostgresExamenRepository implements ExamenRepository {
 
   async consultarFinalizado(id: string): Promise<ExamenFinalizado | null> {
     const { rows } = await this.bd.query<ExamenFinalizado>(
-      `SELECT id AS "examenId", postulante_id AS "postulanteId", simulacro_id AS "simulacroId", respuestas
+      `SELECT id AS "examenId", postulante_id AS "postulanteId", simulacro_id AS "simulacroId",
+              sede_inicial AS "sedeId", respuestas
        FROM examenes_rendicion WHERE id = $1 AND cierre IS NOT NULL`, [id],
     );
     return rows[0] ?? null;

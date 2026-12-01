@@ -27,7 +27,7 @@ it('CA-RR02 y CA-RR03 conectan las fuentes históricas, la transacción y la con
     padron: async () => null,
   }, {
     porSimulacro: async (_id, cursor) => cursor ? [] : [{
-      examenId: 'e', simulacroId: 's', postulanteId: 'p', puntajeCentesimos: 100000,
+      examenId: 'e', simulacroId: 's', postulanteId: 'p', sedeId: null, puntajeCentesimos: 100000,
       correctas: 1, incorrectas: 0, omitidas: 0, porCurso: [], detalle: [],
     }],
     porPostulante: async () => [], contarCalificados: async () => 1, totalesPorSimulacro: async () => [],

@@ -53,7 +53,7 @@ export class ErrorEstadisticas extends Error {
 
 export class ConsultarEstadisticasUseCase {
   constructor(
-    private readonly resultados: (simulacroId: string | undefined, cursor?: string) => Promise<ResultadoGrupal[]>,
+    private readonly resultados: (simulacroId: string | undefined, cursor?: string, sedeId?: string) => Promise<ResultadoGrupal[]>,
     private readonly intentos: (ids: string[]) => Promise<IntentoCerrado[]>,
     private readonly preguntas: (ids: string[]) => Promise<PreguntaHistorica[]>,
     private readonly consultarAlcanceDocente: (docenteId: string) => Promise<AlcanceDocenteConsultado | null>,
@@ -83,12 +83,12 @@ export class ConsultarEstadisticasUseCase {
     let intentosSinSedeHistorica = 0;
 
     if (!asignados || asignados.size) {
-      for await (const lote of paginar(cursor => this.resultados(filtros.simulacroId, cursor), fila => fila.examenId)) {
+      for await (const lote of paginar(cursor => this.resultados(filtros.simulacroId, cursor, sedeId), fila => fila.examenId)) {
         const cierres = new Map((await this.intentos(lote.map(fila => fila.examenId))).map(fila => [fila.id, fila]));
         const validos = lote.filter(fila => {
           const cierre = cierres.get(fila.examenId);
           return cierre && cierre.postulanteId === fila.postulanteId && cierre.simulacroId === fila.simulacroId &&
-            (!sedeId || cierre.sedeId === sedeId) &&
+            (!sedeId || cierre.sedeId === sedeId) && (fila.sedeId == null || fila.sedeId === cierre.sedeId) &&
             (!sedesDocente || (cierre.sedeId !== null && sedesDocente.has(cierre.sedeId)));
         });
         const faltantes = [...new Set(validos.map(fila => fila.simulacroId))]

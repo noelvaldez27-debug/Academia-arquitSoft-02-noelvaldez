@@ -7,7 +7,7 @@ import { AnaliticaModule, rutasOpenApiAnalitica } from './index';
 
 test('CA-AE03 y CA-AE04 integra rutas, resultados, persistencia y ServicioIA simulado', async () => {
   const resultado = {
-    examenId: 'e1', postulanteId: 'p1', simulacroId: 's1', puntajeCentesimos: 0,
+    examenId: 'e1', postulanteId: 'p1', simulacroId: 's1', sedeId: 'sede-sintetica', puntajeCentesimos: 0,
     correctas: 0, incorrectas: 3, omitidas: 2, detalle: [],
     porCurso: [{ cursoId: 'c1', correctas: 0, incorrectas: 3, omitidas: 2 }],
   };

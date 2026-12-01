@@ -7,9 +7,10 @@ function preparar() {
     { examenId: 'e3', simulacroId: 's2', sedeId: null, correccion: 'correctas' },
     { examenId: 'e4', simulacroId: 's3', sedeId: 'hana', correccion: 'correctas' },
   ] as const;
-  const resultados = jest.fn(async (simulacroId?: string, cursor?: string) => cursor ? [] :
-    calificaciones.filter(fila => !simulacroId || fila.simulacroId === simulacroId).map(fila => ({
+  const resultados = jest.fn(async (simulacroId?: string, cursor?: string, sedeId?: string) => cursor ? [] :
+    calificaciones.filter(fila => (!simulacroId || fila.simulacroId === simulacroId) && (!sedeId || fila.sedeId === sedeId)).map(fila => ({
       examenId: fila.examenId, postulanteId: 'p' + fila.examenId, simulacroId: fila.simulacroId,
+      sedeId: fila.sedeId,
       correctas: 0, incorrectas: 0, omitidas: 0, puntajeCentesimos: 0, porCurso: [],
       detalle: [{ preguntaId: 'q1', cursoId: 'c1', correccion: fila.correccion }],
     })));

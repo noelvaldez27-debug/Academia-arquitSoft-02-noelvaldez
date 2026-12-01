@@ -12,9 +12,9 @@ test('CA-VS03 el grupo del reporte usa carrera y sede del padrón, incluso cuand
   const proyeccion = {
     definitiva: true,
     intentos: [
-      { id: 'e1', postulanteId: 'p1', sedeId: '2', carrera: 'INGENIERIA', condicion: null,
+      { id: 'e1', simulacroId: 's', postulanteId: 'p1', sedeId: '2', carrera: 'INGENIERIA', condicion: null,
         inicio: '2026-01-01T00:00:00Z', cierre: '2026-01-01T00:04:00Z' },
-      { id: 'e2', postulanteId: 'fuera', sedeId: '1', carrera: 'MEDICINA', condicion: null,
+      { id: 'e2', simulacroId: 's', postulanteId: 'fuera', sedeId: '1', carrera: 'MEDICINA', condicion: null,
         inicio: '2026-01-01T00:00:00Z', cierre: null },
     ],
     calificaciones: [{ examenId: 'e1', puntajeCentesimos: 100000, correctas: 1, incorrectas: 0, omitidas: 0, porCurso: [] }],

@@ -51,4 +51,4 @@ Los resultados mantienen la sede y el ID/versión del simulacro de origen verifi
 
 ### Estado vigente de RF45 · análisis actualizado
 
-Se confirman escala 0–1000, historial, claves protegidas, alcance autorizado por sede/simulacro y la prohibición de comparar IDs distintos como una misma evaluación. Contratos/dimensiones entre Rendición, Resultados, Ranking y Analítica quedan por precisar. No atribuir sede a historia sin evidencia ni recalcular snapshots.
+Se confirman escala 0–1000, historial, claves protegidas, alcance autorizado por sede/simulacro y la prohibición de comparar IDs distintos como una misma evaluación. El contrato interno de Rendición aporta el `sedeId` copiado del snapshot del intento; Resultados persiste `sedeId` nullable junto al ID de simulacro. Para legado, solo se completa desde `examenes_rendicion.sede_inicial` con coincidencia exacta por examen y valor explícito; las demás filas permanecen no clasificadas. Las consultas internas permiten filtrar por simulacro y sede sin alterar cálculo ni endpoint de calificación propia. No atribuir sede sin evidencia ni recalcular snapshots.

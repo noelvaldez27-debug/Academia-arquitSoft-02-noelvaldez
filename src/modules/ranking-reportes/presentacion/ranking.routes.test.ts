@@ -7,10 +7,10 @@ import { crearRutasRanking } from './ranking.routes';
 
 it('CA-RR03 devuelve el puesto propio y aplica los límites administrativos por sede', async () => {
   const intentos = ['1', '2'].map(id => ({
-    id, postulanteId: id, sedeId: id, carrera: 'MEDICINA', condicion: null, inicio: 'inicio', cierre: 'cierre',
+    id, simulacroId: 'sintetico', postulanteId: id, sedeId: id, carrera: 'MEDICINA', condicion: null, inicio: 'inicio', cierre: 'cierre',
   }));
   const proyeccion = proyectarRanking(intentos, intentos.map(({ id }) => ({
-    examenId: id, puntajeCentesimos: 50000, correctas: 1, incorrectas: 0, omitidas: 1, porCurso: [],
+    examenId: id, simulacroId: 'sintetico', sedeId: id, puntajeCentesimos: 50000, correctas: 1, incorrectas: 0, omitidas: 1, porCurso: [],
   })), false);
   const consultar = jest.fn().mockResolvedValue(proyeccion);
   const autenticar: MiddlewareAutenticacion['autenticar'] = async (req, res, next) => {
