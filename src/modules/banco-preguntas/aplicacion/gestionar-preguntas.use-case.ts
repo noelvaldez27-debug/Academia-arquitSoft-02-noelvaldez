@@ -43,6 +43,9 @@ export class GestionarPreguntasUseCase {
     requerirGeneral(actor);
     const actual = await this.preguntas.buscar(id);
     if (!actual) throw new ErrorBancoPreguntas('no-encontrado', 'Pregunta no encontrada.');
+    if (actual.sedeId) {
+      throw new ErrorBancoPreguntas('conflicto', 'Las preguntas de una sede deben cambiar mediante una nueva versión validada por el docente.');
+    }
     if (actual.propuestaId) {
       throw new ErrorBancoPreguntas('conflicto', 'Edita la propuesta de origen para solicitar una nueva validación docente.');
     }

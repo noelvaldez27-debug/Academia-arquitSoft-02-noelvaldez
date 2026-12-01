@@ -78,6 +78,19 @@ it('permite al administrador de sede consultar solo el catálogo compartido, sin
   expect(separatas).not.toHaveBeenCalled();
 });
 
+it('RF43 limita opciones administrativas de simulacro a la sede autenticada', async () => {
+  const simulacrosOpciones = jest.fn().mockResolvedValue([]);
+  const caso = new ConsultarCatalogosBanco({ cursos: jest.fn(), separatas: jest.fn(), simulacros: jest.fn(),
+    simulacrosOpciones, docentes: jest.fn() });
+  const opciones = { pagina: 1, limite: 20, q: '' };
+  await caso.simulacrosOpciones({ id: 'admin-sede', permiso: 'sede', sedeId: '4' }, opciones);
+  expect(simulacrosOpciones).toHaveBeenCalledWith(opciones, '4');
+  await caso.simulacrosOpciones({ id: 'admin-general', permiso: 'general' }, opciones);
+  expect(simulacrosOpciones).toHaveBeenLastCalledWith(opciones, undefined);
+  expect(() => caso.simulacrosOpciones({ id: 'sede-sin-alcance', permiso: 'sede' }, opciones))
+    .toThrow('sede vigente');
+});
+
 it('acota la consulta de separatas al docente autenticado y permite la revisión general', async () => {
   const separatas = jest.fn().mockResolvedValue([]);
   const caso = new ConsultarCatalogosBanco({ separatas, cursos: jest.fn(), simulacros: jest.fn(), docentes: jest.fn() },

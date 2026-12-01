@@ -37,6 +37,11 @@ test('CA-BP06 el Swagger servido documenta todas las operaciones reales de Banco
   await request(app).get(prefijo + '/mi-curso/temas').expect(401);
   await request(app).get(prefijo + '/mi-curso/preguntas').expect(401);
   await request(app).get(prefijo + '/separatas/prueba').expect(401);
+  await request(app).post(prefijo + '/entregas').expect(401);
+  await request(app).get(prefijo + '/entregas/prueba').expect(401);
+  await request(app).get(prefijo + '/simulacros/prueba/entregas').expect(401);
+  await request(app).post(prefijo + '/preguntas/prueba/versiones').expect(401);
+  await request(app).post(prefijo + '/simulacros/prueba/publicar').expect(401);
   expect(pool.query).not.toHaveBeenCalled();
 });
 
@@ -57,7 +62,7 @@ test('la API distingue administrador general, de sede y docente en las operacion
       id: '1', nombre: 'Actor sintético', correo: 'prueba@ejemplo.invalid', activo: true,
       rol: tipo === 'docente' ? RolUsuario.Docente : RolUsuario.Administrador,
       alcanceAdministrador: tipo === 'general' ? AlcanceAdministrador.General : AlcanceAdministrador.Sede,
-      sedeId: null, carrera: null,
+      sedeId: tipo === 'sede' ? '2' : null, carrera: null,
     };
     next();
   });

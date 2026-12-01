@@ -23,6 +23,10 @@ import { crearRutasTemas } from './presentacion/tema.routes';
 
 import type { CacheConsultas } from '../../compartido/aplicacion/cache-consultas.port';
 import { consultarVersionVisible } from './infraestructura/cache-version-visible';
+import { PostgresEntregaPreguntasRepository } from './infraestructura/postgres-entrega-preguntas-repository';
+import { SubirEntregaPreguntasUseCase } from './aplicacion/subir-entrega-preguntas.use-case';
+import { GestionarEntregasPreguntasUseCase } from './aplicacion/gestionar-entregas-preguntas.use-case';
+import { crearRutasEntregas } from './presentacion/entregas.routes';
 
 export class BancoPreguntasModule {
   readonly rutas;
@@ -82,6 +86,21 @@ export class BancoPreguntasModule {
       id => accesoDocente(id)));
     this.rutas.use(crearRutasSeparata(new SubirSeparataUseCase(preguntas, separatas, almacen, randomUUID, maxBytes,
       accesoDocente), maxBytes, accesoDocente));
+    const consultaUsuarios = usuarios ?? {
+      consultarAlcanceDocente: async () => null,
+      listarSedesActivasDocente: async () => [],
+    };
+    const entregas = new PostgresEntregaPreguntasRepository(pool);
+    const titularVigente = async (docenteId: string, sedeId: string, cursoId: string) => {
+      const alcance = await consultaUsuarios.consultarAlcanceDocente(docenteId);
+      const vinculos = await consultaUsuarios.listarSedesActivasDocente(docenteId);
+      return Boolean(alcance?.activo && alcance.cursoPrincipalId === cursoId &&
+        vinculos.some(vinculo => vinculo.id === sedeId && vinculo.tipoAsignacion === 'TITULAR_TEORIA'));
+    };
+    this.rutas.use(crearRutasEntregas(
+      new SubirEntregaPreguntasUseCase(consultaUsuarios, entregas, almacen, randomUUID, maxBytes),
+      new GestionarEntregasPreguntasUseCase(entregas, randomUUID, titularVigente), maxBytes, auth,
+    ));
   }
 
   consultasVersionadas(transaccion: Pick<Pool, 'query'>,

@@ -534,4 +534,8 @@ Banco task24 implementada: entrega DOCX/PDF solo de docente titular vigente para
 
 Implementados worker y cola RabbitMQ durable separados del flujo Separatas, publicación desde outbox con solo ID de entrega, control de concurrencia, reintentos acotados y cola de fallos. La extracción PDF/DOCX es local y textual; crea propuestas sin claves correctas, que debe aportar/validar el docente. El documento original se conserva. Evidencia ejecutada: Jest focalizado 4 suites/17 pruebas PASS, `npm run build` backend PASS y `git diff --check` PASS. La integración contra PostgreSQL real no se ejecutó por falta de conexión aislada configurada en esta sesión; migraciones 029–032 no se aplicaron. No se conectó Rabbit real, no se usó Gemini, Docker ni base operativa.
 
-Limitación explícita: el extractor actual no interpreta contenido incrustado en imágenes, fórmulas o gráficos; se conserva en el original, pero la fidelidad multimodal no está demostrada. Siguiente tarea: Banco26, endpoints/OpenAPI para carga, seguimiento, revisión/clave, selección y publicación. Después F2 de interfaz, generación PDF y task29 de validación consolidada.
+Limitación explícita: el extractor actual no interpreta contenido incrustado en imágenes, fórmulas o gráficos; se conserva en el original, pero la fidelidad multimodal no está demostrada.
+
+### Banco task26 · API/OpenAPI de entregas y selección
+
+API autenticada implementada para carga idempotente, seguimiento/revisión docente, versiones, cantidades por curso, candidatas, selección exacta y publicación. AS queda restringido a sede de sesión también en las opciones de simulacro; AG global o filtrado. Serialización excluye archivo, hash y claves. El endpoint heredado no sobrescribe preguntas versionadas de sede. Evidencia: 5 suites/31 Jest PASS, contrato HTTP/OpenAPI 2/2 PASS (loopback autorizado), backend build y diff-check PASS; sin PostgreSQL real. Próximo: tarea 27, interfaz con evalua-net-ui.

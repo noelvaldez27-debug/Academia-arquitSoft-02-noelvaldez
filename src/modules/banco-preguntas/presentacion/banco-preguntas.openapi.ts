@@ -109,7 +109,7 @@ export const rutasOpenApiBanco = {
     }, [], true),
   },
   '/api/banco-preguntas/simulacros/opciones': {
-    get: listadoBanco('Listar nombres y datos resumidos para administradores', {
+    get: listadoBanco('Listar nombres de simulacro para AG global o AS según su sede autenticada', {
       id: texto, nombre: texto, duracionMinutos: { type: 'integer' }, cantidadPreguntas: { type: 'integer' },
     }, [], true),
   },
@@ -170,5 +170,60 @@ export const rutasOpenApiBanco = {
       ...contenidoPregunta,
       properties: { ...contenidoPregunta.properties, habilitada: { type: 'boolean' } },
     }, pregunta),
+  },
+  '/api/banco-preguntas/preguntas/{id}/versiones': {
+    post: operacionBanco('Crear una versión nueva y pendiente de validación docente', 201, ['id'], contenidoPregunta),
+  },
+  '/api/banco-preguntas/preguntas/{id}/versiones/{numero}/validar': {
+    post: operacionBanco('Validar la versión nueva como docente titular vigente', 200, ['id', 'numero']),
+  },
+  '/api/banco-preguntas/entregas': {
+    post: {
+      ...operacionBanco('Recibir una entrega confidencial del docente titular con clave idempotente', 202),
+      parameters: [{ name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 100 } }],
+      requestBody: { required: true, content: { 'multipart/form-data': { schema: {
+        type: 'object', required: ['sedeId', 'cursoId', 'simulacroId', 'archivo'], properties: {
+          sedeId: texto, cursoId: texto, simulacroId: texto, archivo: { type: 'string', format: 'binary' },
+        },
+      } } } },
+      responses: { 202: { description: 'Entrega aceptada para procesamiento asíncrono' }, 400: { description: 'Archivo o datos inválidos' },
+        401: { description: 'Sesión inválida o ausente' }, 403: { description: 'No es titular vigente para la sede y curso' },
+        409: { description: 'Clave idempotente reutilizada con otro contenido' } },
+    },
+  },
+  '/api/banco-preguntas/simulacros/{simulacroId}/entregas': {
+    get: { ...listadoBanco('Listar entregas por simulacro dentro del alcance del actor', { id: texto, sedeId: texto,
+      cursoId: texto, docenteId: texto, mime: texto, estado: texto, motivoError: { ...texto, nullable: true } }, ['simulacroId']),
+      parameters: [...listadoBanco('Listar entregas', {}, ['simulacroId']).parameters,
+        { name: 'sedeId', in: 'query', schema: texto }],
+    },
+  },
+  '/api/banco-preguntas/entregas/{id}': {
+    get: operacionBanco('Consultar estado y propuestas propias de una entrega sin exponer archivo, hash o claves', 200, ['id']),
+  },
+  '/api/banco-preguntas/entregas/{id}/propuestas/{propuestaId}/validar': {
+    post: operacionBanco('Validar una pregunta y proporcionar la clave correcta como docente responsable', 201,
+      ['id', 'propuestaId'], contenidoPregunta),
+  },
+  '/api/banco-preguntas/entregas/{id}/propuestas/{propuestaId}/rechazar': {
+    post: operacionBanco('Rechazar una propuesta como docente responsable', 200, ['id', 'propuestaId']),
+  },
+  '/api/banco-preguntas/simulacros/{simulacroId}/cursos/{cursoId}/cantidad': {
+    put: operacionBanco('Configurar cantidad de preguntas por curso y sede como administrador', 200,
+      ['simulacroId', 'cursoId'], { type: 'object', required: ['sedeId', 'cantidad'], properties: {
+        sedeId: { ...texto, pattern: '^[1-9][0-9]*$' }, cantidad: { type: 'integer', minimum: 1, maximum: 500 },
+      } }),
+  },
+  '/api/banco-preguntas/simulacros/{simulacroId}/cursos/{cursoId}/candidatas': {
+    get: operacionBanco('Listar preguntas validadas disponibles de la misma sede y curso', 200, ['simulacroId', 'cursoId']),
+  },
+  '/api/banco-preguntas/simulacros/{simulacroId}/cursos/{cursoId}/seleccion': {
+    put: operacionBanco('Seleccionar exactamente las preguntas requeridas, sin duplicados, como administrador', 200,
+      ['simulacroId', 'cursoId'], { type: 'object', required: ['preguntaIds'], properties: {
+        preguntaIds: { type: 'array', uniqueItems: true, items: texto },
+      } }),
+  },
+  '/api/banco-preguntas/simulacros/{simulacroId}/publicar': {
+    post: operacionBanco('Publicar una selección completa y congelar su versión como administrador', 200, ['simulacroId']),
   },
 };

@@ -52,6 +52,16 @@ test('CA-BP01 edita preguntas manuales y mantiene el curso y el estado si se omi
   expect(guardar).toHaveBeenCalledTimes(2);
 });
 
+test('la edición heredada no puede sobrescribir una pregunta versionada por sede', async () => {
+  const guardar = jest.fn();
+  const casos = new GestionarPreguntasUseCase({ buscar: async () => ({
+    ...contenido, id: 'p', cursoId: 'c', sedeId: '4', propuestaId: null, habilitada: true,
+  }), guardar } as unknown as PreguntaRepository, () => 'p');
+  await expect(casos.editar(general, 'p', { ...contenido, enunciado: 'cambio' }))
+    .rejects.toThrow('nueva versión validada por el docente');
+  expect(guardar).not.toHaveBeenCalled();
+});
+
 test('CA-BP01 exige un nombre de curso y conserva el identificador generado', async () => {
   const guardarCurso = jest.fn();
   const casos = new GestionarPreguntasUseCase({ guardarCurso } as unknown as PreguntaRepository, () => 'c');

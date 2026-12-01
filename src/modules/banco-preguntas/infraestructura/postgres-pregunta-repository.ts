@@ -3,7 +3,7 @@ import { ConfiguracionSimulacro, ContenidoPregunta, Curso, Pregunta } from '../d
 import { PreguntaRepository } from '../dominio/pregunta-repository';
 
 type FilaPregunta = Omit<Pregunta, keyof ContenidoPregunta> & { contenido: ContenidoPregunta };
-const columnas = 'id, curso_id AS "cursoId", contenido, habilitada, propuesta_id AS "propuestaId"';
+const columnas = 'id, curso_id AS "cursoId", sede_id::text AS "sedeId", contenido, habilitada, propuesta_id AS "propuestaId"';
 
 function cargarPregunta({ contenido, ...fila }: FilaPregunta): Pregunta {
   return { ...fila, ...contenido };

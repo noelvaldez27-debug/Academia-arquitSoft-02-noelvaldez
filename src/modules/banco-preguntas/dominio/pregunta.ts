@@ -34,6 +34,7 @@ export function validarContenidoPregunta(contenido: ContenidoPregunta): Contenid
 export interface Pregunta extends ContenidoPregunta {
   id: string;
   cursoId: string;
+  sedeId?: string | null;
   habilitada: boolean;
   propuestaId: string | null;
 }

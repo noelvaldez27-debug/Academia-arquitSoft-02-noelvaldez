@@ -1,0 +1,81 @@
+import { GestionarEntregasPreguntasUseCase } from './gestionar-entregas-preguntas.use-case';
+import { EntregaPregunta } from '../dominio/entrega-preguntas-repository';
+
+const entrega: EntregaPregunta = {
+  id: 'entrega-sintetica', sedeId: '4', cursoId: 'algebra', simulacroId: 'simulacro-sintetico',
+  docenteId: 'docente-sintetico', archivo: 'privado/original.pdf', mime: 'application/pdf',
+  claveIdempotencia: 'clave-sintetica', huellaSha256: 'a'.repeat(64), estado: 'PENDIENTE_REVISION', motivoError: null,
+};
+
+function preparar() {
+  const repositorio = {
+    buscar: jest.fn().mockResolvedValue(entrega), listar: jest.fn().mockResolvedValue([entrega]),
+    consultarPropuestas: jest.fn().mockResolvedValue([{ id: 'propuesta-sintetica', estado: 'PENDIENTE_VALIDACION',
+      contenido: { enunciado: 'Pregunta sintética', correcta: null, alternativas: { A: '1', B: '2', C: '3', D: '4', E: '5' } } }]),
+    validarPropuesta: jest.fn(), rechazarPropuesta: jest.fn(), configurarCantidad: jest.fn(),
+    prepararSeleccion: jest.fn().mockResolvedValue({ simulacroId: entrega.simulacroId, sedeId: '4', cursoId: 'algebra',
+      cantidad: 1, publicado: false, seleccion: [] }), sedeSimulacro: jest.fn().mockResolvedValue('4'),
+    listarCandidatas: jest.fn().mockResolvedValue([{ preguntaId: 'pregunta-sintetica', numeroVersion: 1, sedeId: '4',
+      cursoId: 'algebra', estado: 'VALIDADA', habilitada: true, correcta: 'A', enunciado: 'Pregunta sintética',
+      alternativas: { A: '1', B: '2', C: '3', D: '4', E: '5' } }]),
+    guardarSeleccionCurso: jest.fn(), publicar: jest.fn(),
+    versionActualPregunta: jest.fn().mockResolvedValue({ preguntaId: 'pregunta-sintetica', numeroVersion: 1,
+      sedeId: '4', cursoId: 'algebra', estado: 'VALIDADA', autorDocenteId: 'docente-sintetico',
+      validadaPor: 'docente-sintetico', validadaEn: new Date(0), enunciado: 'Versión anterior', correcta: 'A',
+      alternativas: { A: '1', B: '2', C: '3', D: '4', E: '5' } }),
+    guardarVersionNueva: jest.fn(), validarVersion: jest.fn().mockResolvedValue({ numeroVersion: 2, estado: 'VALIDADA' }),
+  };
+  return { repositorio, caso: new GestionarEntregasPreguntasUseCase(repositorio,
+    () => 'pregunta-nueva-sintetica', async () => true) };
+}
+
+test('filtra entregas por sede de sesión y docente autenticado, y no serializa ruta, hash ni clave', async () => {
+  const { caso, repositorio } = preparar();
+  await caso.listar({ id: 'admin-sede', permiso: 'sede', sedeId: '4' }, entrega.simulacroId);
+  expect(repositorio.listar).toHaveBeenLastCalledWith(['4'], entrega.simulacroId, undefined);
+  const [detalle] = await caso.listar({ id: entrega.docenteId, permiso: 'docente' }, entrega.simulacroId);
+  expect(repositorio.listar).toHaveBeenLastCalledWith(null, entrega.simulacroId, entrega.docenteId);
+  expect(JSON.stringify(detalle)).not.toContain('privado/original.pdf');
+  expect(JSON.stringify(detalle)).not.toContain('huellaSha256');
+  expect(JSON.stringify(detalle)).not.toContain('correcta');
+});
+
+test('rechaza sede distinta y muestra entrega inexistente como no encontrada', async () => {
+  const { caso } = preparar();
+  await expect(caso.listar({ id: 'admin-sede', permiso: 'sede', sedeId: '4' }, entrega.simulacroId, '9'))
+    .rejects.toMatchObject({ tipo: 'acceso' });
+  await expect(caso.consultar({ id: 'otro-docente', permiso: 'docente' }, entrega.id))
+    .rejects.toMatchObject({ tipo: 'no-encontrado' });
+});
+
+test('solo el docente responsable valida y proporciona la clave; admin administra solo cantidades y selección', async () => {
+  const { caso, repositorio } = preparar();
+  const contenido = { enunciado: 'Pregunta sintética', correcta: 'C' as const,
+    alternativas: { A: '1', B: '2', C: '3', D: '4', E: '5' } };
+  await expect(caso.validar({ id: 'otro-docente', permiso: 'docente' }, entrega.id, 'propuesta', contenido))
+    .rejects.toMatchObject({ tipo: 'no-encontrado' });
+  await caso.validar({ id: entrega.docenteId, permiso: 'docente' }, entrega.id, 'propuesta-sintetica', contenido);
+  expect(repositorio.validarPropuesta).toHaveBeenCalledWith(entrega.id, 'propuesta-sintetica', entrega.docenteId,
+    contenido, 'pregunta-nueva-sintetica');
+  await expect(caso.cantidad({ id: 'as', permiso: 'sede', sedeId: '4' }, '9', entrega.simulacroId, 'algebra', 2))
+    .rejects.toMatchObject({ tipo: 'acceso' });
+  await caso.seleccionar({ id: 'as', permiso: 'sede', sedeId: '4' }, entrega.simulacroId, 'algebra', ['pregunta-sintetica']);
+  expect(repositorio.guardarSeleccionCurso).toHaveBeenCalledWith(expect.objectContaining({ sedeId: '4' }), ['pregunta-sintetica']);
+});
+
+test('las opciones de selección ocultan claves de respuestas', async () => {
+  const { caso } = preparar();
+  const opciones = await caso.candidatas({ id: 'as', permiso: 'sede', sedeId: '4' }, entrega.simulacroId, 'algebra');
+  expect(opciones.preguntas[0]).not.toHaveProperty('correcta');
+});
+
+test('una edición crea versión pendiente y requiere validación docente vigente', async () => {
+  const { caso, repositorio } = preparar();
+  const contenido = { enunciado: 'Enunciado corregido', correcta: 'A' as const,
+    alternativas: { A: '1', B: '2', C: '3', D: '4', E: '5' } };
+  await caso.crearVersion({ id: 'docente-sintetico', permiso: 'docente' }, 'pregunta-sintetica', contenido);
+  const version = (repositorio.guardarVersionNueva as jest.Mock).mock.calls[0][0];
+  expect(version).toMatchObject({ numeroVersion: 2, estado: 'PENDIENTE_VALIDACION', enunciado: 'Enunciado corregido' });
+  await caso.validarVersion({ id: 'docente-sintetico', permiso: 'docente' }, 'pregunta-sintetica', 2);
+  expect(repositorio.validarVersion).toHaveBeenCalledWith('pregunta-sintetica', 2, 'docente-sintetico', expect.any(Date));
+});

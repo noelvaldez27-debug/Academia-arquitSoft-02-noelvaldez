@@ -14,7 +14,7 @@ export class ConsultarCatalogosBanco {
     simulacrosDocente?(cursoId: string, opciones: OpcionesPagina): Promise<{
       id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number;
     }[]>;
-    simulacrosOpciones?(opciones: OpcionesPagina): Promise<{
+    simulacrosOpciones?(opciones: OpcionesPagina, sedeId?: string): Promise<{
       id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number;
     }[]>;
     temasDocente?(cursoId: string): Promise<{ id: string; nombre: string }[]>;
@@ -40,7 +40,11 @@ export class ConsultarCatalogosBanco {
     if (!this.consultas.simulacrosOpciones) {
       throw new ErrorBancoPreguntas('acceso', 'Las opciones de simulacro no están disponibles.');
     }
-    return this.pagina(this.consultas.simulacrosOpciones(opciones), opciones);
+    if (actor.permiso === 'sede' && !actor.sedeId) {
+      throw new ErrorBancoPreguntas('acceso', 'La sesión no tiene una sede vigente.');
+    }
+    return this.pagina(this.consultas.simulacrosOpciones(opciones,
+      actor.permiso === 'sede' ? actor.sedeId! : undefined), opciones);
   }
 
   async simulacrosDocente(actor: ActorBanco, opciones: OpcionesPagina) {
