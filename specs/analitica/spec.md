@@ -94,3 +94,7 @@ Historial, filtros y referencias de simulacro mostrarán el nombre descriptivo a
 ### CA-AE08 aprobado · analítica por sede/simulacro
 
 Historial, métricas, filtros y recomendaciones respetan sede, curso y simulacro autorizados en servidor; docente requiere cuenta activa, curso principal y sedes vigentes. Se conservan escala, snapshots, cálculos y claves protegidas. No se comparan IDs de examen distintos; registros antiguos sin procedencia quedan sin clasificar y no se asignan arbitrariamente.
+
+### Estado vigente de RF45 · análisis actualizado
+
+Se confirman autorización por sede/curso/simulacro, conservación de historia, escala y snapshots, y no comparar exámenes distintos. Los contratos entre Banco/Rendición/Resultados/Ranking/Analítica siguen por definir; los registros históricos sin origen probado no se asignan y las métricas no se recalculan.

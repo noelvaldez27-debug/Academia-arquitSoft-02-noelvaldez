@@ -108,9 +108,9 @@ Esta adenda revisa las reglas compartidas de Banco y configuración descritas an
 
 No se asignará sede inventada a preguntas, entregas o simulacros históricos. Antes de una migración, se deberá clasificar procedencia con evidencia, conservar IDs, claves, snapshots e historial y dejar fuera de consultas por sede cualquier registro cuya propiedad no pueda determinarse hasta su resolución autorizada. La propuesta de tipo de vínculo docente-sede es un campo de asignación con restricción de un titular activo por (sede, curso); la migración de vínculos históricos necesita clasificación explícita y no puede inferir titulares.
 
-Las adendas RF40–RF45 y los criterios CA-U31/U32, CA-BP10–BP12, CA-RE09, CA-PR09, CA-RR07 y CA-AE08 están aprobados funcionalmente. Su implementación corresponde a tareas abiertas y cada validación se registrará solo tras ejecutarse.
+Las adendas RF40–RF45 y criterios asociados quedaron registrados en el historial de planificación; su estado vigente se aclara en la corrección siguiente. No asumir que todos los detalles de RF42–RF44 fueron aprobados.
 
-### Resoluciones aprobadas para RF40–RF45
+### Registro histórico de resoluciones atribuidas a RF40–RF45 · sustituido abajo
 
 RF42: únicamente titulares de teoría entregan preguntas; docentes de reforzamiento publican separatas/materiales por el flujo vigente y no entregan preguntas de simulacro. Inicialmente se aceptan DOCX y PDF con imágenes, fórmulas, tablas y gráficos. La clave correcta es obligatoria, la proporciona el docente y este valida la extracción; la IA nunca elige la respuesta. No se transferirá el documento confidencial a Gemini sin autorización específica.
 
@@ -119,3 +119,15 @@ RF43: AS configura las cantidades por curso; solo puede publicarse cuando todas 
 RF44: se permite descargar el cuadernillo consolidado antes de la publicación, con una sola versión y sin claves, respuestas correctas marcadas, soluciones ni explicaciones. Una pregunta puede reutilizarse únicamente en simulacros futuros de la misma sede.
 
 La migración conservará sin inferencia la sede de filas históricas ambiguas. Las reglas anteriores de RF40–45 se consideran aprobadas para análisis y SDD; las pruebas y contratos se incorporan en sus tareas, todavía no implementadas fuera del bloque Usuarios.
+
+### Corrección de estado y decisiones pendientes · actualización del análisis
+
+Esta corrección conserva las anotaciones previas como historial, pero reemplaza cualquier afirmación de que el usuario aprobó detalles que la solicitud actual lista como pendientes.
+
+- **Confirmado:** responsabilidades docente por vínculo a sede (CA-U31/U32), titular/refuerzo y máximo un titular por curso/sede; banco lógicamente aislado por sede en PostgreSQL central, sin propagación automática y con catálogo compartido; AG supervisa globalmente sin seguimiento cotidiano; AS se limita a su sede, supervisa entregas y organiza/programa/publica simulacros; Central no recibe privilegios adicionales.
+- **RF42 confirmado parcialmente:** flujo de entrega distinto de Separatas, procesamiento asíncrono y seguimiento real por curso/docente; documentos deben poder representar enunciados, cinco alternativas, clave y elementos visuales/matemáticos, con revisión y sin asumir extracción correcta. No enviar contenido confidencial a Gemini sin autorización específica. Pendientes: responsables, formato exacto, obligatoriedad/verificación de clave, corrección/reemplazo, reutilización y uso de ServicioIA.
+- **RF43 confirmado parcialmente:** simulacro por sede con nombre, cursos/cantidades, responsables, plazo e inicio/fin; servidor controla disponibilidad. Se conservan intento único, persistencia/idempotencia, recuperación, cierre, versión congelada y claves protegidas. Pendientes: cantidad libre o plantilla, requisito de publicación, ingreso tardío/tiempo restante y entregas incompletas/sobrantes.
+- **RF44 confirmado parcialmente:** un cuadernillo imprimible por simulacro/sede, agrupado por curso, numerado, con contenido visual y sin claves/respuestas/soluciones. Perfiles y momento de descarga requieren aprobación; la sección 9 propone AG global y AS propia como recomendación.
+- **RF45 confirmado parcialmente:** alcance autorizado por sede/simulacro, historia y escala 0–1000 preservadas, sin comparar IDs de exámenes distintos. El tratamiento de registros sin procedencia se define mediante auditoría; no se infiere sede.
+
+RF40/CA-U31/U32 y RF41/CA-BP10 permanecen aprobados. BP11/BP12 y RE09/PR09/RR07/AE08 se completarán luego de resolver los detalles pendientes. No se autoriza implementación en esta fase.

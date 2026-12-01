@@ -105,3 +105,5 @@ Validación de F1.4a: Jest focalizado 17/17 en 2 suites y compilación TypeScrip
 - [ ] F5.4. Diseñar descarga de cuadernillo por sede y presentación de resultados/ranking con filtros autorizados; verificar ausencia de claves en el archivo. RF44–45.
 - [ ] F6.4. Alinear analítica y navegación con la sede y simulacro autorizados, preservando historial y estados vacíos. RF45.
 - [x] F7.1. Documentar el sistema de diseño institucional reutilizable en `docs/frontend/sistema-diseno.md` y crear Skill personal `evalua-net-ui`; reutiliza tokens/componentes existentes y conserva WCAG 2.2 AA como objetivo, sin afirmar conformidad ni sustituir AC06. Catálogo Skill no refrescable en esta sesión; guía versionada disponible como alternativa.
+
+F2.5/F3.4/F5.4/F6.4 son diseño futuro condicionado a reglas y OpenAPI definitivos. No implementar interfaz durante la fase actual. Los estados visuales deben provenir del backend y los controles nunca sustituyen permisos server-side; validar escritorio/móvil después. AC06 humana no se sustituye.

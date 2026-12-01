@@ -64,18 +64,24 @@ Para desempeño, el docente autenticado obtiene únicamente simulacros que inclu
 
 Verificación de CA-BP09/tarea17: el usuario ejecutó la integración `nombres-simulacro.integration.test.ts` contra PostgreSQL aislado `evalua_net_test`: PASS, 1/1 suite y 1/1 prueba (182 ms; 3.221 s total). Se comprobaron nombres de transición en configuración y snapshot conservando IDs/duración/contenido; PostgreSQL healthy y variables temporales eliminadas. No se aplicó migración a la base operativa. E2E focalizados Banco/Rendición/Analítica con Chrome pasaron 6/6 en escritorio y móvil (13.9 s). Banco17 queda completa; no supone aprobación de AC03/AC06.
 
-## Revisión aprobada en análisis: banco por sede y entregas confidenciales · RF41/RF42/RF44
+## Revisión de análisis: banco por sede y entregas confidenciales · RF41/RF42/RF44
 
 La regla anterior de banco compartido por curso queda sustituida en el análisis: cada sede administra un banco lógicamente separado en la base central; no hay copia automática entre sedes. El catálogo oficial de 17 cursos permanece compartido. Propuesta de modelo: asociar preguntas, entregas y versiones a sede y, cuando corresponda, simulacro/curso. La relación concreta entre pregunta reutilizable y simulacro requiere decisión de sobrantes/reemplazos/reutilización.
 
 La entrega de documentos de preguntas es un flujo distinto de Separatas y de la generación de propuestas desde material de estudio. Se plantea reutilizar AlmacenArchivos, RabbitMQ y extractores existentes solo si permiten confidencialidad, deduplicación/idempotencia, versionado y revisión. La evidencia de extracción debe mostrar estado y errores sin declarar válido el contenido automáticamente. La autorización vigente para enviar separatas a Gemini no cubre estos documentos confidenciales; hasta aprobación explícita, no transferirlos a servicio externo. No se modifica ahora OpenAPI ni se crea una cola/tablas nuevas.
 
 - **CA-BP10 (aprobado; implementación pendiente):** consultas y mutaciones del Banco se filtran por sede en backend; AG puede consultar todas; AS y docente solo el alcance autorizado; cursos siguen en catálogo compartido. Preguntas históricas sin procedencia demostrable no se asignan arbitrariamente.
-- **CA-BP11 (aprobado; implementación pendiente):** recepción y proceso asíncrono identifican sede, curso, simulacro, docente y versión; estados por entrega permiten distinguir recibida/procesada/validada/pendiente/error. La revisión humana corresponde al titular, el documento es DOCX/PDF con clave obligatoria proporcionada por el docente, y la entrega se limita a titulares.
-- **CA-BP12 (aprobado; implementación pendiente):** un cuadernillo por examen, agrupado/ordenado según configuración y apto para impresión con elementos gráficos; nunca revela claves, alternativas correctas, soluciones ni explicaciones. AG consulta cualquier sede y AS exclusivamente la suya. La descarga está autorizada antes de publicar para administradores; la selección de generador se definirá durante diseño técnico sin nueva dependencia innecesaria.
+- **CA-BP11 (borrador; detalles pendientes):** recepción y proceso asíncrono identifican sede, curso, simulacro, docente y versión; estados reales por entrega. Responsables, formatos, clave y su verificación requieren aprobación.
+- **CA-BP12 (borrador; detalles pendientes):** cuadernillo por examen sin claves, respuestas correctas, soluciones ni explicaciones. Perfiles y momento de descarga se resuelven antes de aprobar el criterio.
 
-### Reglas confirmadas de entrega y publicación · RF42–RF44 (implementación pendiente)
+### Registro histórico de propuestas RF42–RF44 — ver estado vigente abajo
 
 Solo titulares de teoría asignados al simulacro pueden entregar preguntas. Refuerzo usa únicamente el flujo de separatas/materiales y no entrega preguntas de examen. La entrega inicial admite DOCX/PDF con contenido visual y matemático. El docente debe aportar clave y validar extracción; IA no decide claves. AS configura cantidad por curso y no se publica mientras falte una pregunta completa/validada. El contenido confidencial no se transfiere a Gemini sin autorización específica. Se conserva el original y las versiones auditables. Preguntas pueden reutilizarse en simulacros futuros de la misma sede, nunca se propagan automáticamente a otra sede.
 
 El administrador puede obtener el único cuadernillo consolidado antes de publicar. La salida omite claves, respuestas marcadas, soluciones y explicaciones; se conservan virtual e impresa. Los criterios y tareas de Banco siguen sin implementación en el alcance actual.
+
+### Estado vigente de SDD · actualización de análisis
+
+RF41/CA-BP10 está confirmado: banco aislado lógicamente por sede en PostgreSQL central, sin copias automáticas; catálogo compartido; AG global y AS de su sede. Preguntas históricas sin procedencia demostrable no reciben sede inferida.
+
+RF42/CA-BP11 y RF44/CA-BP12 quedan pendientes en sus detalles. Se confirma flujo separado de Separatas, procesamiento asíncrono y seguimiento, contenido de cinco alternativas con elementos visuales, revisión humana y confidencialidad. Aún no se aprueba quién entrega/revisa, formato exacto, obligatoriedad/verificación de clave, corrección/reemplazo/reutilización, perfil/etapa de descarga ni opción PDF. No enviar documentos confidenciales a Gemini sin autorización específica ni agregar dependencia PDF antes del análisis técnico.

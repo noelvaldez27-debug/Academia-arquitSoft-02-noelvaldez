@@ -32,4 +32,5 @@ Un administrador de sede no puede ver ni modificar usuarios o datos académicos 
 
 - **Administrador general:** supervisa información de todas las sedes y conserva facultades globales; no realiza el seguimiento cotidiano de entregas docentes. Continúa siendo el único que crea/cierra ciclos.
 - **Administrador de sede:** gestiona exclusivamente su sede, supervisa entregas de preguntas, organiza/programa/publica sus simulacros y consulta resultados y analítica de su sede. Central no recibe atribuciones adicionales por su nombre.
+- **Administrador general:** conserva la supervisión global y sus facultades administrativas; no se asigna seguimiento cotidiano de las entregas docentes, que corresponde al administrador de cada sede.
 - **Docente:** conserva un curso principal y una cuenta; cada vínculo de sede tiene una responsabilidad académica de titular de teoría o seminarios/reforzamiento. Acceso y acciones dependerán de sede, curso y tipo de responsabilidad definidos en RF40 y decisiones pendientes.

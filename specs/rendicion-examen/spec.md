@@ -55,3 +55,7 @@ Se propone que cada configuración pertenezca a una sede e incluya curso/cantida
 ### CA-RE09 aprobado · ventana por sede, ingreso tardío y modalidad (RF43)
 
 La hora de inicio y fin pertenece al simulacro/sede y la autoridad temporal es el servidor. Quien ingresa tarde recibe únicamente el tiempo restante hasta la hora final; no hay extensión. Modalidades virtual e impresa se mantienen. Intento único, persistencia offline, sincronización idempotente, versión congelada, cierre automático, clave privada y puntuación permanecen inalterados. La publicación queda bloqueada hasta que Banco confirme todas las preguntas requeridas completas y validadas.
+
+### Estado vigente de RF43 · análisis actualizado
+
+Se confirma que cada simulacro pertenece a una sede, tiene inicio/fin controlados por servidor y solo es elegible para estudiantes autorizados de esa sede. Intento único, persistencia/idempotencia, recuperación, cierre automático, versión congelada y claves protegidas no cambian; se conservan modalidades virtual e impresa. La regla histórica sobre ingreso tardío y publicar solo con todas las preguntas validadas queda pendiente, al igual que cantidad libre o plantilla, faltantes/sobrantes y compatibilidad entre duración y ventana. Resolver antes del contrato y la implementación.

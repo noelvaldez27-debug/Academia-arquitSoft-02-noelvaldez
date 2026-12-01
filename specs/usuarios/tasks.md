@@ -150,3 +150,7 @@ Validación E2E final confirmada: 4/4 focalizadas en 12.1 s; Playwright completo
 - [ ] 60. Añadir migración PostgreSQL compatible para tipo/clasificación pendiente y unicidad concurrente de titular por sede/curso; proteger consistencia con el curso principal y conservar registros/IDs. Añadir integración aislada que cubra datos legados, asignación concurrente, reclasificación, curso y sedes múltiples. No ejecutar en base operativa.
 - [ ] 61. Actualizar rutas, validación, OpenAPI y frontend de gestión: asignación por sede, filtros por tipo, clasificación de legados y conflicto legible; mantener paginación 15, orden alfabético, permisos, modales y estados existentes.
 - [ ] 62. Ejecutar regresión focalizada backend/frontend, contratos y builds; integrar PostgreSQL real en evalua_net_test. No cerrar tareas hasta validar resultados reales.
+
+### Planificación de alcance docente por sede · dependencias posteriores
+
+El bloque 59–62 se limita a los tipos de asignación ya aprobados y sigue abierto. Se confirma AG global, AS limitado a su sede y sin privilegio especial de Central. La autorización concreta de docentes titulares/refuerzo para Banco/Separatas queda pendiente en RF42 y no se infiere aquí. Secuencia propuesta: cerrar Usuarios 59–62 → resolver reglas y contratos de Banco → Rendición → Resultados/Ranking/Analítica → frontend → colección Postman tras estabilizar OpenAPI.

@@ -91,3 +91,7 @@ Los selectores de Desempeño docente y reportes administrativos mostrarán los n
 ### CA-RR07 aprobado · ámbito de sede y examen comparable
 
 AG consulta globalmente; AS queda limitado a su sede; docentes activos a curso principal y sedes vigentes. Ranking, reportes y exportaciones siempre conservan el ID del simulacro; puntajes de distintos IDs no se comparan como una misma evaluación. Historia sin procedencia se conserva marcada no clasificada, sin atribución automática.
+
+### Estado vigente de RF45 · análisis actualizado
+
+Se confirman permisos globales/locales y comparación solo dentro del mismo simulacro. Representación y tratamiento de resultados legados sin sede demostrable requieren auditoría; conservarlos sin atribuir sede y definir luego una clasificación autorizada.

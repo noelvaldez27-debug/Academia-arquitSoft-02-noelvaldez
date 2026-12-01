@@ -47,7 +47,9 @@ No se crea un ADR nuevo ni se altera ADR-001/002/004/007/009–012/014/015/016: 
 
 Historial del corte inicial: estas recomendaciones aún no se habían aprobado; la respuesta del usuario y las reglas vigentes se registran en la adenda siguiente. Los contratos OpenAPI y esquemas públicos se actualizan después de su resolución.
 
-## Resolución aprobada por el usuario · 2026-12-01
+## Registro previo de resolución · 2026-12-01 · estado corregido en esta adenda
+
+> **Estado documental corregido:** la solicitud de actualización clasifica como pendientes los detalles de entregas, formatos/claves, publicación, ingreso tardío, reutilización y descarga de RF42–RF44. Las frases de aprobación que siguen se conservan como antecedente, pero no son vigentes para esos puntos. Prevalecen las confirmaciones y pendientes de `03-requisitos-funcionales.md` y la matriz siguiente.
 
 Esta resolución sustituye las recomendaciones de la sección anterior en los puntos confirmados; se conserva esa sección para trazabilidad. No introduce infraestructura nueva ni autoriza el trabajo de Banco/simulacros en este bloque.
 
@@ -67,3 +69,16 @@ La propuesta anterior de recuento libre se cierra: el conteo por curso lo config
 La migración 028 añadirá `tipo_asignacion` a `docentes_sedes`; filas existentes tomarán `PENDIENTE_CLASIFICACION`, sin inferir tipo. Una tabla de ocupación vigente de titular por sede/curso, con clave primaria `(sede_id, curso_id)`, será mantenida transaccionalmente por triggers o una operación SQL atómica. Las escrituras validarán vínculo vigente, cuenta docente y curso oficial. Cambio de curso actualiza las ocupaciones dentro de la misma transacción; si colisiona en alguna sede, falla completo. La restricción única PostgreSQL resuelve carreras concurrentes; aplicación traduce violación a conflicto seguro.
 
 La clasificación explícita de filas legadas será una acción administrativa auditable, limitada por sede. El historial original (ID, timestamps, vinculación/desvinculación) se preserva. Preflight detectará cursos faltantes, asociaciones huérfanas y conflictos; no se cambia esquema operativo. La implementación validará la estrategia en esquema aislado antes de considerar cualquier despliegue.
+
+### Decisiones agrupadas para aprobación posterior · RF42–RF44
+
+| Grupo | Pendiente | Recomendación | Módulos |
+| --- | --- | --- | --- |
+| Entrega y roles | Qué tipos docentes entregan/revisan preguntas; si refuerzo puede subir separatas. | Titular entrega y valida su curso; refuerzo conserva Separatas; AS revisa avance y autoriza el conjunto del simulacro. | Usuarios, Banco, Frontend |
+| Formato y clave | Formatos, plantilla/libre, clave obligatoria/verificación y correcciones. | Comenzar con DOCX/PDF estructurados; clave aportada por docente y confirmada por revisión humana; extracción nunca aprueba sola. | Banco, Frontend |
+| Configuración y publicación | Cantidad libre/plantilla, completitud, sobrantes, reemplazo y reutilización. | AS define cantidades por curso; exigir ítems validados para publicar; versionar reemplazos; reutilizar solo en futuros simulacros de la misma sede por selección explícita. | Banco, Frontend, Rendición |
+| Tiempo y modalidad | Política de ingreso tardío/tiempo restante y compatibilidad con duración vigente. | Servidor gobierna inicio/fin; hora final es límite; sin extensión por ingreso tardío; conservar virtual e impresa, sujeto a validación de duración. | Rendición, Resultados |
+| Cuadernillo | Perfiles y momento de descarga, versión y relación con el examen virtual. | AG global, AS propia; una versión consolidada de contenido validado antes de publicar, sin claves. Confirmar perfiles por la tensión entre secciones 9 y 11 del prompt. | Banco, Rendición, Frontend |
+| Historial, IA y seguimiento | Clasificación con evidencia, transferencia externa y frecuencia de actualización. | No inferir sede; excluir registros no clasificados de filtros por sede; contenido confidencial no sale sin autorización; iniciar con recarga/sondeo simple, no WebSockets. | Banco, Rendición, Resultados, Ranking, Analítica, Frontend |
+
+No iniciar implementación de Banco/Rendición/Resultados/Ranking/Analítica hasta fijar las reglas que afectan contratos. Usuarios 59–62 sigue abierto; cualquier código local preexistente se conserva y no forma parte de este commit documental.

@@ -48,3 +48,7 @@ La selección y el detalle de la calificación mostrarán el nombre descriptivo 
 ### CA-PR09 aprobado · trazabilidad sede/simulacro
 
 Los resultados mantienen la sede y el ID/versión del simulacro de origen verificables, nota 0–1000, fórmula, clave interna protegida e instantáneas. Solo se agregan/comparan intentos del mismo ID de simulacro. Historial sin procedencia se preserva sin atribuir sede arbitrariamente y se expone como no clasificado/no filtrable por sede hasta una resolución autorizada.
+
+### Estado vigente de RF45 · análisis actualizado
+
+Se confirman escala 0–1000, historial, claves protegidas, alcance autorizado por sede/simulacro y la prohibición de comparar IDs distintos como una misma evaluación. Contratos/dimensiones entre Rendición, Resultados, Ranking y Analítica quedan por precisar. No atribuir sede a historia sin evidencia ni recalcular snapshots.

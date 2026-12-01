@@ -566,10 +566,16 @@ Postman queda planificado para después de estabilizar OpenAPI; no se creó cole
 
 Evidencia de esta sesión: revisión documental y Git únicamente. No se ejecutaron Jest, compilaciones, Playwright, Postman, PostgreSQL, Docker, Gemini ni pruebas de carga. AC03/AC06 siguen pendientes; no se cierra Sprint 2 ni inicia Sprint 3.
 
-## Confirmación de reglas y bloque Usuarios · 1 de diciembre de 2026
+## Registro previo de reglas y bloque Usuarios · estado corregido en adenda posterior
 
-El usuario confirmó las reglas RF40–RF45: solo titulares entregan preguntas; reforzamiento usa Separatas; primera versión acepta DOCX/PDF con clave requerida por el docente y validación humana; AS configura cantidades por curso y publicación exige todo completo/validado; ingreso tardío solo obtiene tiempo restante; pregunta reutilizable solo dentro de la misma sede; cuadernillo único sin clave se descarga antes de publicar; continúan las modalidades virtual e impresa; documentos confidenciales no van a Gemini sin permiso específico. Las filas históricas sin procedencia no reciben sede inferida.
+**Registro anterior, supersedido por la corrección posterior de este documento:** se anotó que el usuario confirmó las reglas RF40–RF45, incluyendo roles/formato/clave de entrega, publicación completa, ingreso tardío, reutilización y descarga. La adenda de estado vigente al final clasifica esos detalles como pendientes según el prompt actual.
 
 Se completó Usuarios task58 (documentación/criterios) y quedan abiertos los pasos 59–62 de aplicación, migración compatible, contratos/OpenAPI, UI y validación. La migración 028 se diseñará con clasificación pendiente explícita y unicidad de titular en PostgreSQL; no se aplicará a la base operativa. No se inició Banco ni el flujo de simulacros.
 
 Se definió el sistema de diseño en `docs/frontend/sistema-diseno.md`, reutilizando tokens ya presentes, y se añadió referencia a la Skill `evalua-net-ui`. Esta guía es la alternativa versionada si el catálogo activo no descubre la Skill personal.
+
+## Corrección de estado del análisis por sede · 1 de diciembre de 2026
+
+La fase actual es solo análisis/planificación: no implementa funcionalidades, migraciones ni interfaces. Se confirman tipo docente por vínculo, banco lógicamente aislado por sede sobre PostgreSQL central y catálogo compartido; AG tiene supervisión global y AS administra/supervisa su sede. Central no tiene privilegios especiales. Se mantienen intento único, persistencia/idempotencia, recuperación, cierre, snapshots y claves protegidas.
+
+Los detalles de RF42–RF44 sobre responsables de entrega/revisión, formatos/clave, publicación, ingreso tardío, reutilización y perfiles/momento de descarga se registran como pendientes, no aprobados. Sus tareas y recomendaciones quedan abiertas hasta la resolución conjunta; Postman se creará después de estabilizar OpenAPI. No se ejecutaron pruebas/compilaciones ni se accedió a PostgreSQL, Docker o Gemini. Los cambios de código previos en cinco archivos de Usuarios se preservaron sin incluirlos en el commit documental. AC03/AC06 continúan pendientes, Sprint 2 abierto y Sprint 3 no iniciado.
