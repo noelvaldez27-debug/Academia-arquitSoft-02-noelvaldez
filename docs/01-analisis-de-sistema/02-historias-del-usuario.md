@@ -32,3 +32,17 @@
 | HU28 | Como administrador general, quiero mantener un catálogo único de los 17 cursos oficiales; como administrador de sede y docente, quiero consultarlo sin modificarlo. |
 | HU29 | Como administrador, quiero gestionar docentes con una cuenta, un curso principal y vínculos a sedes autorizadas, para evitar duplicados y limitar el acceso académico por sede. |
 | HU33 | Como administrador general, quiero asignar nombres descriptivos a los simulacros para que estudiantes, docentes y administradores puedan identificarlos con claridad. |
+
+## Revisión aprobada de alcance académico por sede · planificación 2026-12
+
+Las historias siguientes registran el cambio aprobado por el usuario; no autorizan implementación ni resuelven las decisiones pendientes de la sección 11 de su solicitud.
+
+| ID | Historia | Requisitos previstos |
+| --- | --- | --- |
+| HU34 | Como administrador de sede, quiero organizar el simulacro de mi sede y seguir las entregas de preguntas por curso y docente, para detectar avances, pendientes e incidencias; el administrador general supervisa todas las sedes. | RF40–RF42 |
+| HU35 | Como administrador de sede, quiero programar y publicar los simulacros de mi sede, para que los estudiantes autorizados los rindan dentro de la ventana indicada. | RF43 |
+| HU36 | Como administrador autorizado, quiero descargar el cuadernillo de una sede en formato imprimible sin claves, para preparar una aplicación institucional en papel. | RF44 |
+| HU37 | Como actor académico autorizado, quiero consultar resultados y análisis del simulacro dentro del alcance de mi sede, curso y examen, para conservar comparaciones válidas. | RF45 |
+
+El docente participa con curso único y vínculo vigente a sede; el tipo de responsabilidad será titular de teoría o seminarios/reforzamiento. Las competencias concretas para entregar preguntas, publicar separatas y validar claves quedan pendientes de decisión.
+

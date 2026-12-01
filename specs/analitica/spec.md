@@ -86,3 +86,7 @@ La vista docente muestra su curso principal como solo lectura, limita el filtro 
 ### Adenda HU33/RF39 — nombres en Analítica
 
 Historial, filtros y referencias de simulacro mostrarán el nombre descriptivo asociado cuando la consulta lo exponga. El identificador permanece disponible como referencia técnica; datos, métricas y snapshots existentes no se modifican. Analítica obtiene el nombre por contrato público, sin consultar tablas privadas de Banco.
+
+## Revisión de análisis: analítica por sede y simulacro · RF45
+
+- **CA-AE08 (propuesto):** historial, agregados, filtros y recomendaciones respetan sede, curso y simulacro autorizados en backend; docentes quedan limitados a curso principal y sedes vigentes. Métricas, snapshots, cálculo histórico y privacidad de claves no cambian; distintos IDs de simulacro no se presentan como comparables. No se altera la historia sin procedencia verificable.

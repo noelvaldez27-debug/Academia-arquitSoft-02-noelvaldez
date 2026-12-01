@@ -63,3 +63,9 @@ Las sedes Hana, Urin y Central utilizan la instancia centralizada compartida de 
 - El Administrador general debe ingresar un nombre descriptivo al crear cada simulacro; el nombre no sustituye el ID interno ni altera preguntas, duración, habilitación, rendición, calificación o ranking.
 - La migración de compatibilidad asignará a cada simulacro previo un nombre de transición identificable a partir de su ID. Debe conservar IDs, referencias, intentos, resultados y snapshots históricos; no se aplicará sobre la base operativa sin autorización.
 - Los listados y selectores existentes mostrarán el nombre y mantendrán el ID disponible donde ayude a distinguir registros. Los permisos de consulta y los filtros de curso/sede vigentes permanecen.
+
+## Revisión de alcance académico por sede · planificación
+
+- **RC15 se conserva y amplía:** el aislamiento lógico también cubre bancos de preguntas, entregas, simulacros, archivos, resultados y descargas. La autoridad es la identidad autenticada y la sede del recurso; Central no obtiene privilegios especiales. PostgreSQL sigue siendo una instancia central compartida.
+- **RC17 · Confidencialidad de preguntas:** documentos y claves destinados a evaluaciones son contenido confidencial. No se enviarán a Gemini ni a otro proveedor externo sin una autorización específica compatible con ADR-009–011; la autorización vigente para separatas/materiales de estudio no se extiende automáticamente. No registrar contenido, claves o datos personales en logs. Las pruebas usan solo datos ficticios y el adaptador simulado.
+- Se mantienen RC06 (RabbitMQ), RC07 (PostgreSQL), RC08 (offline-first), RC10 (versión de examen única por simulacro), ADR-001/002 y las validaciones de curso, sede e historial. No se propone infraestructura nueva.

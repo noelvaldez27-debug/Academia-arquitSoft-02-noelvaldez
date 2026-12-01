@@ -15,3 +15,7 @@
 | DA11 | El servicio de inteligencia artificial debe poder cambiarse de proveedor sin modificar los módulos que lo usan. | RC14 – Servicio de IA de capa gratuita | Obliga a definir una interfaz en la capa de aplicación (ServicioIA) y dejar el proveedor concreto como un adaptador de infraestructura. |
 | DA12 | El almacenamiento de las separatas debe poder pasar del disco local a S3 sin modificar los módulos. | RC13 – Despliegue en AWS | Obliga a definir una interfaz de almacenamiento (AlmacenArchivos) con un adaptador distinto para desarrollo y para despliegue. |
 | DA13 | El padrón debe poder recorrerse y filtrarse para una matrícula aproximada de 2,000 estudiantes sin transferirlo completo al navegador. | RF27, AC09 | Requiere filtros, conteos y paginación del lado de PostgreSQL bajo el alcance administrativo autenticado; no equivale a una meta de usuarios concurrentes. |
+
+## Driver DA13 · confidencialidad y trazabilidad de evaluaciones por sede
+
+El sistema debe mantener separadas las entregas confidenciales, preguntas, configuraciones, versiones de examen y resultados por sede y simulacro, preservando la trazabilidad de autoría, revisión y publicación. La implementación debe usar los módulos, PostgreSQL central, puertos públicos y RabbitMQ existentes, y aplicar autorización de servidor. Sin procedencia verificable, los datos históricos no se asignan a una sede arbitrariamente. La fidelidad de extracción y la exportación sin claves son decisiones críticas de aceptación (AC04/AC10).

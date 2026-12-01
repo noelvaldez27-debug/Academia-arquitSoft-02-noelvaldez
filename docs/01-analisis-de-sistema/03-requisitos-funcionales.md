@@ -92,3 +92,20 @@ Las historias y requisitos HU25–HU29 / RF29–RF34 son adendas aprobadas en no
 ### Revisión posterior de credenciales para postulantes
 
 La contraseña inicial nueva se genera aleatoriamente por defecto, no obliga a cambiarla y puede cambiarse voluntariamente desde Mi cuenta. La opción de DNI inicial solo se habilita con configuración explícita en `test` o `development`, apagada por defecto y destinada a datos sintéticos. Un restablecimiento administrativo genera credencial temporal de 24 horas y exige cambio antes de continuar. Las credenciales provisionales pendientes ya emitidas conservan su vigencia y obligación hasta resolverse. Esta revisión modifica para postulantes la ampliación previa de RF02/RF26; docentes y administradores mantienen su política.
+
+## Adenda aprobada de alcance por sede y entrega de preguntas · planificación 2026-12
+
+Esta adenda revisa las reglas compartidas de Banco y configuración descritas anteriormente: el banco pasa a ser lógicamente independiente por sede en PostgreSQL central. No cambia la arquitectura de monolito modular ni convierte estas reglas en implementación ya aprobada.
+
+| ID | Requisito revisado | Trazabilidad |
+| --- | --- | --- |
+| RF40 | Administrar responsabilidades docentes por vínculo a sede: titular de teoría o seminarios/reforzamiento. Solo puede existir un titular activo por curso y sede; puede haber varios responsables de reforzamiento. El docente conserva una cuenta, DNI y curso principal únicos, con responsabilidades diferentes según sede. | HU29, HU34; CA-U31 |
+| RF41 | Mantener bancos de preguntas aislados lógicamente por sede, sin propagación automática entre Central, Hana y Urin. AG tiene alcance global; AS solo su sede; docentes solo el curso y sede autorizados por su vínculo y responsabilidad. El catálogo de 17 cursos sigue compartido. | HU34; CA-BP10 |
+| RF42 | Recibir documentos de preguntas para un simulacro/sede, procesarlos de manera asíncrona y mostrar estado real por curso/docente: pendiente, recibido, procesado, validado, incompleto o con error. Las preguntas deben conservar cinco alternativas y clave verificable, junto con imágenes, fórmulas, tablas o gráficos necesarios. La ruta es distinta de Separatas y generación desde material de estudio. La extracción no se presume correcta y requiere revisión conforme a decisión pendiente. | HU34; CA-BP11 |
+| RF43 | Configurar para cada simulacro una sede, nombre, cursos y cantidades, responsables, plazo de entrega, inicio y fin; programar/publicar según política que debe aprobarse. El servidor determina ventanas y elegibilidad; se conservan intento único, versión congelada, persistencia/sincronización idempotente, cierre automático y privacidad de claves. | HU35; CA-RE09 |
+| RF44 | Generar un único cuadernillo imprimible por simulacro y sede, agrupado por curso y con numeración, cinco alternativas y fidelidad de elementos gráficos; nunca incluir claves, respuestas, soluciones ni explicaciones. AG puede consultar cualquier sede y AS solo la propia. | HU36; CA-BP12 |
+| RF45 | Filtrar resultados, ranking, reportes y analítica por sede y simulacro autorizado, conservar historial y escala 0–1000, y no comparar puntajes de exámenes diferentes como si fueran el mismo. Los docentes se limitan a su curso, sedes y permisos vigentes. | HU37; CA-PR09, CA-RR07, CA-AE08 |
+
+No se asignará sede inventada a preguntas, entregas o simulacros históricos. Antes de una migración, se deberá clasificar procedencia con evidencia, conservar IDs, claves, snapshots e historial y dejar fuera de consultas por sede cualquier registro cuya propiedad no pueda determinarse hasta su resolución autorizada. La propuesta de tipo de vínculo docente-sede es un campo de asignación con restricción de un titular activo por (sede, curso); la migración de vínculos históricos necesita clasificación explícita y no puede inferir titulares.
+
+Las adendas RF40–RF45 están aprobadas para análisis y planificación. Los criterios CA-U31, CA-BP10–BP12, CA-RE09, CA-PR09, CA-RR07 y CA-AE08 son criterios propuestos pendientes de completar tras resolver decisiones de negocio; no se consideran validados ni implementados.

@@ -21,3 +21,7 @@
   - [ ] 8i. Resolver el incumplimiento de AC01 y completar los escalones restantes con autorización. Conservar el criterio de parada en 50 VU.
 
 Registro de 8i (26 de noviembre de 2026). Humo de 3 VU conforme y 50 VU con fallo de REST habitual. Conciliación completa en ambos. La revalidación acotada terminó y los escalones superiores siguen pendientes. Consultar la evidencia de Sprint 2 antes de proponer otro ensayo.
+
+## Planificación de contratos y pruebas funcionales
+- [ ] 9. Tras estabilizar OpenAPI de las adendas por sede, preparar colección Postman versionada por Autenticación, Usuarios, Banco, Rendición, Resultados, Ranking/Reportes, Analítica y Seguridad; usar variables, autenticación encadenada, cargas sintéticas, casos positivos/negativos y validación de HTTP/respuestas/permisos entre sedes. No incluir credenciales/tokens reales. Evaluar ejecución automatizada solo con contratos definitivos; esta tarea no crea aún la colección.
+- [ ] 10. Definir corpus sintético y criterios de fidelidad/confidencialidad para documentos y cuadernillo; probar procesamiento con IA simulada, errores, claves y aislamiento. No usar Gemini real hasta autorización específica.

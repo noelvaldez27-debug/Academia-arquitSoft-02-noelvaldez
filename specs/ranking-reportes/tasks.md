@@ -23,3 +23,6 @@ Regresión consolidada posterior: Jest backend completo aprobó 119 suites y 569
   - Contratos aditivos: Usuarios ofrece solo nombres/IDs de sedes activas propias; Banco ofrece simulacros identificados por nombre y filtrados al curso docente. Ranking conserva la validación backend existente de curso/sede y snapshots.
   - Mostrar el nombre descriptivo en selectores de docente y administradores; conservar el ID interno para la consulta. La migración de nombres se define en la tarea Banco 17.
   - Estado revisado: el código y la prueba focalizada ya cumplen el alcance descrito; la frase anterior sobre controles todavía pendientes se conserva como historial de análisis, no como estado actual. AC06 humano e integración PostgreSQL de migración continúan pendientes.
+
+## Planificación de ranking e informes por sede · HU37
+- [ ] 12. Adaptar el diseño de filtros/agregados para simulacros por sede, comparar únicamente participantes del mismo simulacro y conservar permisos/exports existentes. Especificar contratos con Resultados/Rendición y tratamiento histórico sin procedencia. CA-RR07, RF45.

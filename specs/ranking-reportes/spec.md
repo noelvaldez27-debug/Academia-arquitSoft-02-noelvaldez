@@ -83,3 +83,7 @@ El docente consulta únicamente su curso principal y sus sedes activas mediante 
 ### Adenda HU33/RF39 — nombres en Ranking
 
 Los selectores de Desempeño docente y reportes administrativos mostrarán los nombres descriptivos de simulacro. La consulta de reporte conserva el ID en la ruta y sus validaciones de actor, curso y sede; no se cambian proyecciones ni snapshots.
+
+## Revisión de análisis: ranking y reportes de simulacros por sede · RF45
+
+- **CA-RR07 (propuesto):** AG mantiene consulta global; AS solo consulta/exporta su sede; docente usa curso y sedes vinculadas con cuenta activa. Ranking, reportes y comparaciones se filtran por ID de simulacro y sede autorizados; no se comparan puntajes de exámenes diferentes como si fueran una misma prueba. Se mantienen criterios históricos CA-RR01–RR06 y privacidad. Resolver presentación de datos legados no clasificables antes de cerrar.

@@ -261,3 +261,8 @@ El usuario ejecutó `postgres-docente-repository.integration.test.ts` en la base
 ### Contrato de consulta de sedes propias (HU32/RF38)
 
 El docente autenticado puede consultar únicamente las sedes activas vinculadas a su propia cuenta mediante `GET /api/usuarios/docentes/mis-sedes`. El endpoint no admite un identificador de usuario y no reemplaza ni amplía el catálogo administrativo `GET /api/usuarios/sedes`.
+
+## Adenda de planificación · responsabilidades docentes por sede · RF40
+
+- **CA-U31 (propuesto para validación):** el tipo de responsabilidad pertenece al vínculo docente-sede, no a la cuenta ni al curso principal. Los tipos planteados son TITULAR_TEORIA y SEMINARIO_REFUERZO. Para cada sede/curso se permite como máximo un vínculo titular activo y varios vínculos de reforzamiento. AG supervisa globalmente y AS administra vínculos de su sede; el detalle de quién asigna/cambia el tipo requiere decisión pendiente. Cuenta, DNI, curso, credenciales e historial continúan únicos y preservados.
+- Migración propuesta: preflight de duplicados/conflictos y conservación de filas/IDs. Los vínculos legados no se clasifican automáticamente como titulares; requieren inventario y resolución autorizada. No aplicar restricción hasta resolver la clasificación histórica.

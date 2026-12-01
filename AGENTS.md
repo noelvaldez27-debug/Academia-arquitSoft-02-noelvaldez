@@ -71,6 +71,10 @@ Para toda incidencia, mejora o funcionalidad nueva, aunque sea pequeña:
 
 No es necesario editar cada documento para todo cambio: conservar la trazabilidad con la mínima actualización documental necesaria. Revisar los componentes y módulos relacionados directamente, sin auditorías generales. No modificar datos operativos, secretos ni contenedores sin autorización.
 
+### Eficiencia de contexto y validación
+
+Para cada cambio, leer solo las fuentes y tareas afectadas y reutilizar el análisis ya registrado; no repetir auditorías, pruebas aprobadas ni reportes extensos sin causa técnica. Agrupar decisiones y validaciones que dependan del usuario o de servicios locales. Ejecutar pruebas focalizadas por tarea y ampliar la regresión solo ante cambios compartidos o al cerrar un bloque relevante. Usar Skills pertinentes disponibles, sin instalar Skills ni dependencias externas sin autorización. Mantener evidencia y commits locales por tareas coherentes; solicitar autorización solo para decisiones de negocio, acciones externas o riesgos materiales. Una aprobación de commit local no autoriza push.
+
 
 ## Skills (procedimientos reutilizables)
 Están en la carpeta `skills/`. Léelos cuando la tarea coincida; no los reinventes:

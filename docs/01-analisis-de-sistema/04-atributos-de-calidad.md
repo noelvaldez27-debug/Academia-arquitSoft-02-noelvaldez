@@ -12,3 +12,11 @@
 | AC07 | **Resiliencia ante conectividad intermitente** | Si se pierde la conexión durante el examen, las respuestas deben conservarse en el dispositivo y enviarse automáticamente al recuperar la conexión, sin pérdida de información. |
 | AC08 | **Eficiencia de costos** | El sistema debe operar con infraestructura mínima en días regulares y escalar solo durante los picos de uso, reduciendo el costo de cómputo. |
 | AC09 | **Usabilidad y transferencia acotada del padrón** | Con 2,000 estudiantes sintéticos disponibles, el listado debe permitir recorrer páginas de 10, 15, 25, 50 o 100 elementos (15 por defecto), ordenadas en PostgreSQL por nombre completo ascendente e ID como desempate, con búsqueda y filtros aplicados en el servidor y total autorizado exacto. La tabla tiene altura limitada, desplazamiento interno, cabecera fija y paginación visible debajo. Esta comprobación funcional no acredita concurrencia ni rendimiento bajo carga. Las ventanas de gestión deben admitir teclado, foco visible y uso en pantallas pequeñas. |
+
+## Revisión de atributos para documentos de preguntas y cuadernillos · planificación
+
+| ID | Atributo de calidad | Escenario añadido |
+| --- | --- | --- |
+| AC10 | Integridad, confidencialidad y fidelidad del contenido de evaluación | Un documento recibido para un simulacro conserva su original, curso/sede/autoría y versión; errores de extracción o clave se identifican para revisión antes de publicar. Ninguna respuesta o clave llega a postulantes ni al cuadernillo imprimible. La aceptación debe medir cobertura y fidelidad en un corpus sintético aprobado antes de fijar umbrales; AC10 no acredita que una IA lea documentos sin errores. |
+
+AC04 continúa rigiendo permisos y datos personales; AC05, separación modular y migraciones seguras; AC06 requiere evaluación humana. AC03 permanece pendiente de evidencia de carga real autorizada. Ninguna prueba automatizada documental sustituye esas validaciones.

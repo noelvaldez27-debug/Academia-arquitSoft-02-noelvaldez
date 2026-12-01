@@ -40,3 +40,7 @@ El recorrido `pruebas/verificar-resultados-compose.cjs` comprobó un puntaje de 
 ### Adenda HU33/RF39 — nombre visible en resultados
 
 La selección y el detalle de la calificación mostrarán el nombre descriptivo del simulacro. El ID permanece como clave de consulta y en la trazabilidad técnica; nota, conteos y snapshots no se recalculan. El nombre se obtiene por contrato público y no mediante lectura de tablas de Banco desde Resultados.
+
+## Revisión de análisis: resultados de simulacros por sede · RF45
+
+- **CA-PR09 (propuesto):** cada resultado conserva la sede y el identificador/versión del simulacro de origen mediante datos verificables; score 0–1000, fórmula, claves y snapshots anteriores permanecen intactos. No se agrupan como una misma evaluación intentos de IDs de simulacro distintos. La historia antigua sin sede demostrable permanece preservada y no se atribuye arbitrariamente; definir si se presenta como no clasificada requiere aprobación.

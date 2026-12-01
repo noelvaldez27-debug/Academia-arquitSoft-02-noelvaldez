@@ -15,3 +15,6 @@ Regresión consolidada posterior: Jest backend completo aprobó 119 suites y 569
 
 ### Adenda por pruebas manuales (pendiente)
 - [x] 10. Ajustar la interfaz de Analítica docente a curso principal único, simulacros autorizados con nombre descriptivo y sedes vinculadas; presentar nombres en filtros/historial y mantener estadísticas, clasificación histórica y vacíos claros. HU32/HU33, RF38/RF39. Se probaron filtros docente por curso derivado, nombre/ID de simulacro, tema, pregunta y sedes propias; administrador general conserva sus filtros permitidos. Jest frontend focalizado aprobado y E2E de historial con nombres sintéticos aprobado en escritorio/móvil (2/2). AC06 humano sigue pendiente.
+
+## Planificación de analítica por sede · HU37
+- [ ] 11. Definir filtros y agregados históricos por sede, curso y simulacro, limitados al curso/vínculos docentes; preservar snapshots, recomendaciones, escala y datos no clasificables. No comparar exámenes distintos. CA-AE08, RF45.

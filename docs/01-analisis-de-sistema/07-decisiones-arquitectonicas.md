@@ -22,3 +22,27 @@
 ### Adenda de ADR-003 · Caché de consultas en Sprint 2
 
 La API aplica Cache-Aside sobre una proyección visible inmutable del simulacro y catálogos de temas, nombres de cursos y sedes. PostgreSQL sigue siendo la autoridad. Redis de consultas se ejecuta como proceso independiente, con 32 MiB de memoria para claves, límite de contenedor de 96 MiB y expulsión allkeys-lru. La instancia de respuestas conserva su propia persistencia y ciclo de vida. Las lecturas se recuperan desde PostgreSQL ante ausencia o fallo de la caché. Los catálogos usan generaciones transaccionales para invalidación. Véase la [SDD](../../specs/cache-consultas/spec.md).
+
+## Revisión de arquitectura funcional por sede · planificación 2026-12
+
+No se crea un ADR nuevo ni se altera ADR-001/002/004/007/009–012/014/015/016: permanecen monolito modular, Clean Architecture, PostgreSQL único compartido, APIs públicas entre módulos, RabbitMQ y los adaptadores existentes. Las nuevas responsabilidades son cambios de dominio/alcance, no una propuesta de microservicios o infraestructura nueva. RF41 sustituye la regla anterior de banco compartido por curso; conservar ambas anotaciones históricas y aplicar la revisión solo después de su futura implementación aprobada.
+
+### Modelo de datos candidato, sujeto a SDD detallada
+
+- `docente_sedes`: atributo de responsabilidad (titular de teoría/reforzamiento) por vínculo, con unicidad parcial para titular activo por sede/curso.
+- Banco: sede propietaria en preguntas/entregas; el original y sus versiones quedan ligados a la entrega, curso y simulacro. Configuración/simulacro incorpora sede; snapshots e intentos conservan el origen.
+- Resultados y agregados conservan identidad exacta de simulacro y sede, sin reconstrucción especulativa del historial.
+- Antes de definir migración: auditoría de referencias, unicidad, procedencia y claves foráneas. Sin sede verificable se preserva el registro y se marca pendiente de clasificación en el plan; no se genera sede ficticia ni se impone una restricción que impida conservar historia.
+
+### Decisiones de negocio por resolver en una sola revisión
+
+1. **Responsabilidad docente:** recomendación: AS designa responsables de su sede; AG puede corregir globalmente. Titular y refuerzo pueden entregar preguntas cuando son responsables del simulacro, con permisos específicos. Confirmar si solo titular entrega y si refuerzo publica separatas.
+2. **Documentos y claves:** recomendación inicial: DOCX/PDF con plantilla institucional y clave explícita por pregunta; revisión humana obligatoria de enunciado, cinco opciones y clave; extracción automática nunca aprueba ni publica por sí sola. Confirmar formatos y validación.
+3. **Configuración/publicación:** recomendación: cantidades positivas por curso; publicar solo con todas las preguntas pedidas revisadas y aprobadas; horario de servidor prevalece y una entrada tardía no extiende el fin. Confirmar plantilla vs cantidad libre, exigencia de completitud y regla de ingreso/tiempo restante.
+4. **Sobrantes y cambios:** recomendación: entregas ligadas a una sede y simulacro, no se reutilizan entre sedes ni simulacros sin selección y aprobación explícitas; conservar versiones reemplazadas. Confirmar sobrantes, reemplazos y reutilización.
+5. **Cuadernillo:** recomendación: AG puede descargar cualquiera y AS el propio; una sola versión sin clave, solo desde contenido validado/congelado. Confirmar momento y si virtual e impreso comparten la misma selección/versión.
+6. **Historial y migración:** resolver con evidencia la sede propietaria de preguntas, configuraciones y relaciones históricas, así como el tipo de vínculos docentes; recomendación: no clasificar automáticamente y bloquear su publicación/consulta por sede hasta resolución autorizada. Confirmar procedimiento y autoridad.
+7. **Confidencialidad/IA:** recomendación: extracción local siempre que sea viable; documentos confidenciales no se envían a Gemini por la autorización de separatas existente. Una eventual transferencia requiere consentimiento separado y alcance trazable. Confirmar política.
+8. **Seguimiento:** recomendación: actualización periódica simple/recarga, no WebSockets; fijar intervalo al implementar según volumen. No se agrega infraestructura.
+
+Estas recomendaciones no se incorporan como reglas aprobadas hasta la respuesta del usuario. Los contratos OpenAPI y esquemas públicos se actualizan después de su resolución.

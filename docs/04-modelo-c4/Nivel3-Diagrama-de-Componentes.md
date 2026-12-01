@@ -165,3 +165,7 @@ Esta organización permitirá mantener una estructura consistente en todos los m
 ### Versión del simulacro (RC10)
 
 El Banco conserva la versión congelada al primer intento. Rendición obtiene la duración y las preguntas ordenadas sin claves, y Procesamiento de Resultados consulta las claves congeladas mediante un contrato interno separado. Las ediciones posteriores al banco no cambian la versión usada en rendición. Véase la [SDD de Rendición](../../specs/rendicion-examen/spec.md#decisiones-aprobadas).
+
+## Nota de evolución funcional pendiente de diagramación
+
+La revisión aprobada mantiene los seis componentes dentro del monolito y PostgreSQL compartido. El alcance futuro por sede debe reflejarse en el diagrama al aprobar contratos: Usuarios expone los vínculos/roles; Banco es dueño del banco por sede, entregas y configuración de simulacros; Rendición gobierna ventanas e intentos; Resultados, Ranking y Analítica aplican los ámbitos del examen/sede. Los módulos siguen comunicándose por contratos públicos y procesos asíncronos existentes. No se añade un microservicio, base por sede ni worker nuevo en esta planificación. La entrega confidencial de preguntas no se representa como flujo a Gemini hasta aprobar su política.

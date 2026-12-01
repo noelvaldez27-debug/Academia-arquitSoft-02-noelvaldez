@@ -45,3 +45,9 @@ GET /api/v1/examenes/simulacros enumera intentos propios y simulacros nuevos cuy
 ### HU33/RF39 — identificación de simulacros
 
 La opción del postulante incorporará el nombre guardado en Banco al listado ya filtrado por padrón e intentos propios. La consulta sigue utilizando el ID interno y conserva la elegibilidad, reanudación y fechas existentes; no consulta las tablas de Banco directamente.
+
+## Revisión de análisis: programación de simulacros por sede · RF43
+
+Se propone que cada configuración pertenezca a una sede e incluya curso/cantidad, responsables, plazo de entrega y ventanas de inicio/fin. Solo estudiantes habilitados de esa sede verían la prueba. El servidor sigue siendo autoridad para disponibilidad. Deben preservarse intento único, respuestas sincronizadas idempotentes, recuperación offline, cierre y versión común congelada. No asumir que la duración vigente basta para cubrir una ventana: la regla de inicio tardío/tiempo restante está pendiente. El flujo actual de publicación se adaptará después de acordar qué entregas permiten publicar y si se requiere que todas estén completas/validadas.
+
+- **CA-RE09 (propuesto):** la configuración y consulta aplican sede y curso en servidor; intentos de sedes distintas no comparten una misma prueba accidentalmente. La disponibilidad y fin efectivos obedecen a la ventana aprobada, y los invariantes CA-RE01–RE07 no cambian. Criterios de tiempos, publicación y compatibilidad impresa/virtual requieren aprobación.

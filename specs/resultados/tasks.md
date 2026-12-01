@@ -10,3 +10,6 @@
 - [x] 8. Validar flujos con Docker Compose, regresión, latencia y cobertura (CA-PR07).
 - [x] 9. Cerrar el módulo con evidencias y verificar CI tras autorización de push.
 - [x] 10. Presentar el nombre descriptivo del simulacro en selector y detalle de calificación, manteniendo el ID, puntajes y contrato histórico. HU33, RF39; reutilizar los nombres autorizados del flujo de Rendición o el puerto público de Banco. UI lee `simulacroNombre` desde las opciones de Rendición y conserva ID para consulta; Jest focalizado de Resultados aprobado con dato sintético. Integración de migración 027 pendiente.
+
+## Planificación de resultados por sede · HU37
+- [ ] 11. Trazar sede y simulacro de la evaluación en contratos internos y resultados, preservando notas, escala 0–1000, cálculos y snapshots. Definir qué hacer con historial sin procedencia verificable; no inferir sede. CA-PR09, RF45.

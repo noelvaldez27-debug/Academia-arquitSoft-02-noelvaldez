@@ -192,3 +192,9 @@ Estas especificaciones no acreditan usabilidad AC06: las pruebas automatizadas c
 
 ### Evidencia de cierre HU33/RF39
 La integración PostgreSQL aislada de la migración 027 aprobó 1/1 prueba real (evidencia del usuario, `evalua_net_test`). Los recorridos E2E focalizados de creación/listado, rendición e historial aprobaron 6/6 con Chrome, 3 en escritorio y 3 en móvil. F2.4 se cierra por cumplir migración, formulario/listado y validaciones automatizadas; las corridas E2E usan API simulada y datos sintéticos, por lo que no reemplazan AC06 ni pruebas manuales del sistema.
+
+## Planificación aprobada de interfaz por sede · no implementada
+
+Las vistas previstas son: seguimiento de entregas por simulacro/curso/docente; preparación y publicación por sede; resultados con filtros por el simulacro exacto; descarga de cuadernillo protegida; y navegación coherente por rol. Cada vista deberá mostrar estado real, carga/vacío/error y errores accionables, sin sustituir autorización de backend. El administrador general ve todas las sedes; el de sede solo la propia.
+
+Se planifica un sistema de diseño institucional sobre React/Tailwind actuales: tipografía legible, jerarquía visual, tablas compactas, formularios claros, diálogos accesibles, reflujo móvil y estados de operación. No se rediseña en esta fase. La impresión/PDF, densidad de preguntas, comportamiento de dos columnas y entrega de una sola versión requieren decisiones antes de UI o dependencia nueva. Playwright es una herramienta de recorrido E2E disponible en el proyecto, no una Skill de diseño.
