@@ -388,4 +388,28 @@ Docker Desktop mostró 14 proyectos antiguos detenidos/creados, con recursos Com
 
 Cada proyecto tiene recursos de almacenamiento separados y PostgreSQL propio; no se inspeccionó contenido ni se confirmó que los datos sean sintéticos o descartables. Se observaron volúmenes anónimos adicionales. Preservar todos los volúmenes hasta inventariar o respaldar su contenido. Propuesta futura: retirar solo contenedores detenidos y redes de los proyectos aprobados, sin `-v`, eliminación masiva de imágenes ni prune global. El código de salida 137 observado en algunos contenedores no demuestra por sí solo falta de memoria. No se ejecutó limpieza, inicio/parada, consulta SQL, migración, prueba, reconstrucción ni reinicio.
 
-La limpieza queda pendiente de aprobación de la lista y el tratamiento de volúmenes. AC03 y AC06 siguen pendientes; Sprint 2 abierto y Sprint 3 no iniciado.
+En el corte de esta auditoría, la limpieza quedaba pendiente de aprobación. El usuario la autorizó después y el resultado está registrado en «Resultado de limpieza selectiva Docker». AC03 y AC06 siguen pendientes; Sprint 2 abierto y Sprint 3 no iniciado.
+
+### Inventario previo a limpieza Docker autorizada — 30/11/2026
+
+Se verificaron nuevamente las etiquetas `com.docker.compose.project`, estado individual, redes y montajes. Los nueve proyectos autorizados reúnen 59 contenedores, todos `Exited` (ninguno en ejecución), nueve redes `*_default` con etiqueta exacta del proyecto y cero endpoints adjuntos, 36 volúmenes nombrados (cuatro por proyecto: `almacen_data`, `postgres_data`, `rabbitmq_data`, `redis_data`) y un volumen anónimo de caché identificado como `6dfc84823ce928f904598a43b359acc9e378ee2b082198b5e58b3b4505a8dc7a`, montado en Redis Cache de `evalua-cache-control`. No se inspeccionó el contenido de ningún volumen.
+
+| Proyecto | Contenedores | Red exclusiva verificada (ID) | Volúmenes nombrados |
+|---|---:|---|---|
+| `evalua-analitica` | 7 | `bba7b10929571099ff6ae343aad29c143d1aac76a8024735820e9a0fc99b463a` | `evalua-analitica_{almacen,postgres,rabbitmq,redis}_data` |
+| `evalua-banco` | 5 | `595123f7b1fed1333cfbbe6c1d946ce6ceab6c8d8472fa4f59a071c1cdd55955` | `evalua-banco_{almacen,postgres,rabbitmq,redis}_data` |
+| `evalua-cache-control` | 9 | `ddc5a386f5967ec564f81cc1623a2e1cc0a3a69c48c7a2beff3a01f30f0c312e` | `evalua-cache-control_{almacen,postgres,rabbitmq,redis}_data` + anónimo anterior |
+| `evalua-ciclos-validacion` | 7 | `febe88264bd3866493f87b5565d2037a3e2ab04b14e113cb2ca45a55b853b1b4` | `evalua-ciclos-validacion_{almacen,postgres,rabbitmq,redis}_data` |
+| `evalua-credenciales-validacion` | 7 | `726af629a95925a0c3b13b67bc2f6bd172b26a047b70877d26533479089c94c5` | `evalua-credenciales-validacion_{almacen,postgres,rabbitmq,redis}_data` |
+| `evalua-ranking-validacion` | 7 | `8a2a7b65f8ee37ec59a4c4c3d14bf502a2de0dafa611602e150c8f108ab916b6` | `evalua-ranking-validacion_{almacen,postgres,rabbitmq,redis}_data` |
+| `evalua-rendicion-validacion` | 6 | `4f286d7c811e46c63b14eec594351b590820d33581473455231c105981053578` | `evalua-rendicion-validacion_{almacen,postgres,rabbitmq,redis}_data` |
+| `evalua-resultados-validacion` | 7 | `4dd7839a66843c2d392d33e79a63553a1170f86a7b59c3165e92aad34d6de829` | `evalua-resultados-validacion_{almacen,postgres,rabbitmq,redis}_data` |
+| `evalua-tarea23` | 4 | `4681a5a07bde4eb0c7a454ec0435f48d32c91d9f2873accbd5449edfa1254087` | `evalua-tarea23_{almacen,postgres,rabbitmq,redis}_data` |
+
+`docker diff` encontró dos capas escribibles que no se pueden retirar con seguridad: contenedor `fb0d8e25bffe49088f354ccae77aad1e356aeb096c5c7b8f2c750e839f1fd86b` (`evalua-cache-control-frontend-1`), con recursos estáticos de la SPA; y `07beeb53b7948afc6b8c81a46e53ebc0a36a0993bdd42433b6702292b61d80cd` (`evalua-ranking-validacion-backend-1`), con `/tmp/evalua-ranking-validacion.json` de contenido no inspeccionado. Se excluyen ambos contenedores y sus redes. El alcance seguro queda en 57 contenedores detenidos y siete redes vacías de los otros proyectos. Se cotejarán volúmenes antes/después; configuraciones y evidencias del repositorio no se modifican. El proyecto principal y los cinco proyectos AC03 se preservan íntegros.
+
+### Resultado de limpieza selectiva Docker — 30/11/2026
+
+Preflight sin cambios en las dos primeras ejecuciones: se detuvo ante verificaciones de IDs abreviados y una transcripción incorrecta del ID reservado. El tercer preflight validó IDs completos, etiquetas, estado `exited`, redes vacías y capas escribibles antes de cualquier borrado. Luego se retiraron 57 contenedores detenidos y siete redes exclusivas; distribución por proyecto: analítica 7, banco 5, cache-control 8, ciclos 7, credenciales 7, ranking 6, rendición 6, resultados 7 y tarea23 4. Se conservaron el frontend cache-control y su red, más el backend ranking y su red, por los datos de capa descritos arriba. No se retiraron contenedores activos.
+
+Las 36 volúmenes nombrados de esos proyectos y el volumen anónimo de Redis Cache se conservaron. El inventario global pre/post coincide: 65 volúmenes y mismos IDs de imágenes. Los IDs de contenedores del proyecto `academia-arquitsoft-02-noelvaldez` no cambiaron; quedan ocho servicios permanentes en ejecución y `migraciones` en `Exited (0)`. Los inventarios de contenedores de `evalua-campana-k6`, `evalua-campana-k6-f62`, `evalua-campana-k6-f62b`, `evalua-campana-k6-f62c` y `evalua-humo-k6` coinciden exactamente con los snapshots previos. `docker compose ls -a` muestra, además del principal y los cinco de carga, los dos proyectos parciales preservados (`evalua-cache-control`, `evalua-ranking-validacion`). No se eliminaron imágenes/volúmenes ni se modificaron configuraciones/evidencias; no se consultó PostgreSQL, ejecutó SQL/migración, reinició servicios o lanzó pruebas/carga.
