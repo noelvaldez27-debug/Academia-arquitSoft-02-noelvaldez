@@ -29,6 +29,20 @@ test('CA-BP08 deniega carga si el docente no tiene vínculo de sede/curso activo
   expect(guardar).not.toHaveBeenCalled();
 });
 
+test('RF38 deniega curso manipulado distinto al principal antes de almacenar o registrar separata', async () => {
+  const guardarArchivo = jest.fn();
+  const guardar = jest.fn();
+  const verificarCurso = jest.fn(async (_docenteId: string, cursoId: string) => cursoId === 'biologia');
+  const caso = new SubirSeparataUseCase({ curso: async id => ({ id, nombre: 'Curso sintético' }) },
+    { guardar } as unknown as SeparataRepository, { guardar: guardarArchivo } as unknown as AlmacenArchivos,
+    () => 'separata-sintetica', 100, verificarCurso);
+  await expect(caso.ejecutar({ id: 'docente-sintetico', permiso: 'docente' }, 'algebra', 'prueba.pdf', Buffer.from('%PDF-1.7')))
+    .rejects.toMatchObject({ tipo: 'acceso' });
+  expect(verificarCurso).toHaveBeenCalledWith('docente-sintetico', 'algebra');
+  expect(guardarArchivo).not.toHaveBeenCalled();
+  expect(guardar).not.toHaveBeenCalled();
+});
+
 test.each([
   ['separata.JPG', 'ffd8ff', 'image/jpeg'],
   ['separata.jpeg', 'ffd8ff', 'image/jpeg'],

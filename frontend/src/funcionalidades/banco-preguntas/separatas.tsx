@@ -37,7 +37,9 @@ export function GestionSeparatas() {
   const pendiente = useRef<AbortController | null>(null);
   useEffect(() => () => pendiente.current?.abort(), []);
   const ruta = banco + '/separatas';
-  const consulta = usarLectura<Pagina<Resumen>>(ruta + '?' + new URLSearchParams({
+  const cursoAsignado = usarLectura<Curso>(docente ? banco + '/mi-curso' : undefined);
+  useEffect(() => { if (docente) seleccionar(cursoAsignado?.datos); }, [docente, cursoAsignado?.datos]);
+  const consulta = usarLectura<Pagina<Resumen>>(docente && !curso ? undefined : ruta + '?' + new URLSearchParams({
     pagina: String(pagina), cursoId: curso?.id ?? '', estado,
   }), revision);
 
@@ -68,13 +70,18 @@ export function GestionSeparatas() {
 
   return <div className="mt-6 grid gap-6">
     {error && <Estado tipo="error">{error}</Estado>}
-    <ElegirCurso elegido={curso} seleccionar={c => { seleccionar(c); cambiarPagina(1); }} />
-    {curso && <Boton className="boton-secundario w-fit" onClick={() => { seleccionar(undefined); cambiarPagina(1); }}>
+    {docente ? <section className="grid gap-2" aria-label="Curso asignado">
+      {!cursoAsignado && <Estado tipo="carga">Consultando el curso asignado…</Estado>}
+      {cursoAsignado?.error && <Estado tipo="error">{cursoAsignado.error}</Estado>}
+      {curso && <p>Curso asignado: <strong>{curso.nombre}</strong></p>}
+    </section> : <ElegirCurso elegido={curso} seleccionar={c => { seleccionar(c); cambiarPagina(1); }} />}
+    {!docente && curso && <Boton className="boton-secundario w-fit" onClick={() => { seleccionar(undefined); cambiarPagina(1); }}>
       Ver separatas de todos los cursos
     </Boton>}
     {docente && <form className="grid max-w-xl gap-4 rounded-xl border border-slate-200 bg-white p-5" onSubmit={subir}>
       <h2 className="text-lg font-bold">Subir separata</h2>
-      {!curso && <Estado>Selecciona el curso antes de subir el archivo.</Estado>}
+      {!curso && !cursoAsignado?.error && <Estado tipo="carga">Consultando el curso asignado…</Estado>}
+      {cursoAsignado?.error && <Estado tipo="error">No se puede subir una separata porque la cuenta no tiene un curso y sede vigentes.</Estado>}
       <Campo id="archivo-separata" name="archivo" etiqueta="Archivo DOCX, PDF, JPG, JPEG o PNG" type="file"
         accept=".docx,.pdf,.jpg,.jpeg,.png" required />
       <Boton disabled={ocupado || !curso}>{ocupado ? 'Enviando…' : 'Subir separata'}</Boton>

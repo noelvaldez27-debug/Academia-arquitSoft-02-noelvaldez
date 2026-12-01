@@ -21,6 +21,7 @@ export function paginaBanco(req: Request) {
 
 export function crearRutasCatalogos(catalogos: ConsultarCatalogosBanco) {
   const router = Router();
+  router.get('/mi-curso', responder(req => catalogos.miCurso(actorBanco(req))));
   router.get('/separatas', responder(req => {
     const { cursoId = '', estado = '' } = req.query;
     if (typeof cursoId !== 'string' || cursoId.length > 160 || typeof estado !== 'string'

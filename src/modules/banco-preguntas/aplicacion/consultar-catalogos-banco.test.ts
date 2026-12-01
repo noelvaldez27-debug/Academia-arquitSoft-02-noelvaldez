@@ -52,3 +52,16 @@ it('deniega al docente sin sedes activas antes de consultar separatas', async ()
     .rejects.toMatchObject({ tipo: 'acceso' });
   expect(separatas).not.toHaveBeenCalled();
 });
+
+it('CA-BP08 devuelve solo el curso oficial propio a docente activo y deniega otros perfiles o sin alcance', async () => {
+  const consultarCurso = jest.fn().mockResolvedValue({ id: 'biologia', nombre: 'Biología' });
+  const caso = new ConsultarCatalogosBanco({
+    cursos: jest.fn(), separatas: jest.fn(), simulacros: jest.fn(), docentes: jest.fn(),
+  }, async () => false, consultarCurso);
+  await expect(caso.miCurso({ id: 'docente-1', permiso: 'docente' })).resolves.toEqual({ id: 'biologia', nombre: 'Biología' });
+  await expect(caso.miCurso({ id: 'admin-1', permiso: 'general' })).rejects.toMatchObject({ tipo: 'acceso' });
+  await expect(new ConsultarCatalogosBanco({
+    cursos: jest.fn(), separatas: jest.fn(), simulacros: jest.fn(), docentes: jest.fn(),
+  }, async () => false).miCurso({ id: 'docente-sin-sede', permiso: 'docente' })).rejects.toMatchObject({ tipo: 'acceso' });
+  expect(consultarCurso).toHaveBeenCalledTimes(1);
+});

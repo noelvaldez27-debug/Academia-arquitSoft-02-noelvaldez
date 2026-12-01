@@ -8,6 +8,13 @@ import type { ConfiguracionSimulacro, Curso } from '../dominio/pregunta';
 export function crearCatalogosBanco(bd: Pick<Pool, 'query'>, cache?: CacheConsultas) {
   const parametros = ({ pagina, limite, q }: OpcionesPagina) => [q, limite + 1, (pagina - 1) * limite];
   return {
+    async cursoOficial(id: string) {
+      const { rows } = await bd.query<Curso>(
+        `SELECT c.id, oficial.nombre FROM catalogo_oficial_cursos_banco oficial
+          JOIN cursos_banco c ON c.id = oficial.curso_id WHERE oficial.curso_id = $1`, [id],
+      );
+      return rows[0] ?? null;
+    },
     async existeCursoOficial(id: string) {
       const { rows } = await bd.query<{ existe: boolean }>(
         'SELECT EXISTS (SELECT 1 FROM catalogo_oficial_cursos_banco WHERE curso_id = $1) AS existe', [id],

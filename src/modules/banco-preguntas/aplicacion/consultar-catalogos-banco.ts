@@ -4,6 +4,7 @@ import { ErrorBancoPreguntas } from '../dominio/errores';
 
 export interface OpcionesPagina { pagina: number; limite: number; q: string }
 export interface ResumenSeparata { id: string; cursoId: string; estado: string; mime: string }
+export interface CursoAsignadoDocente { id: string; nombre: string }
 
 export class ConsultarCatalogosBanco {
   constructor(private readonly consultas: {
@@ -11,7 +12,8 @@ export class ConsultarCatalogosBanco {
     cursos(opciones: OpcionesPagina): Promise<{ id: string; nombre: string }[]>;
     simulacros(opciones: OpcionesPagina): Promise<{ id: string; duracionMinutos: number; preguntas: string[] }[]>;
     docentes(curso: string, opciones: OpcionesPagina): Promise<{ id: string }[]>;
-  }, private readonly accesoDocente: (docenteId: string, cursoId?: string) => Promise<boolean> = async () => false) {}
+  }, private readonly accesoDocente: (docenteId: string, cursoId?: string) => Promise<boolean> = async () => false,
+  private readonly consultarCursoDocente: (docenteId: string) => Promise<CursoAsignadoDocente | null> = async () => null) {}
 
   cursos(actor: ActorBanco, opciones: OpcionesPagina) {
     if (actor.permiso === 'ninguno') throw new ErrorBancoPreguntas('acceso', 'Se requiere un administrador o docente.');
@@ -26,6 +28,13 @@ export class ConsultarCatalogosBanco {
   docentes(actor: ActorBanco, curso: string, opciones: OpcionesPagina) {
     requerirGeneral(actor);
     return this.pagina(this.consultas.docentes(curso, opciones), opciones);
+  }
+
+  async miCurso(actor: ActorBanco): Promise<CursoAsignadoDocente> {
+    if (actor.permiso !== 'docente') throw new ErrorBancoPreguntas('acceso', 'Solo docentes pueden consultar su curso asignado.');
+    const curso = await this.consultarCursoDocente(actor.id);
+    if (!curso) throw new ErrorBancoPreguntas('acceso', 'No tienes un curso activo asignado.');
+    return curso;
   }
 
   async separatas(actor: ActorBanco, cursoId: string, estado: string, opciones: OpcionesPagina) {

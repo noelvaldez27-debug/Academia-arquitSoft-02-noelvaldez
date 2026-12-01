@@ -92,6 +92,6 @@ Validación de F1.4a: Jest focalizado 17/17 en 2 suites y compilación TypeScrip
   - [x] Subparte de Usuarios 55: filtros de curso/estado, resumen de curso/sedes, privacidad de fila, acciones en Detalles y rutas `/docentes` verificadas con Jest focalizado y compilaciones.
   - [x] Usuarios 56: alta AG con selección múltiple, AS con sede derivada, errores dentro del diálogo y retención del formulario; Jest gestión/cliente REST 17/17, builds aprobados. El Supertest focalizado de registro docente pasó 2/2.
   - Validación PostgreSQL real de persistencia multisedes aún pendiente por falta de `USUARIOS_TEST_DATABASE_URL`; no se registra como aprobada. AC06 humano continúa pendiente.
-- [ ] F2.3. Restringir la UI docente de Separatas al curso principal, de solo lectura, conservando el flujo completo de AG. HU32, RF38, CA-BP08.
+- [x] F2.3. Restringir la UI docente de Separatas al curso principal, de solo lectura, conservando el flujo completo de AG. HU32, RF38, CA-BP08. UI focalizada 2/2; el contrato de acceso y el rechazo de curso manipulado están verificados en Banco 16.
 - [ ] F5.3. Simplificar Desempeño del grupo con curso único, simulacros legibles y todas/una de las sedes propias. HU32, RF38.
 - [ ] F6.3. Alinear Analítica docente a curso, sedes y simulacros autorizados con datos históricos y vacíos visibles; AC06 queda pendiente de evaluación humana. HU32, RF38.

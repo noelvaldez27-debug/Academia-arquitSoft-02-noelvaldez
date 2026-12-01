@@ -57,13 +57,17 @@ export class BancoPreguntasModule {
       return Boolean(alcance?.activo && alcance.cursoPrincipalId && alcance.sedesActivas.length &&
         (cursoId === undefined || alcance.cursoPrincipalId === cursoId));
     };
-    this.existeCursoOficial = id => catalogos.existeCursoOficial(id);
-    this.rutas.use(crearRutasCatalogos(new ConsultarCatalogosBanco(catalogos,
-      (id, cursoId) => accesoDocente(id, cursoId))));
     this.cursosAsignados = async id => {
       const alcance = await usuarios?.consultarAlcanceDocente(id);
       return alcance?.activo && alcance.cursoPrincipalId && alcance.sedesActivas.length ? [alcance.cursoPrincipalId] : [];
     };
+    const consultarCursoDocente = async (id: string) => {
+      const [cursoId] = await this.cursosAsignados(id);
+      return cursoId ? catalogosBase.cursoOficial(cursoId) : null;
+    };
+    this.existeCursoOficial = id => catalogos.existeCursoOficial(id);
+    this.rutas.use(crearRutasCatalogos(new ConsultarCatalogosBanco(catalogos,
+      (id, cursoId) => accesoDocente(id, cursoId), consultarCursoDocente)));
     this.rutas.use(crearRutasTemas(new GestionarTemasUseCase(
       new PostgresTemaRepository(pool, this.cacheConsultas), async id => Boolean(await preguntas.curso(id)), this.cursosAsignados, randomUUID,
     )));

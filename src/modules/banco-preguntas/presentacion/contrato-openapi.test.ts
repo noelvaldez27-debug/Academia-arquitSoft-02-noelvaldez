@@ -32,12 +32,14 @@ test('CA-BP06 el Swagger servido documenta todas las operaciones reales de Banco
   expect(inventario(modulo.rutas.stack as unknown as CapaRouter[]).sort()).toEqual(operaciones.sort());
   const swagger = await request(app).get('/api-docs/swagger-ui-init.js').expect(200);
   for (const ruta of Object.keys(rutasOpenApiBanco)) expect(swagger.text).toContain(ruta);
+  await request(app).get(prefijo + '/mi-curso').expect(401);
   await request(app).get(prefijo + '/separatas/prueba').expect(401);
   expect(pool.query).not.toHaveBeenCalled();
 });
 
 test('la API distingue administrador general, de sede y docente en las operaciones protegidas', async () => {
   const query = jest.fn(async (sql: string) => {
+    if (sql.includes('FROM catalogo_oficial_cursos_banco oficial')) return { rows: [{ id: 'curso', nombre: 'Biología' }] };
     if (sql.includes('FROM cursos_banco')) return { rows: [{ id: 'curso', nombre: 'Matemática' }] };
     if (sql.includes('FROM usuarios u LEFT JOIN docentes_sedes ds')) return { rows: [{
       docenteId: '1', cursoPrincipalId: 'curso', activo: true, sedesActivas: ['2'],
@@ -65,6 +67,9 @@ test('la API distingue administrador general, de sede y docente en las operacion
   await request(app).post(curso).set('x-actor', 'sede').send({ nombre: 'Matemática' }).expect(403);
   await request(app).post(curso).set('x-actor', 'general').send({ nombre: ' ' }).expect(400);
   await request(app).post(curso).set('x-actor', 'general').send({ nombre: 'Matemática' }).expect(201);
+  await request(app).get(prefijo + '/mi-curso').set('x-actor', 'docente').expect(200).expect({ id: 'curso', nombre: 'Biología' });
+  await request(app).get(prefijo + '/mi-curso').set('x-actor', 'general').expect(403);
+  await request(app).get(prefijo + '/mi-curso').set('x-actor', 'sede').expect(403);
   await request(app).post(subida).set('x-actor', 'general').expect(403);
   await request(app).post(subida).set('x-actor', 'docente').expect(400);
   await request(app).post(subida).set('x-actor', 'docente').attach('archivo', Buffer.alloc(21), 'a.pdf').expect(400);

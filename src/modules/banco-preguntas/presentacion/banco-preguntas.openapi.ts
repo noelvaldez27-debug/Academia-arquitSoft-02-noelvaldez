@@ -75,6 +75,11 @@ const listadoSeparatas = listadoBanco('Consultar separatas según autoría o alc
   id: texto, cursoId: texto, estado: texto, mime: texto,
 });
 export const rutasOpenApiBanco = {
+  '/api/banco-preguntas/mi-curso': {
+    get: operacionBanco('Consultar el curso oficial principal del docente autenticado', 200, [], undefined, {
+      type: 'object', required: ['id', 'nombre'], properties: { id: texto, nombre: texto },
+    }),
+  },
   '/api/banco-preguntas/separatas': {
     get: { ...listadoSeparatas, parameters: [...listadoSeparatas.parameters,
       { name: 'cursoId', in: 'query', schema: texto },
