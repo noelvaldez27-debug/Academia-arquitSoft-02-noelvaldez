@@ -5,12 +5,16 @@ test('el administrador crea una pregunta con cinco alternativas y ordena el simu
   const alternativas = { A: 'Opción uno', B: 'Opción dos', C: 'Opción tres', D: 'Opción cuatro', E: 'Opción cinco' };
   const pregunta = { id: 'p1', cursoId: 'c1', enunciado: 'Pregunta sintética existente', alternativas, correcta: 'A', habilitada: true, propuestaId: null };
   const preguntas = [pregunta];
-  const simulacros: { id: string; nombre: string; duracionMinutos: number; preguntas: string[] }[] = [];
+  const simulacros: { id: string; nombre: string; duracionMinutos: number; preguntas: string[]; sedeId: string;
+    inicioProgramado: string | null; finProgramado: string | null }[] = [];
+  const inicioLocal = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 16);
+  const finLocal = new Date(Date.now() + 26 * 60 * 60 * 1000).toISOString().slice(0, 16);
   await page.route('**/api/**', async route => {
     const ruta = new URL(route.request().url()).pathname;
     const metodo = route.request().method();
     if (ruta.endsWith('/login')) return route.fulfill({ json: { token,
       usuario: { id: '1', nombre: 'Administración sintética', rol: 'ADMINISTRADOR', sedeId: null } } });
+    if (ruta.endsWith('/sedes')) return route.fulfill({ json: [{ id: '4', nombre: 'Sede sintética' }] });
     if (ruta.endsWith('/cursos')) return route.fulfill({ json: { datos: [{ id: 'c1', nombre: 'Matemática' }], pagina: 1, hayMas: false } });
     if (ruta.endsWith('/temas')) return route.fulfill({ json: [{ id: 'tema1', nombre: 'Álgebra', cursoId: 'c1' }] });
     if (ruta.endsWith('/preguntas') && metodo === 'POST') {
@@ -22,9 +26,16 @@ test('el administrador crea una pregunta con cinco alternativas y ordena el simu
     if (ruta.endsWith('/preguntas')) return route.fulfill({ json: preguntas });
     if (ruta.endsWith('/simulacros') && metodo === 'POST') {
       const datos = route.request().postDataJSON();
-      expect(datos).toEqual({ nombre: 'Primer simulacro sintético', duracionMinutos: 30, preguntas: ['p2', 'p1'] });
-      simulacros.push({ ...datos, id: 's1' });
+      expect(datos).toEqual({ nombre: 'Primer simulacro sintético', duracionMinutos: 30, sedeId: '4', preguntas: ['p2', 'p1'] });
+      simulacros.push({ ...datos, id: 's1', inicioProgramado: null, finProgramado: null });
       return route.fulfill({ status: 201, json: simulacros[0] });
+    }
+    if (ruta.endsWith('/s1/programacion') && metodo === 'PUT') {
+      const datos = route.request().postDataJSON();
+      expect(datos).toEqual({ sedeId: '4', inicio: new Date(inicioLocal).toISOString(), fin: new Date(finLocal).toISOString() });
+      simulacros[0].inicioProgramado = datos.inicio;
+      simulacros[0].finProgramado = datos.fin;
+      return route.fulfill({ json: datos });
     }
     if (ruta.endsWith('/simulacros')) return route.fulfill({ json: { datos: simulacros, pagina: 1, hayMas: false } });
     if (ruta.endsWith('/ciclos')) return route.fulfill({ json: [] });
@@ -56,6 +67,11 @@ test('el administrador crea una pregunta con cinco alternativas y ordena el simu
   await expect(page.getByText('Configuración guardada.')).toBeVisible();
   await expect(page.getByText('Primer simulacro sintético')).toBeVisible();
   await expect(page.getByText('ID interno: s1')).toBeVisible();
+  await page.getByRole('button', { name: 'Programar ventana' }).click();
+  await page.getByLabel('Inicio').fill(inicioLocal);
+  await page.getByLabel('Fin').fill(finLocal);
+  await page.getByRole('button', { name: 'Guardar programación' }).click();
+  await expect(page.getByText(/Ventana:/)).toBeVisible();
 });
 
 test('el docente sube una separata y aprueba su propuesta sin autorización externa en su interfaz', async ({ page }, info) => {

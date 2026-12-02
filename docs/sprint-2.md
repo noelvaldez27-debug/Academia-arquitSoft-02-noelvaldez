@@ -12,6 +12,8 @@ El generador local de dashboard usa exclusivamente `resumen.json` y `recursos.tx
 
 F3.4 parcial: la sección Simulacros está disponible para AG y AS. AG asigna sede al crear y ambos perfiles programan por UI; AS consume solo opciones filtradas por su sede y el servidor vuelve a validar el permiso. El horario se captura como hora local y se envía ISO; cantidades y selección validada siguen en Entregas. Jest UI 3/3, backend focalizado 33/33 en siete suites, builds backend/frontend y diff check aprobados. E2E, HTTP/OpenAPI con listener y PostgreSQL aislado siguen pendientes; no cerrar task14/F3.4.
 
+Playwright focalizado de configuración/programación inició la vista previa local, pero no emitió salida durante aproximadamente 60 segundos; se interrumpió. La validación E2E queda pendiente de repetición desde PowerShell/Chrome.
+
 Fuente: enunciado del docente (curso IS-488 Arquitectura de Software).
 
 En este sprint, los estudiantes llevarán a código la arquitectura documentada en el Sprint 1, implementando una primera versión funcional del proyecto.
