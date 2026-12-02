@@ -120,3 +120,37 @@ test('el docente sube una separata y aprueba su propuesta sin autorización exte
   await expect(revision.getByText('Aprobada', { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath('separatas.png'), fullPage: true });
 });
+
+test('el administrador de sede descarga el cuadernillo de su alcance', async ({ page }) => {
+  const token = 'cabecera.' + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 120 })).toString('base64url') + '.firma';
+  const pdf = Buffer.from('%PDF-1.4 contenido sintetico sin claves');
+  let rutaCuadernillo = '';
+  await page.route('**/api/**', async route => {
+    const ruta = new URL(route.request().url()).pathname;
+    if (ruta.endsWith('/login')) return route.fulfill({ json: { token,
+      usuario: { id: '3', nombre: 'Administración de sede sintética', rol: 'ADMINISTRADOR', sedeId: '4' } } });
+    if (ruta.endsWith('/simulacros/opciones')) return route.fulfill({ json: { datos: [
+      { id: 'sede-sintetica', nombre: 'Simulacro de sede sintético', duracionMinutos: 30,
+        cantidadPreguntas: 1, sedeId: '4' },
+    ], pagina: 1, hayMas: false } });
+    if (ruta.endsWith('/sede-sintetica/entregas')) return route.fulfill({ json: { datos: [], pagina: 1, hayMas: false } });
+    if (ruta.endsWith('/sede-sintetica/cuadernillo.pdf')) {
+      rutaCuadernillo = ruta;
+      return route.fulfill({ status: 200, contentType: 'application/pdf', body: pdf });
+    }
+    return route.fulfill({ status: 404 });
+  });
+  await page.goto('/acceso');
+  await page.getByLabel('Correo institucional').fill('administracion-sede@example.test');
+  await page.getByLabel('Contraseña', { exact: true }).fill('clave sintetica');
+  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Banco de preguntas' }).click();
+  await page.getByRole('combobox', { name: 'Simulacro', exact: true }).selectOption('sede-sintetica');
+  await expect(page.getByRole('button', { name: 'Descargar cuadernillo PDF' })).toBeVisible();
+  const descarga = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Descargar cuadernillo PDF' }).click();
+  const archivo = await descarga;
+  expect(archivo.suggestedFilename()).toBe('cuadernillo.pdf');
+  expect(rutaCuadernillo).toBe('/api/banco-preguntas/simulacros/sede-sintetica/cuadernillo.pdf');
+  await expect(page.getByText('Cuadernillo descargado.')).toBeVisible();
+});

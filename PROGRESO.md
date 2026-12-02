@@ -3,9 +3,9 @@
 ## Consolidación posterior a la exposición · 2026-12-01
 - Rendición task14 y Frontend F3.4 completadas técnicamente. Evidencias: PostgreSQL aislado de programación/snapshot 2/2; HTTP Rendición 2/2; OpenAPI Banco 2/2; Playwright Banco 4/4 en escritorio/móvil; Jest focalizado y builds de ambos proyectos aprobados. Se corrigieron fixtures que omitían `sede_id` (presente desde migración 029) y mocks HTTP sin sede/horarios estables. Migración 035 no aplicada a la base operativa.
 - Las integraciones PostgreSQL de Resultados y Banco aprobadas durante la exposición fueron reportadas por el usuario y no se repitieron. Banco task29 permanece cerrada.
-- F5.4 sigue parcial: exportación Excel filtrada PASS 5/5; comprobación del cuadernillo y alcance pendiente. F6.4 implementada; AC06 humano pendiente. AC03 sigue pendiente y no hubo campaña k6. La auditoría npm no obtuvo resultado por `ENOTFOUND registry.npmjs.org`.
+- F5.4 completada técnicamente: regresión Excel filtrado 5/5; cuatro E2E previos de Banco aprobaron y el nuevo recorrido de descarga del cuadernillo aprobó 2/2 (escritorio/móvil) con API simulada; pruebas previas del repositorio verifican alcance por sede y omisión de claves, y el generador PDF produce un documento sintético sin clave. El primer intento del nuevo recorrido usó un localizador incorrecto (`getByLabel`); se cambió a localizador por rol y pasó 2/2. F6.4 implementada. AC06 humano y AC03 de capacidad siguen pendientes. No hubo campaña k6. La auditoría npm no obtuvo resultado por `ENOTFOUND registry.npmjs.org`.
 
-## Estado actual
+## Estado detallado al inicio de esta continuación (histórico; ver consolidación superior)
 - Banco task29: cerrada. El usuario confirmó PostgreSQL PASS en `evalua_net_test` para el modelo por sede (migraciones 029–032) y contenido visual (033); migración de nombres 027 ya tenía validación real previa. Playwright Chrome para `e2e/banco.spec.ts` PASS 4/4 en 13.9 s, escritorio/móvil 2/2 cada uno. Se corrigieron dos expectativas/mocks obsoletos: sede obligatoria para AG y curso principal de docente en lectura sin selector. Migraciones operativas no aplicadas.
 - F3.4/tarea14 continúan abiertas: el recorrido UI de programación pasó dentro de Banco E2E, pero PostgreSQL 035 requiere ejecución local en `evalua_net_test` y HTTP de Rendición está limitado por loopback; falta revisión manual.
 - Rendición task14: agregada integración PostgreSQL aislada para migración/programación por sede, versión validada, snapshot congelado y simulacro inexistente. Jest focalizado cargó la suite y reportó 1 test skipped por ausencia de `USUARIOS_TEST_DATABASE_URL`; no se ejecutó PostgreSQL. Comando pendiente: `npm test -- --runInBand src/modules/banco-preguntas/infraestructura/postgres-programacion-simulacro.integration.test.ts` con URL exclusiva `evalua_net_test`.
@@ -29,13 +29,13 @@
 | --- | --- | --- |
 | 0 | Base del proyecto (Dockerfile, docker-compose, .env.example, CI con Jest) | terminado |
 | 1 | Gestión de Usuarios | tasks59–62 completadas; CA-U31/U32 integrada en `evalua_net_test`. |
-| 2 | Banco de Preguntas | tasks19–28 implementadas; task29 mantiene integración PostgreSQL aislada de migraciones 029–033 y Playwright. Migración 033 no aplicada a la base operativa. |
-| 3 | Rendición de Examen | base terminada; adenda task12 implementada. |
-| 4 | Procesamiento de Resultados | task11 implementada; integración aislada de migración 034 pendiente. |
-| 5 | Ranking y Reportes | task12 de filtros por simulacro/sede implementada y probada. |
+| 2 | Banco de Preguntas | tasks19–29 completadas; PostgreSQL 027–033 reportado por usuario y E2E aprobado. Task14 de programación/snapshot PostgreSQL 2/2 en esta continuación. Migraciones no aplicadas a la base operativa. |
+| 3 | Rendición de Examen | task12 y task14 implementadas; integración PostgreSQL 035 y HTTP focalizadas aprobadas en esta continuación. Migración operativa pendiente de autorización. |
+| 4 | Procesamiento de Resultados | task11 implementada; integración PostgreSQL reportada aprobada por el usuario durante la exposición. |
+| 5 | Ranking y Reportes | tareas backend y F5.4 de filtros, exportación y cuadernillo validadas técnicamente; revisión humana AC06 pendiente. |
 | 6 | Analítica del Estudiante | task11 de alcance histórico por sede/simulacro implementada y probada; AC06 humano pendiente. |
 | - | Validación de carga k6 | 3 VU conformes, 50 VU con incumplimiento; tarea 8 abierta |
-| - | Aplicación web (`frontend/`, React + Tailwind) | F1.12/F2.5 implementadas; F5.4 parcial con revisión visual, rendición visual y descarga del cuadernillo; queda Playwright focalizado y AC06 humano. |
+| - | Aplicación web (`frontend/`, React + Tailwind) | F3.4 y F5.4 validadas técnicamente; F6.4 implementada. F6.2/AC06 humana pendiente. |
 
 ## Decisiones ya tomadas (no reabrir sin avisar al usuario)
 - Nadie se registra solo: las cuentas las crea siempre un administrador (RC09)

@@ -4,7 +4,7 @@
 
 Rendición task14 y Frontend F3.4 se completan técnicamente: integraciones PostgreSQL aisladas de programación/snapshot 2/2, HTTP Rendición 2/2, OpenAPI Banco 2/2, Playwright Banco 4/4 escritorio/móvil y Jest/compilaciones focalizadas aprobados. Se ajustaron fixtures para incluir `sede_id`, existente desde migración 029, y para mantener sede/ventana estables en el mock HTTP. No se aplicó migración 035 a la base operativa. Las integraciones PostgreSQL de Resultados y Banco mencionadas antes fueron reportadas por el usuario y no se repitieron.
 
-F5.4 conserva pendiente la comprobación del cuadernillo y su alcance; exportación Excel filtrada PASS 5/5. AC03 y AC06 siguen pendientes. No se ejecutó k6. La consulta npm falló por DNS, así que no hay resultado actual de vulnerabilidades. Sprint 2 permanece abierto.
+F5.4 queda técnicamente completada: exportación Excel filtrada 5/5 y descarga del cuadernillo verificada en Playwright con API simulada (2/2 escritorio/móvil); las pruebas previas del repositorio confirman alcance por sede y exclusión de claves y el generador entrega PDF sintético sin clave. El primer intento E2E usó un localizador de etiqueta incompatible con el control; se corrigió a rol y la repetición focalizada pasó. La usabilidad de cuadernillo sigue sujeta a AC06 humana. AC03 y AC06 siguen pendientes. No se ejecutó k6. La consulta npm falló por DNS, así que no hay resultado actual de vulnerabilidades. Sprint 2 permanece abierto.
 
 ### Evidencia de continuidad posterior a la exposición
 
