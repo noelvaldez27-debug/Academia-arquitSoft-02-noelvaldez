@@ -122,7 +122,8 @@ test('CA-BP12 congela solamente una selección completa y validada', async () =>
   const { repo, query } = preparar();
   const contenido = { enunciado: 'Pregunta sintética', alternativas: { A: 'a', B: 'b', C: 'c', D: 'd', E: 'e' }, correcta: 'A' };
   query.mockResolvedValueOnce({}) // BEGIN
-    .mockResolvedValueOnce({ rows: [{ id: 'simulacro-sintetico', nombre: 'Simulacro sintético', duracionMinutos: 30, sedeId: '2' }] })
+    .mockResolvedValueOnce({ rows: [{ id: 'simulacro-sintetico', nombre: 'Simulacro sintético', duracionMinutos: 30,
+      sedeId: '2', inicioProgramado: new Date('2027-01-01T10:00:00Z'), finProgramado: new Date('2027-01-01T11:00:00Z') }] })
     .mockResolvedValueOnce({ rows: [{ publicado: false }] })
     .mockResolvedValueOnce({ rows: [{ cursoId: 'algebra', cantidad: 1 }] })
     .mockResolvedValueOnce({ rows: [{
@@ -137,7 +138,8 @@ test('CA-BP12 congela solamente una selección completa y validada', async () =>
   await expect(repo.publicar('simulacro-sintetico')).resolves.toBeUndefined();
   expect(query.mock.calls[1][0]).toContain('FOR UPDATE');
   expect(query.mock.calls[6][0]).toContain('INSERT INTO versiones_simulacro');
-  expect(query.mock.calls[6][1][3]).toContain('"correcta":"A"');
+  expect(query.mock.calls[6][1]).toEqual(['simulacro-sintetico', 'Simulacro sintético', 30, '2',
+    new Date('2027-01-01T10:00:00Z'), new Date('2027-01-01T11:00:00Z'), expect.stringContaining('"correcta":"A"')]);
 });
 
 test('las opciones docentes de simulacro filtran por curso, sede y estado no publicado', async () => {

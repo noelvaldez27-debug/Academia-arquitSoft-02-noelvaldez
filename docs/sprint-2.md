@@ -4,6 +4,8 @@
 
 Se implementó en backend la persistencia compatible de ventanas (migración 035, sin backfill de datos legados), los permisos de programación AG/AS, validación de preguntas seleccionadas con versión validada de la sede, disponibilidad de nuevos intentos según ciclo/sede/ventana y el vencimiento efectivo limitado por el fin programado. Se extendió el puerto público Banco→Rendición y OpenAPI, y se preservó la serialización de fechas en caché. Evidencia actual: Jest focalizado 15/15 en seis suites, compilación backend y `git diff --check` aprobados. La suite HTTP quedó bloqueada por `connect EACCES 127.0.0.1` al abrir Supertest en este sandbox; nueva integración PostgreSQL 035 no ejecutada por falta de acceso local. Interfaz F3.4 y pruebas navegador/manual pendientes; task14 sigue abierta. No se aplicó migración operativa, no hubo Docker, k6 ni Gemini real. AC03/AC06 pendientes; Sprint 2 abierto y Sprint 3 no iniciado.
 
+Corrección de integración: la publicación de Banco copia ahora sede y ventana al snapshot inmutable; regresión focalizada del repositorio de publicación y snapshots 11/11 en dos suites, build backend y diff check aprobados. No modifica claves ni contenido, ni habilita cambios posteriores a publicar.
+
 Fuente: enunciado del docente (curso IS-488 Arquitectura de Software).
 
 En este sprint, los estudiantes llevarán a código la arquitectura documentada en el Sprint 1, implementando una primera versión funcional del proyecto.

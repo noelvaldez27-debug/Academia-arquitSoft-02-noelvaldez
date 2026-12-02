@@ -380,8 +380,10 @@ export class PostgresEntregaPreguntasRepository implements EntregaPreguntasRepos
 
   async publicar(simulacroId: string): Promise<void> {
     await transaccionBanco(this.bd as Pool, async tx => {
-      const { rows: config } = await tx.query<{ id: string; nombre: string; duracionMinutos: number; sedeId: string | null }>(
-        `SELECT id, nombre, duracion_minutos AS "duracionMinutos", sede_id::text AS "sedeId"
+      const { rows: config } = await tx.query<{ id: string; nombre: string; duracionMinutos: number; sedeId: string | null;
+        inicioProgramado: Date | null; finProgramado: Date | null }>(
+        `SELECT id, nombre, duracion_minutos AS "duracionMinutos", sede_id::text AS "sedeId",
+                inicio_programado AS "inicioProgramado", fin_programado AS "finProgramado"
            FROM configuraciones_simulacro WHERE id = $1 FOR UPDATE`, [simulacroId],
       );
       if (!config[0]) throw new ErrorBancoPreguntas('no-encontrado', 'Simulacro no encontrado.');
@@ -418,9 +420,11 @@ export class PostgresEntregaPreguntasRepository implements EntregaPreguntasRepos
         id: preguntaId, cursoId, ...contenido,
       }));
       await tx.query(
-        `INSERT INTO versiones_simulacro (id, nombre, duracion_minutos, preguntas)
-         VALUES ($1,$2,$3,$4)`,
-        [simulacroId, config[0].nombre, config[0].duracionMinutos, JSON.stringify(preguntas)],
+        `INSERT INTO versiones_simulacro
+           (id, nombre, duracion_minutos, sede_id, inicio_programado, fin_programado, preguntas)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [simulacroId, config[0].nombre, config[0].duracionMinutos, config[0].sedeId,
+          config[0].inicioProgramado, config[0].finProgramado, JSON.stringify(preguntas)],
       );
     });
   }
