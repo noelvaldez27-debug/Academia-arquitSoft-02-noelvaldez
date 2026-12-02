@@ -1,6 +1,5 @@
 const assert = require('node:assert/strict');
 const { randomInt, randomUUID } = require('node:crypto');
-const ExcelJS = require('/app/node_modules/exceljs');
 const base = 'http://127.0.0.1:3000';
 const cantidad = Number(process.env.VUS);
 const sedeId = process.env.SEDE_ID || '';
@@ -25,23 +24,18 @@ async function api(ruta, esperado, datos, token, metodo = 'POST') {
   return res.headers.get('content-type').includes('spreadsheetml') ? res.arrayBuffer() : res.json();
 }
 async function preparar() {
+  const ExcelJS = require('/app/node_modules/exceljs');
   const usuarios = '/api/usuarios';
   const banco = '/api/banco-preguntas';
+  const credenciales = credencialesAdminSintetico(process.env);
   const { token } = await api(usuarios + '/login', 200, {
-    correo: process.env.ADMIN_GENERAL_CORREO, password: process.env.ADMIN_GENERAL_PASSWORD,
+    correo: credenciales.correo, password: credenciales.password,
   });
-  const ciclo = await api(usuarios + '/ciclos', 201, {
-    nombre: 'Ciclo k6 sintético ' + randomUUID(), iniciaEl: '2026-01-01', terminaEl: '2027-12-31',
-  }, token);
+  const ciclo = await api(usuarios + '/ciclos', 201, crearCicloSintetico(randomUUID()), token);
   const sedes = await api(usuarios + '/sedes', 200, undefined, token, 'GET');
   assert.ok(sedes.some(sede => String(sede.id) === sedeId), 'La sede del simulacro debe existir.');
   const simulacro = await api(banco + '/simulacros/' + encodeURIComponent(simulacroId), 200, undefined, token, 'GET');
-  const ahora = Date.now();
-  assert.equal(String(simulacro.sedeId), sedeId, 'El simulacro debe pertenecer a la sede indicada.');
-  assert.ok(Array.isArray(simulacro.preguntas) && simulacro.preguntas.length > 0,
-    'Preconfigura el simulacro por el flujo oficial, con preguntas validadas y seleccionadas.');
-  assert.ok(Date.parse(simulacro.inicioProgramado) <= ahora && ahora < Date.parse(simulacro.finProgramado),
-    'La ventana del simulacro debe estar abierta durante la campaña.');
+  validarSimulacro(simulacro, sedeId);
   const cuentas = [];
   const dniUsados = new Set();
   for (let i = 0; i < cantidad; i++) {
@@ -66,4 +60,35 @@ async function preparar() {
   }
   process.stdout.write(JSON.stringify({ cicloId: ciclo.id, simulacroId, cuentas }));
 }
-preparar().catch(error => { console.error(error.name, error.message); process.exitCode = 1; });
+
+function crearCicloSintetico(id, ahora = new Date()) {
+  const iniciaEl = new Date(Date.UTC(ahora.getUTCFullYear(), ahora.getUTCMonth(), ahora.getUTCDate()));
+  const terminaEl = new Date(iniciaEl);
+  terminaEl.setUTCDate(terminaEl.getUTCDate() + 365);
+  return { nombre: 'Ciclo k6 sintético ' + id, iniciaEl: iniciaEl.toISOString().slice(0, 10),
+    terminaEl: terminaEl.toISOString().slice(0, 10) };
+}
+
+function credencialesAdminSintetico(entorno) {
+  const correo = entorno.ADMIN_SINTETICO_CORREO || '';
+  const password = entorno.ADMIN_SINTETICO_PASSWORD || '';
+  if (!correo.endsWith('.invalid') || !password) throw new Error('Se requieren credenciales sintéticas con dominio .invalid.');
+  return { correo, password };
+}
+
+function validarSimulacro(simulacro, sedeId, ahora = Date.now()) {
+  if (String(simulacro.sedeId) !== String(sedeId)) throw new Error('El simulacro debe pertenecer a la sede sintética indicada.');
+  if (!Array.isArray(simulacro.preguntas) || simulacro.preguntas.length === 0) {
+    throw new Error('Preconfigura el simulacro por el flujo oficial, con preguntas validadas y seleccionadas.');
+  }
+  const inicio = Date.parse(simulacro.inicioProgramado);
+  const fin = Date.parse(simulacro.finProgramado);
+  if (!Number.isFinite(inicio) || !Number.isFinite(fin) || inicio > ahora || ahora >= fin) {
+    throw new Error('La ventana del simulacro sintético debe estar abierta durante la campaña.');
+  }
+}
+
+module.exports = { crearCicloSintetico, credencialesAdminSintetico, validarSimulacro };
+if (process.env.MODO_PRUEBA_PREPARADOR !== 'si') {
+  preparar().catch(error => { console.error(error.name, error.message); process.exitCode = 1; });
+}

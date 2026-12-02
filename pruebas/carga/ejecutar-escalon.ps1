@@ -33,7 +33,7 @@ if (((docker inspect $b | ConvertFrom-Json).Config.Labels.'com.docker.compose.pr
 if ($env:ADMIN_SINTETICO_CORREO -notlike '*.invalid' -or !$env:ADMIN_SINTETICO_PASSWORD) {
   throw 'Proporciona las credenciales sintéticas de la ejecución mediante el entorno del proceso.'
 }
-$fixture=Get-Content -Raw -Encoding UTF8 pruebas/carga/preparar-humo.cjs | docker exec -i -e VUS -e MODO_CAMPANA -e SEDE_ID -e SIMULACRO_ID $b node -
+$fixture=Get-Content -Raw -Encoding UTF8 pruebas/carga/preparar-humo.cjs | docker exec -i -e VUS -e MODO_CAMPANA -e SEDE_ID -e SIMULACRO_ID -e ADMIN_SINTETICO_CORREO -e ADMIN_SINTETICO_PASSWORD $b node -
 if ($LASTEXITCODE -ne 0 -or !$fixture) { throw 'No se preparó el conjunto sintético.' }
 $datos=$fixture | ConvertFrom-Json
 $env:CICLO_ID=$datos.cicloId
