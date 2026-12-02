@@ -1,6 +1,7 @@
 # PROGRESO.md
 
 ## Estado actual
+- Rendición task14: agregada integración PostgreSQL aislada para migración/programación por sede, versión validada, snapshot congelado y simulacro inexistente. Jest focalizado cargó la suite y reportó 1 test skipped por ausencia de `USUARIOS_TEST_DATABASE_URL`; no se ejecutó PostgreSQL. Comando pendiente: `npm test -- --runInBand src/modules/banco-preguntas/infraestructura/postgres-programacion-simulacro.integration.test.ts` con URL exclusiva `evalua_net_test`.
 - F6.4: analítica ahora presenta nombres oficiales de cursos en agregados y detalles de tema/pregunta, con fallback al ID histórico. Regresión `analitica.test.tsx` PASS 6/6 y compilación frontend aprobada. AC06 continúa pendiente.
 - Auditoría de dependencias solicitada: `npm audit --omit=dev --audit-level=high` se intentó para backend y frontend; ambas consultas fallaron antes de recibir el advisory database por DNS `ENOTFOUND registry.npmjs.org`. No hay resultado actual de vulnerabilidades y no se modificaron dependencias.
 - F5.4 (parte de reportes): se añadió cobertura focalizada de filtros autorizados al exportar Excel; Jest frontend `ranking.test.tsx` PASS 5/5. No se cambió lógica de negocio. Pendientes de F5.4: Playwright/manual del cuadernillo y confirmación de alcance desde navegador.
