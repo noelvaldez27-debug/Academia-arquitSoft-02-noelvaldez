@@ -1,9 +1,16 @@
-import { createHash } from 'node:crypto';
 import { AlmacenArchivos } from '../../../compartido/aplicacion/almacen-archivos';
-import { ServicioConsultaUsuarios } from '../../usuarios';
 import { ErrorBancoPreguntas } from '../dominio/errores';
 import { EntregaPregunta, EntregaPreguntasRepository, MimeEntregaPregunta } from '../dominio/entrega-preguntas-repository';
 import { ActorBanco } from './actor-banco';
+
+export interface ConsultaDocenteBancoPort {
+  consultarAlcanceDocente(id: string): Promise<{ activo: boolean; cursoPrincipalId: string | null } | null>;
+  listarSedesActivasDocente(id: string): Promise<{ id: string; nombre: string; tipoAsignacion: string }[]>;
+}
+
+export interface HuellaContenidoPort {
+  sha256(contenido: Uint8Array): string;
+}
 
 interface SolicitudEntrega {
   sedeId: string;
@@ -28,9 +35,10 @@ function identificarFormato(nombre: string, contenido: Buffer): { mime: MimeEntr
 
 export class SubirEntregaPreguntasUseCase {
   constructor(
-    private readonly usuarios: Pick<ServicioConsultaUsuarios, 'consultarAlcanceDocente' | 'listarSedesActivasDocente'>,
+    private readonly usuarios: ConsultaDocenteBancoPort,
     private readonly entregas: Pick<EntregaPreguntasRepository, 'permiteEntrega' | 'buscarPorClave' | 'registrar'>,
     private readonly archivos: AlmacenArchivos,
+    private readonly huella: HuellaContenidoPort,
     private readonly generarId: () => string,
     private readonly maxBytes: number,
   ) {}
@@ -57,7 +65,7 @@ export class SubirEntregaPreguntasUseCase {
         asignacion.tipoAsignacion !== 'TITULAR_TEORIA') {
       throw new ErrorBancoPreguntas('acceso', 'El docente no tiene una asignación titular vigente para ese curso y sede.');
     }
-    const huellaSha256 = createHash('sha256').update(solicitud.contenido).digest('hex');
+    const huellaSha256 = this.huella.sha256(solicitud.contenido);
     const existente = await this.entregas.buscarPorClave(sedeId, claveIdempotencia);
     if (existente) {
       return { id: comprobarReintento(existente, actor.id, cursoId, simulacroId, formato.mime, huellaSha256),

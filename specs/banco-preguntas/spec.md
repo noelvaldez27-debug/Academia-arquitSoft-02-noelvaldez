@@ -140,3 +140,7 @@ Adenda de extracción AC10 (2026-12-01): los adaptadores locales pueden aportar 
 Metodología actual del corpus: `src/modules/banco-preguntas/infraestructura/fixtures/ac10-sintetico-visual.docx` y documentos PDF generados en memoria en `corpus-confidencial-sintetico.test.ts`. Ejecutar con `$env:NODE_OPTIONS='--experimental-vm-modules'; npm test -- --runInBand src/modules/banco-preguntas/infraestructura/corpus-confidencial-sintetico.test.ts`. Por formato y tipo se anotan casos reconocidos, advertidos y sin asociación; la prueba actual contiene ejemplos funcionales, no un conjunto estadístico representativo ni un porcentaje AC10.
 
 Banco 28 queda implementada con evidencia focalizada: backend 23/23 en seis suites, frontend 4/4 en dos suites, contrato HTTP/OpenAPI 2/2 y builds backend/frontend aprobados. PostgreSQL aislado para la migración 033 y Playwright siguen pendientes dentro de task29; migraciones no aplicadas a la base operativa. AC03 y AC06 permanecen pendientes.
+
+### Adenda técnica de CA-VS05 · diciembre de 2026
+
+Las rutas protegidas de Banco, incluida `PUT /api/banco-preguntas/simulacros/{id}/programacion`, documentan HTTP 401 para sesión ausente o inválida. El tipo visual sin dependencias externas pertenece a `src/compartido/dominio`; el cálculo SHA-256 se inyecta desde infraestructura mediante un puerto del caso de uso. Banco consume consultas de Usuarios mediante un contrato estructural inyectado y no importa implementaciones ni tablas.

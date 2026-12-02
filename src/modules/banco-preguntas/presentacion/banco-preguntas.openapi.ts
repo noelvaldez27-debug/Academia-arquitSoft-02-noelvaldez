@@ -159,6 +159,7 @@ export const rutasOpenApiBanco = {
         },
       }),
       responses: { 200: { description: 'Ventana programada' }, 400: { description: 'Ventana inválida' },
+        401: { description: 'Sesión inválida o ausente' },
         403: { description: 'Sede fuera del alcance del administrador' }, 404: { description: 'Simulacro no encontrado' },
         409: { description: 'Simulacro congelado, iniciado o con selección incompleta' } },
     },

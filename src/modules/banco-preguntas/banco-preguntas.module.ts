@@ -28,6 +28,7 @@ import type { CacheConsultas } from '../../compartido/aplicacion/cache-consultas
 import { consultarVersionVisible } from './infraestructura/cache-version-visible';
 import { PostgresEntregaPreguntasRepository } from './infraestructura/postgres-entrega-preguntas-repository';
 import { SubirEntregaPreguntasUseCase } from './aplicacion/subir-entrega-preguntas.use-case';
+import { Sha256ContenidoAdapter } from './infraestructura/sha256-contenido.adapter';
 import { GestionarEntregasPreguntasUseCase } from './aplicacion/gestionar-entregas-preguntas.use-case';
 import { crearRutasEntregas } from './presentacion/entregas.routes';
 import { PostgresCuadernilloRepository } from './infraestructura/postgres-cuadernillo-repository';
@@ -118,7 +119,7 @@ export class BancoPreguntasModule {
     const cursoPrincipal = async (docenteId: string) =>
       (await consultaUsuarios.consultarAlcanceDocente(docenteId))?.cursoPrincipalId ?? null;
     this.rutas.use(crearRutasEntregas(
-      new SubirEntregaPreguntasUseCase(consultaUsuarios, entregas, almacen, randomUUID, maxBytes),
+      new SubirEntregaPreguntasUseCase(consultaUsuarios, entregas, almacen, new Sha256ContenidoAdapter(), randomUUID, maxBytes),
       new GestionarEntregasPreguntasUseCase(entregas, randomUUID, titularVigente, sedesTitulares, cursoPrincipal), maxBytes, auth, almacen,
     ));
     this.rutas.use(crearRutasCuadernillo(new DescargarCuadernilloUseCase(

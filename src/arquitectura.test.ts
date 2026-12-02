@@ -25,14 +25,16 @@ test('CA-VS05 conserva capas, APIs públicas y un grafo de módulos acíclico', 
       const destino = resolve(dirname(ruta), nombre);
       const partes = relative(raiz, destino).split(sep);
       const rutaCompartida = relative(join(raiz, '..', 'compartido'), destino).split(sep).join('/');
+      const dominioCompartido = !rutaCompartida.startsWith('../') && rutaCompartida.startsWith('dominio/') &&
+        (existsSync(destino + '.ts') || existsSync(join(destino, 'index.ts')));
       const local = nombre.startsWith('.') && !partes[0].startsWith('..') &&
         (existsSync(destino + '.ts') || existsSync(join(destino, 'index.ts')));
       const propio = local && partes[0] === modulo;
-      if (capa === 'dominio' && !(propio && partes[1] === 'dominio')) {
+      if (capa === 'dominio' && !((propio && partes[1] === 'dominio') || dominioCompartido)) {
         problemas.push(relative(raiz, ruta) + ' importa ' + nombre);
       }
       if (capa === 'aplicacion' &&
-          !(propio && ['dominio', 'aplicacion'].includes(partes[1])) &&
+          !((propio && ['dominio', 'aplicacion'].includes(partes[1])) || dominioCompartido) &&
           !(nombre.startsWith('.') && puertosCompartidos.has(rutaCompartida))) {
         problemas.push(relative(raiz, ruta) + ' importa ' + nombre);
       }

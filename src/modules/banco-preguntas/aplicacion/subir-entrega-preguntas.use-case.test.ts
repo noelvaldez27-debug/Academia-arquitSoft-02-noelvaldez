@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { AlmacenArchivos } from '../../../compartido/aplicacion/almacen-archivos';
-import { ServicioConsultaUsuarios } from '../../usuarios';
 import { EntregaPregunta, EntregaPreguntasRepository } from '../dominio/entrega-preguntas-repository';
 import { SubirEntregaPreguntasUseCase } from './subir-entrega-preguntas.use-case';
 
@@ -26,8 +25,9 @@ function preparar(tipoAsignacion: string = 'TITULAR_TEORIA') {
   };
   const archivos = { guardar: jest.fn().mockResolvedValue('entregas-preguntas/2/entrega-sintetica.pdf'),
     obtener: jest.fn(), eliminar: jest.fn().mockResolvedValue(undefined) };
-  const caso = new SubirEntregaPreguntasUseCase(usuarios as unknown as ServicioConsultaUsuarios,
+  const caso = new SubirEntregaPreguntasUseCase(usuarios,
     entregas as unknown as EntregaPreguntasRepository, archivos as unknown as AlmacenArchivos,
+    { sha256: contenido => createHash('sha256').update(contenido).digest('hex') },
     () => 'entrega-sintetica', 1024);
   return { caso, usuarios, entregas, archivos };
 }

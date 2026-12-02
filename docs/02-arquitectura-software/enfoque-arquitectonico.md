@@ -129,6 +129,7 @@ flowchart TB
 
 - Las dependencias apuntan hacia el dominio: Presentación → Aplicación → Dominio; la Infraestructura depende de los contratos del Dominio.
 - Un módulo usa a otro solo a través de su interfaz pública (servicio), nunca sus tablas.
+- `src/compartido/dominio` actúa como núcleo de tipos y reglas de dominio realmente comunes: puede ser referenciado por Dominio y Aplicación de los módulos; no contiene adaptadores ni dependencias externas. Los puertos compartidos de Aplicación conservan su regla explícita y acotada.
 - La IA solo propone preguntas y recomendaciones; el docente aprueba y la nota oficial la calculan reglas deterministas.
 - El proveedor de IA, el OCR y el almacenamiento de archivos están por definir y validar.
 
