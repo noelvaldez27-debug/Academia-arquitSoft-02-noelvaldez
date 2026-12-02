@@ -20,7 +20,7 @@ $env:AUTORIZAR_CARGA='si'
 $env:API_LOCAL='http://127.0.0.1:3000'
 $env:MARCA_SEGUNDOS='1'
 $env:USUARIOS_SINTETICOS='/fixture/cuentas.json'
-if ((docker inspect $b --format '{{index .Config.Labels "com.docker.compose.project"}}') -ne $Proyecto -or
+if (((docker inspect $b | ConvertFrom-Json).Config.Labels.'com.docker.compose.project') -ne $Proyecto -or
     (docker network inspect "${Proyecto}_default" --format '{{.Internal}}') -ne 'true' -or
     (docker port $b) -or
     (docker exec $b printenv ANALITICA_IA) -ne 'simulada' -or
