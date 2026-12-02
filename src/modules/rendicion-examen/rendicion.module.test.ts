@@ -3,11 +3,13 @@ import { Redis } from 'ioredis';
 import request from 'supertest';
 import { crearApp } from '../../compartido/infraestructura';
 import { ErrorBancoPreguntas } from '../banco-preguntas';
-import { MiddlewareAutenticacion, RolUsuario } from '../usuarios';
+import { MiddlewareAutenticacion, RolUsuario, ServicioConsultaUsuarios } from '../usuarios';
 import { RendicionModule } from './rendicion.module';
 import { rutasOpenApiRendicion } from './presentacion/rendicion.openapi';
 
 function preparar() {
+  const inicioProgramado = new Date(Date.now() - 60_000);
+  const finProgramado = new Date(Date.now() + 3600_000);
   const fila = { id: 'e', postulanteId: 'u', simulacroId: 's', inicio: new Date(),
     vence: new Date(Date.now() + 60_000), cierre: null as Date | null };
   let creado = false;
@@ -22,8 +24,7 @@ function preparar() {
       respuestas = JSON.parse(valores[2] as string);
       return { rows: [] };
     }
-    if (sql.includes('inicio_programado AS')) return { rows: [{ sedeId: '1',
-      inicioProgramado: new Date(Date.now() - 60_000), finProgramado: new Date(Date.now() + 3600_000) }] };
+    if (sql.includes('inicio_programado AS')) return { rows: [{ sedeId: '1', inicioProgramado, finProgramado }] };
     if (sql.includes('FROM examenes_rendicion')) {
       if (sql.includes('"examenId"')) return { rows: fila.cierre ? [{ examenId: 'e', respuestas }] : [] };
       return { rows: creado && (valores[0] === 'e' || valores[0] === 'u') ? [fila] : [] };
@@ -47,6 +48,13 @@ function preparar() {
     next();
   };
   const auth = { autenticar, requerirRol: () => (_req: unknown, _res: unknown, next: () => void) => next() };
+  const usuarios: ServicioConsultaUsuarios = {
+    consultarPorId: async id => ({ id, nombre: 'Postulante sintético', correo: 'postulante@example.invalid',
+      rol: RolUsuario.Postulante, activo: true, sedeId: '1', carrera: null, condicion: null }),
+    consultarAlcanceDocente: async () => null,
+    listarDocentesPorCurso: async () => [],
+    listarSedesActivasDocente: async () => [],
+  };
   const modulo = new RendicionModule(pool, redis as unknown as Redis, {
     existeSimulacro: async id => id === 's',
     nombresSimulacros: async ids => ids.map(id => ({ id, nombre: 'Simulacro sintético' })),
@@ -58,12 +66,12 @@ function preparar() {
       consultar: async id => {
         if (id !== 's') throw new ErrorBancoPreguntas('no-encontrado', 'Simulacro no encontrado.');
         return { id, nombre: 'Simulacro sintético', duracionMinutos: 1, sedeId: '1',
-          inicioProgramado: new Date(Date.now() - 60_000), finProgramado: new Date(Date.now() + 3600_000), preguntas: [
+          inicioProgramado, finProgramado, preguntas: [
           { id: 'p', cursoId: 'c', enunciado: 'Pregunta', alternativas: { A: 'a', B: 'b', C: 'c', D: 'd', E: 'e' } },
         ] };
       },
     }),
-  }, auth as unknown as MiddlewareAutenticacion);
+  }, auth as unknown as MiddlewareAutenticacion, usuarios);
   const http = request(crearApp({ rutasRendicion: modulo.rutas, rutasOpenApiAdicionales: rutasOpenApiRendicion }));
   return { http, modulo, marca, query, release, redis };
 }

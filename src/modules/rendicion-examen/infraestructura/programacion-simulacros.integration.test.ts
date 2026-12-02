@@ -18,13 +18,13 @@ postgres('CA-RE09 conserva configuraciones y snapshots legados sin asignar progr
       CREATE TABLE sedes (id integer PRIMARY KEY);
       CREATE TABLE configuraciones_simulacro (
         id text PRIMARY KEY, nombre text NOT NULL, duracion_minutos integer NOT NULL,
-        preguntas jsonb NOT NULL
+        preguntas jsonb NOT NULL, sede_id integer REFERENCES sedes(id)
       );
       CREATE TABLE versiones_simulacro (
         id text PRIMARY KEY REFERENCES configuraciones_simulacro(id), nombre text NOT NULL,
         duracion_minutos integer NOT NULL, preguntas jsonb NOT NULL
       );
-      INSERT INTO configuraciones_simulacro VALUES ('simulacro-legado', 'Simulacro sintético', 30, '[]');
+      INSERT INTO configuraciones_simulacro VALUES ('simulacro-legado', 'Simulacro sintético', 30, '[]', NULL);
       INSERT INTO versiones_simulacro VALUES ('simulacro-legado', 'Simulacro sintético', 30, '[]');
     `);
     const migracion = await readFile(path.resolve(process.cwd(), 'migraciones/035_programacion_simulacros_por_sede.sql'), 'utf8');

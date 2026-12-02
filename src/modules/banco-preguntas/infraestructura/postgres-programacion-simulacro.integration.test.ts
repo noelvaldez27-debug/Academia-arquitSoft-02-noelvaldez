@@ -21,18 +21,19 @@ postgres('CA-RE09 valida sede, revisión y congelamiento en PostgreSQL aislado',
     await cliente.query(`
       CREATE TABLE sedes (id integer PRIMARY KEY);
       CREATE TABLE configuraciones_simulacro (
-        id text PRIMARY KEY, nombre text NOT NULL, duracion_minutos integer NOT NULL, preguntas jsonb NOT NULL
+        id text PRIMARY KEY, nombre text NOT NULL, duracion_minutos integer NOT NULL, preguntas jsonb NOT NULL,
+        sede_id integer REFERENCES sedes(id)
       );
       CREATE TABLE versiones_simulacro (
         id text PRIMARY KEY REFERENCES configuraciones_simulacro(id), nombre text NOT NULL,
         duracion_minutos integer NOT NULL, preguntas jsonb NOT NULL
       );
       INSERT INTO sedes VALUES (7), (8);
-      INSERT INTO configuraciones_simulacro (id,nombre,duracion_minutos,preguntas) VALUES
-        ('simulacro-valido','Simulacro sintético',30,'["pregunta-valida"]'),
-        ('simulacro-pendiente','Simulacro pendiente',30,'["pregunta-pendiente"]'),
-        ('simulacro-otra-sede','Simulacro de sede',30,'["pregunta-valida"]'),
-        ('simulacro-congelado','Simulacro congelado',30,'["pregunta-valida"]');
+      INSERT INTO configuraciones_simulacro (id,nombre,duracion_minutos,preguntas,sede_id) VALUES
+        ('simulacro-valido','Simulacro sintético',30,'["pregunta-valida"]',7),
+        ('simulacro-pendiente','Simulacro pendiente',30,'["pregunta-pendiente"]',7),
+        ('simulacro-otra-sede','Simulacro de sede',30,'["pregunta-valida"]',7),
+        ('simulacro-congelado','Simulacro congelado',30,'["pregunta-valida"]',7);
     `);
     await cliente.query(await readFile(path.resolve(process.cwd(), 'migraciones/035_programacion_simulacros_por_sede.sql'), 'utf8'));
     await cliente.query('UPDATE configuraciones_simulacro SET sede_id = 7');

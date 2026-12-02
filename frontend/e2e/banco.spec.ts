@@ -63,6 +63,7 @@ test('el administrador crea una pregunta con cinco alternativas y ordena el simu
   await page.getByRole('button', { name: 'Subir pregunta 2' }).click();
   await page.getByLabel('Nombre del simulacro').fill('Primer simulacro sintético');
   await page.getByLabel('Duración en minutos').fill('30');
+  await page.getByLabel('Sede del simulacro').selectOption('4');
   await page.getByRole('button', { name: 'Guardar configuración' }).click();
   await expect(page.getByText('Configuración guardada.')).toBeVisible();
   await expect(page.getByText('Primer simulacro sintético')).toBeVisible();
@@ -84,6 +85,7 @@ test('el docente sube una separata y aprueba su propuesta sin autorización exte
     const metodo = route.request().method();
     if (ruta.endsWith('/login')) return route.fulfill({ json: { token,
       usuario: { id: '2', nombre: 'Docente sintético', rol: 'DOCENTE', sedeId: null } } });
+    if (ruta.endsWith('/mi-curso')) return route.fulfill({ json: { id: 'c1', nombre: 'Matemática' } });
     if (ruta.endsWith('/cursos')) return route.fulfill({ json: { datos: [{ id: 'c1', nombre: 'Matemática' }], pagina: 1, hayMas: false } });
     if (ruta.endsWith('/temas')) return route.fulfill({ json: [] });
     if (ruta.endsWith('/separatas') && metodo === 'POST') {
@@ -104,7 +106,8 @@ test('el docente sube una separata y aprueba su propuesta sin autorización exte
   await page.getByLabel('Contraseña', { exact: true }).fill('clave de prueba');
   await page.getByRole('button', { name: 'Ingresar' }).click();
   await page.getByRole('navigation').getByRole('link', { name: 'Separatas' }).click();
-  await page.getByRole('combobox', { name: 'Curso', exact: true }).selectOption('c1');
+  await expect(page.getByRole('region', { name: 'Curso asignado' })).toContainText('Matemática');
+  await expect(page.getByRole('combobox', { name: 'Curso', exact: true })).toHaveCount(0);
   await page.getByLabel('Archivo DOCX, PDF, JPG, JPEG o PNG').setInputFiles({
     name: 'material-sintetico.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-sintetico'),
   });

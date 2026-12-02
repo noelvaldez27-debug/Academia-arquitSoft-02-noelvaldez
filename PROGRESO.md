@@ -1,6 +1,13 @@
 # PROGRESO.md
 
+## Consolidación posterior a la exposición · 2026-12-01
+- Rendición task14 y Frontend F3.4 completadas técnicamente. Evidencias: PostgreSQL aislado de programación/snapshot 2/2; HTTP Rendición 2/2; OpenAPI Banco 2/2; Playwright Banco 4/4 en escritorio/móvil; Jest focalizado y builds de ambos proyectos aprobados. Se corrigieron fixtures que omitían `sede_id` (presente desde migración 029) y mocks HTTP sin sede/horarios estables. Migración 035 no aplicada a la base operativa.
+- Las integraciones PostgreSQL de Resultados y Banco aprobadas durante la exposición fueron reportadas por el usuario y no se repitieron. Banco task29 permanece cerrada.
+- F5.4 sigue parcial: exportación Excel filtrada PASS 5/5; comprobación del cuadernillo y alcance pendiente. F6.4 implementada; AC06 humano pendiente. AC03 sigue pendiente y no hubo campaña k6. La auditoría npm no obtuvo resultado por `ENOTFOUND registry.npmjs.org`.
+
 ## Estado actual
+- Banco task29: cerrada. El usuario confirmó PostgreSQL PASS en `evalua_net_test` para el modelo por sede (migraciones 029–032) y contenido visual (033); migración de nombres 027 ya tenía validación real previa. Playwright Chrome para `e2e/banco.spec.ts` PASS 4/4 en 13.9 s, escritorio/móvil 2/2 cada uno. Se corrigieron dos expectativas/mocks obsoletos: sede obligatoria para AG y curso principal de docente en lectura sin selector. Migraciones operativas no aplicadas.
+- F3.4/tarea14 continúan abiertas: el recorrido UI de programación pasó dentro de Banco E2E, pero PostgreSQL 035 requiere ejecución local en `evalua_net_test` y HTTP de Rendición está limitado por loopback; falta revisión manual.
 - Rendición task14: agregada integración PostgreSQL aislada para migración/programación por sede, versión validada, snapshot congelado y simulacro inexistente. Jest focalizado cargó la suite y reportó 1 test skipped por ausencia de `USUARIOS_TEST_DATABASE_URL`; no se ejecutó PostgreSQL. Comando pendiente: `npm test -- --runInBand src/modules/banco-preguntas/infraestructura/postgres-programacion-simulacro.integration.test.ts` con URL exclusiva `evalua_net_test`.
 - F6.4: analítica ahora presenta nombres oficiales de cursos en agregados y detalles de tema/pregunta, con fallback al ID histórico. Regresión `analitica.test.tsx` PASS 6/6 y compilación frontend aprobada. AC06 continúa pendiente.
 - Auditoría de dependencias solicitada: `npm audit --omit=dev --audit-level=high` se intentó para backend y frontend; ambas consultas fallaron antes de recibir el advisory database por DNS `ENOTFOUND registry.npmjs.org`. No hay resultado actual de vulnerabilidades y no se modificaron dependencias.
