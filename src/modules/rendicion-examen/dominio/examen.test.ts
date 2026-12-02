@@ -34,6 +34,7 @@ describe('Examen', () => {
     const simulacro = {
       id: 'simulacro',
       duracionMinutos: 1,
+      sedeId: '1', inicioProgramado: inicio, finProgramado: vence,
       preguntas: [{ id: 'p', cursoId: 'c', enunciado: 'Pregunta', alternativas: { A: 'a', B: 'b', C: 'c', D: 'd', E: 'e' } }],
     };
     expect(() => validarMarca(simulacro, 1, 'A')).not.toThrow();

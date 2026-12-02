@@ -47,18 +47,23 @@ export class PostgresPreguntaRepository implements PreguntaRepository {
     );
   }
 
-  async guardarSimulacro({ id, nombre, duracionMinutos, preguntas }: ConfiguracionSimulacro): Promise<void> {
+  async guardarSimulacro({ id, nombre, duracionMinutos, preguntas, sedeId }: ConfiguracionSimulacro): Promise<void> {
     await this.bd.query(
-      `INSERT INTO configuraciones_simulacro (id, nombre, duracion_minutos, preguntas)
-       VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO UPDATE
-       SET nombre = EXCLUDED.nombre, duracion_minutos = EXCLUDED.duracion_minutos, preguntas = EXCLUDED.preguntas`,
-      [id, nombre, duracionMinutos, JSON.stringify(preguntas)],
+      `INSERT INTO configuraciones_simulacro (id, nombre, duracion_minutos, preguntas, sede_id)
+       VALUES ($1, $2, $3, $4, $5) ON CONFLICT (id) DO UPDATE
+       SET nombre = EXCLUDED.nombre, duracion_minutos = EXCLUDED.duracion_minutos, preguntas = EXCLUDED.preguntas,
+           sede_id = COALESCE(configuraciones_simulacro.sede_id, EXCLUDED.sede_id)
+       WHERE configuraciones_simulacro.sede_id IS NULL OR EXCLUDED.sede_id IS NULL
+          OR configuraciones_simulacro.sede_id = EXCLUDED.sede_id`,
+      [id, nombre, duracionMinutos, JSON.stringify(preguntas), sedeId ? Number(sedeId) : null],
     );
   }
 
   async buscarSimulacro(id: string): Promise<ConfiguracionSimulacro | null> {
     const { rows } = await this.bd.query<ConfiguracionSimulacro>(
-      'SELECT id, nombre, duracion_minutos AS "duracionMinutos", preguntas FROM configuraciones_simulacro WHERE id = $1', [id],
+      `SELECT id, nombre, duracion_minutos AS "duracionMinutos", preguntas,
+              sede_id::text AS "sedeId", inicio_programado AS "inicioProgramado", fin_programado AS "finProgramado"
+         FROM configuraciones_simulacro WHERE id = $1`, [id],
     );
     return rows[0] ?? null;
   }

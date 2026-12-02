@@ -22,6 +22,8 @@ function preparar() {
       respuestas = JSON.parse(valores[2] as string);
       return { rows: [] };
     }
+    if (sql.includes('inicio_programado AS')) return { rows: [{ sedeId: '1',
+      inicioProgramado: new Date(Date.now() - 60_000), finProgramado: new Date(Date.now() + 3600_000) }] };
     if (sql.includes('FROM examenes_rendicion')) {
       if (sql.includes('"examenId"')) return { rows: fila.cierre ? [{ examenId: 'e', respuestas }] : [] };
       return { rows: creado && (valores[0] === 'e' || valores[0] === 'u') ? [fila] : [] };
@@ -48,10 +50,15 @@ function preparar() {
   const modulo = new RendicionModule(pool, redis as unknown as Redis, {
     existeSimulacro: async id => id === 's',
     nombresSimulacros: async ids => ids.map(id => ({ id, nombre: 'Simulacro sintético' })),
+    programacionesSimulacro: async () => [],
+    consultarProgramacionSimulacro: bd => async id => (await bd.query(
+      'SELECT inicio_programado AS "inicioProgramado" FROM configuraciones_simulacro WHERE id = $1 FOR UPDATE', [id],
+    )).rows[0] ?? null,
     consultasVersionadas: () => ({
       consultar: async id => {
         if (id !== 's') throw new ErrorBancoPreguntas('no-encontrado', 'Simulacro no encontrado.');
-        return { id, nombre: 'Simulacro sintético', duracionMinutos: 1, preguntas: [
+        return { id, nombre: 'Simulacro sintético', duracionMinutos: 1, sedeId: '1',
+          inicioProgramado: new Date(Date.now() - 60_000), finProgramado: new Date(Date.now() + 3600_000), preguntas: [
           { id: 'p', cursoId: 'c', enunciado: 'Pregunta', alternativas: { A: 'a', B: 'b', C: 'c', D: 'd', E: 'e' } },
         ] };
       },

@@ -2,12 +2,14 @@ import { ErrorBancoPreguntas } from '../dominio/errores';
 import { ClaveAlternativa, ConfiguracionSimulacro, VisualesPregunta } from '../dominio/pregunta';
 import { PreguntaRepository } from '../dominio/pregunta-repository';
 import { ActorBanco } from './actor-banco';
-import { requerirGeneral } from './gestionar-preguntas.use-case';
 
 export interface SimulacroParaRendicion {
   id: string;
   nombre: string;
   duracionMinutos: number;
+  sedeId: string | null;
+  inicioProgramado: Date | null;
+  finProgramado: Date | null;
   preguntas: { id: string; cursoId: string; enunciado: string; alternativas: Record<ClaveAlternativa, string>; visuales?: VisualesPregunta }[];
 }
 
@@ -23,21 +25,32 @@ export class GestionarSimulacrosUseCase implements ConsultaSimulacros, ConsultaC
   constructor(private readonly banco: PreguntaRepository, private readonly generarId: () => string) {}
 
   async guardar(actor: ActorBanco, entrada: Omit<ConfiguracionSimulacro, 'id'>, id?: string) {
-    requerirGeneral(actor);
+    const general = actor.permiso === 'general';
+    const sede = actor.permiso === 'sede' && actor.sedeId &&
+      (!entrada.sedeId || entrada.sedeId === actor.sedeId) ? actor.sedeId : undefined;
+    if (!general && !sede) throw new ErrorBancoPreguntas('acceso', 'No tienes permiso para configurar simulacros en esa sede.');
+    const sedeId = general ? entrada.sedeId : sede;
+    if (sedeId !== undefined && (typeof sedeId !== 'string' || !/^[1-9]\d*$/.test(sedeId))) {
+      throw new ErrorBancoPreguntas('validacion', 'Sede no válida.');
+    }
     const nombre = typeof entrada?.nombre === 'string' ? entrada.nombre.trim() : '';
     const duracionMinutos = entrada?.duracionMinutos;
     const preguntas = entrada?.preguntas;
     if (!nombre || !Number.isSafeInteger(duracionMinutos) || duracionMinutos <= 0 || duracionMinutos > 2147483647 ||
-        !Array.isArray(preguntas) || !preguntas.length ||
+        !Array.isArray(preguntas) || (!preguntas.length && !sedeId) ||
         preguntas.some(pregunta => typeof pregunta !== 'string' || !pregunta.trim()) ||
         new Set(preguntas).size !== preguntas.length) {
       throw new ErrorBancoPreguntas('validacion', 'Indica un nombre, una duración positiva y preguntas distintas en el orden deseado.');
     }
-    if (id && !await this.banco.buscarSimulacro(id)) {
-      throw new ErrorBancoPreguntas('no-encontrado', 'Simulacro no encontrado.');
+    if (id) {
+      const existente = await this.banco.buscarSimulacro(id);
+      if (!existente) throw new ErrorBancoPreguntas('no-encontrado', 'Simulacro no encontrado.');
+      if (existente.sedeId && sedeId && existente.sedeId !== sedeId) {
+        throw new ErrorBancoPreguntas('conflicto', 'No se puede mover un simulacro entre sedes.');
+      }
     }
-    const configuracion = { id: id ?? this.generarId(), nombre, duracionMinutos, preguntas: [...preguntas] };
-    await this.preguntasDisponibles(configuracion);
+    const configuracion = { id: id ?? this.generarId(), nombre, duracionMinutos, preguntas: [...preguntas], sedeId };
+    if (preguntas.length) await this.preguntasDisponibles(configuracion);
     await this.banco.guardarSimulacro(configuracion);
     return configuracion;
   }
@@ -47,6 +60,8 @@ export class GestionarSimulacrosUseCase implements ConsultaSimulacros, ConsultaC
     const preguntas = await this.preguntasDisponibles(configuracion);
     return {
       id, nombre: configuracion.nombre, duracionMinutos: configuracion.duracionMinutos,
+      sedeId: configuracion.sedeId ?? null, inicioProgramado: configuracion.inicioProgramado ?? null,
+      finProgramado: configuracion.finProgramado ?? null,
       preguntas: preguntas.map(({ id: preguntaId, cursoId, enunciado, alternativas, visuales }) => ({
         id: preguntaId, cursoId, enunciado, alternativas, ...(visuales && { visuales }),
       })),
@@ -69,6 +84,9 @@ export class GestionarSimulacrosUseCase implements ConsultaSimulacros, ConsultaC
     return preguntas.map(pregunta => {
       if (!pregunta?.habilitada) {
         throw new ErrorBancoPreguntas('conflicto', 'La selección incluye preguntas que no están aprobadas y habilitadas.');
+      }
+      if (configuracion.sedeId && pregunta.sedeId !== configuracion.sedeId) {
+        throw new ErrorBancoPreguntas('conflicto', 'La selección incluye preguntas de otra sede o sin clasificación.');
       }
       return pregunta;
     });

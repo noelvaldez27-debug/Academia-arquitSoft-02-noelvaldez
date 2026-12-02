@@ -69,7 +69,8 @@ const configuracionSimulacro = {
   type: 'object',
   required: ['nombre', 'duracionMinutos', 'preguntas'],
   properties: { nombre: { type: 'string', minLength: 1 }, duracionMinutos: { type: 'integer', minimum: 1 },
-    preguntas: { type: 'array', minItems: 1, uniqueItems: true, items: texto } },
+    sedeId: { type: 'string', pattern: '^[1-9]\\d*$' },
+    preguntas: { type: 'array', uniqueItems: true, items: texto } },
 };
 function listadoBanco(titulo: string, propiedades: object, parametros: string[] = [], busqueda = false) {
   const operacion = operacionBanco(titulo, 200, parametros, undefined, {
@@ -142,6 +143,19 @@ export const rutasOpenApiBanco = {
   '/api/banco-preguntas/simulacros/{id}': {
     get: operacionBanco('Consultar simulacro sin clave de respuestas', 200, ['id']),
     put: operacionBanco('Actualizar configuración de simulacro', 200, ['id'], configuracionSimulacro),
+  },
+  '/api/banco-preguntas/simulacros/{id}/programacion': {
+    put: {
+      ...operacionBanco('Programar una ventana futura por sede (AG global; AS solo su sede)', 200, ['id'], {
+        type: 'object', required: ['inicio', 'fin'], properties: {
+          sedeId: { type: 'string', pattern: '^[1-9]\\d*$' },
+          inicio: { type: 'string', format: 'date-time' }, fin: { type: 'string', format: 'date-time' },
+        },
+      }),
+      responses: { 200: { description: 'Ventana programada' }, 400: { description: 'Ventana inválida' },
+        403: { description: 'Sede fuera del alcance del administrador' }, 404: { description: 'Simulacro no encontrado' },
+        409: { description: 'Simulacro congelado, iniciado o con selección incompleta' } },
+    },
   },
   '/api/banco-preguntas/separatas/{id}/archivo': {
     get: operacionBanco('Descargar el original para verificar permisos y contenido', 200, ['id']),

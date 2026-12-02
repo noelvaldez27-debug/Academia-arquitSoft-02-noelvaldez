@@ -14,6 +14,9 @@ export interface PreguntaVisible {
 export interface SimulacroVisible {
   id: string;
   duracionMinutos: number;
+  sedeId: string | null;
+  inicioProgramado: Date | null;
+  finProgramado: Date | null;
   preguntas: PreguntaVisible[];
 }
 

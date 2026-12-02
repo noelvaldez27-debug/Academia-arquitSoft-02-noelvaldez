@@ -118,4 +118,7 @@ export interface ConfiguracionSimulacro {
   nombre: string;
   duracionMinutos: number;
   preguntas: string[];
+  sedeId?: string | null;
+  inicioProgramado?: Date | null;
+  finProgramado?: Date | null;
 }

@@ -13,16 +13,22 @@ it('solo lista nuevos intentos con vínculo vigente y conserva intentos del prop
   const nombres = jest.fn(async () => [{ id: 'disponible', nombre: 'Simulacro de verano sintético' },
     { id: 'otro-disponible', nombre: 'Segundo simulacro sintético' }, { id: 'propio', nombre: 'Intento propio sintético' },
     { id: 'cerrado', nombre: 'Simulacro cerrado sintético' }]);
-  const caso = new ListarSimulacrosUseCase(consultar, verificar, nombres);
+  const programaciones = jest.fn(async () => [
+    { id: 'disponible', sedeId: '1', inicioProgramado: new Date(0), finProgramado: new Date(1000) },
+    { id: 'otro-disponible', sedeId: '2', inicioProgramado: new Date(0), finProgramado: new Date(1000) },
+  ]);
+  const caso = new ListarSimulacrosUseCase(consultar, verificar, nombres, programaciones,
+    async () => '1', () => new Date(500));
   const datos = await caso.ejecutar('postulante');
   expect(consultar).toHaveBeenCalledWith('postulante');
   expect(verificar.mock.calls).toEqual([['vigente', 'postulante'], ['archivado', 'postulante']]);
+  expect(programaciones).toHaveBeenCalledWith(['disponible', 'otro-disponible']);
   expect(datos.map(x => [x.simulacroId, x.estado])).toEqual([
-    ['disponible', 'DISPONIBLE'], ['otro-disponible', 'DISPONIBLE'], ['propio', 'EN_CURSO'], ['cerrado', 'FINALIZADO'],
+    ['propio', 'EN_CURSO'], ['cerrado', 'FINALIZADO'], ['disponible', 'DISPONIBLE'],
   ]);
   expect(datos[0]).not.toHaveProperty('cicloId');
   expect(datos.map(x => x.simulacroNombre)).toEqual([
-    'Simulacro de verano sintético', 'Segundo simulacro sintético', 'Intento propio sintético', 'Simulacro cerrado sintético',
+    'Intento propio sintético', 'Simulacro cerrado sintético', 'Simulacro de verano sintético',
   ]);
-  expect(nombres).toHaveBeenCalledWith(['disponible', 'otro-disponible', 'propio', 'cerrado']);
+  expect(nombres).toHaveBeenCalledWith(['propio', 'cerrado', 'disponible']);
 });

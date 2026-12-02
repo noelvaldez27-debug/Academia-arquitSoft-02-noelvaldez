@@ -5,6 +5,12 @@ import { PostgresCierreSimulacro } from './postgres-cierre-simulacro';
 import { HabilitadoSimulacro, PostgresPadronSimulacro } from './postgres-padron-simulacro';
 import { ErrorRendicion } from '../dominio/error-rendicion';
 
+export interface FuenteProgramacionSimulacro {
+  consultar(bd: Pick<Pool, 'query'>): (id: string) => Promise<{
+    sedeId: string; inicioProgramado: Date; finProgramado: Date;
+  } | null>;
+}
+
 export interface FuentesPadron {
   requierePadron(bd: Pick<Pool, 'query'>): (id: string) => Promise<boolean | null>;
   ciclos(bd: Pick<Pool, 'query'>): {
@@ -19,6 +25,7 @@ export function crearTransaccionExamen(
     despuesDeConfirmar: (accion: () => Promise<void>) => void) => OperacionesExamen['consultarSimulacro'],
   habilitar?: (bd: Pick<Pool, 'query'>) => OperacionesExamen['consultarPostulanteHabilitado'],
   fuentesPadron?: FuentesPadron,
+  fuenteProgramacion?: FuenteProgramacionSimulacro,
 ): TransaccionExamen {
   return async operar => {
     const cliente = await pool.connect();
@@ -28,11 +35,13 @@ export function crearTransaccionExamen(
       const cierres = new PostgresCierreSimulacro(cliente);
       const padrones = new PostgresPadronSimulacro(cliente);
       const consultarSimulacro = consultas(cliente, accion => pendientes.push(accion));
+      const consultarProgramacion = fuenteProgramacion?.consultar(cliente);
       const ciclos = fuentesPadron?.ciclos(cliente);
       const requierePadron = fuentesPadron?.requierePadron(cliente);
       const resultado = await operar({
         examenes: new PostgresExamenRepository(cliente),
         consultarSimulacro,
+        consultarProgramacion: consultarProgramacion ?? (async () => null),
         consultarPostulanteHabilitado: habilitar?.(cliente),
         coordinarInicio: id => cierres.coordinarInicio(id),
         solicitarCierre: (id, administradorId) => cierres.solicitar(id, administradorId),

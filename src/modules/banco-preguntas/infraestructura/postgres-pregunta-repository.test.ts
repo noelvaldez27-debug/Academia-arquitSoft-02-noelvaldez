@@ -24,5 +24,5 @@ test('persiste el curso, la pregunta y el orden de selección con parámetros', 
   expect(query).toHaveBeenNthCalledWith(2, expect.stringContaining('INSERT INTO cursos_banco'), ['c','Matemática']);
   expect(query).toHaveBeenNthCalledWith(3, expect.stringContaining('INSERT INTO preguntas_banco'),
     ['p','c',expect.stringContaining('"correcta":"A"'),true,null]);
-  expect(query).toHaveBeenLastCalledWith(expect.stringContaining('INSERT INTO configuraciones_simulacro'), ['s','Simulacro sintético',30,'["p2","p"]']);
+  expect(query).toHaveBeenLastCalledWith(expect.stringContaining('INSERT INTO configuraciones_simulacro'), ['s','Simulacro sintético',30,'["p2","p"]', null]);
 });

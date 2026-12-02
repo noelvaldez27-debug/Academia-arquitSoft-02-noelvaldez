@@ -79,6 +79,15 @@ export function crearCatalogosBanco(bd: Pick<Pool, 'query'>, cache?: CacheConsul
         'SELECT id, nombre FROM configuraciones_simulacro WHERE id = ANY($1::text[])', [ids],
       )).rows;
     },
+    async programacionesSimulacro(ids: string[]) {
+      if (!ids.length) return [];
+      return (await bd.query<{ id: string; sedeId: string; inicioProgramado: Date; finProgramado: Date }>(
+        `SELECT id, sede_id::text AS "sedeId", inicio_programado AS "inicioProgramado",
+                fin_programado AS "finProgramado"
+           FROM configuraciones_simulacro WHERE id = ANY($1::text[])
+             AND sede_id IS NOT NULL AND inicio_programado IS NOT NULL AND fin_programado IS NOT NULL`, [ids],
+      )).rows;
+    },
     async temasDocente(cursoId: string) {
       return (await bd.query<{ id: string; nombre: string }>(
         `SELECT id, nombre FROM temas_banco WHERE curso_id = $1 AND activo ORDER BY nombre, id`, [cursoId],

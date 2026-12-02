@@ -33,7 +33,8 @@ export class RendicionModule {
   private readonly despachar: DespacharExamenes;
   private readonly cierres: PostgresCierreSimulacro;
 
-  constructor(pool: Pool, redis: Redis, banco: Pick<BancoPreguntasModule, 'consultasVersionadas' | 'existeSimulacro' | 'nombresSimulacros'>,
+  constructor(pool: Pool, redis: Redis, banco: Pick<BancoPreguntasModule,
+    'consultasVersionadas' | 'existeSimulacro' | 'nombresSimulacros' | 'consultarProgramacionSimulacro' | 'programacionesSimulacro'>,
     auth: MiddlewareAutenticacion, usuarios?: ServicioConsultaUsuarios,
     habilitar?: Parameters<typeof crearTransaccionExamen>[2], fuentesPadron?: Parameters<typeof crearTransaccionExamen>[3]) {
     const reloj = () => new Date();
@@ -52,7 +53,7 @@ export class RendicionModule {
           throw error;
         }
       };
-    }, habilitar, fuentesPadron);
+    }, habilitar, fuentesPadron, { consultar: banco.consultarProgramacionSimulacro });
     const finalizar = new FinalizarExamenUseCase(transaccion, temporales, reloj);
     const controlador = new ExamenController(
       new IniciarExamenUseCase(transaccion, reloj, randomUUID, id => temporales.inicializar(id), async id => {
@@ -63,7 +64,8 @@ export class RendicionModule {
       new RegistrarRespuestaUseCase(transaccion, temporales, reloj),
       finalizar,
       new ListarSimulacrosUseCase(consultarOpcionesRendicion(pool),
-        fuentesPadron?.ciclos(pool).sigueVinculado ?? (async () => false), banco.nombresSimulacros),
+        fuentesPadron?.ciclos(pool).sigueVinculado ?? (async () => false), banco.nombresSimulacros,
+        banco.programacionesSimulacro, async id => (await usuarios?.consultarPorId(id))?.sedeId ?? null, reloj),
     );
     this.rutas = crearRutasCierreSimulacro(auth, transaccion, banco.existeSimulacro);
     this.rutas.use(crearRutasExamen(controlador, auth.autenticar, auth.requerirRol(RolUsuario.Postulante)));

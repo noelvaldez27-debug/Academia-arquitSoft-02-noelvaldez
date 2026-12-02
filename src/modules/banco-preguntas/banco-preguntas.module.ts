@@ -3,6 +3,9 @@ import { crearCatalogosBanco } from './infraestructura/postgres-catalogos-banco'
 import { crearRutasCatalogos } from './presentacion/catalogos.routes';
 import { PostgresVersionSimulacro } from './infraestructura/postgres-version-simulacro';
 import { ConsultaClavesSimulacro, ConsultaSimulacros, GestionarSimulacrosUseCase } from './aplicacion/gestionar-simulacros.use-case';
+import { VentanaProgramadaSimulacro } from './aplicacion/programar-simulacro.use-case';
+import { ProgramarSimulacroUseCase } from './aplicacion/programar-simulacro.use-case';
+import { PostgresProgramacionSimulacro, crearConsultaProgramacionSimulacro } from './infraestructura/postgres-programacion-simulacro';
 import { crearRutasSimulacros } from './presentacion/simulacro.routes';
 import { RevisarSeparataUseCase } from './aplicacion/revisar-separata.use-case';
 import { crearRutasRevision } from './presentacion/revision.routes';
@@ -40,6 +43,10 @@ export class BancoPreguntasModule {
   readonly existeCursoOficial: (cursoId: string) => Promise<boolean>;
   readonly existeSimulacro: (id: string) => Promise<boolean>;
   readonly nombresSimulacros: (ids: string[]) => Promise<{ id: string; nombre: string }[]>;
+  readonly programacionesSimulacro: (ids: string[]) => Promise<VentanaProgramadaSimulacro[]>;
+  readonly consultarProgramacionSimulacro: (bd: Pick<Pool, 'query'>) => (id: string) => Promise<{
+    sedeId: string; inicioProgramado: Date; finProgramado: Date;
+  } | null>;
   private readonly repositorios: RepositoriosBanco;
 
   constructor(pool: Pool, auth: MiddlewareAutenticacion, almacen: AlmacenArchivos, maxBytes: number,
@@ -53,6 +60,8 @@ export class BancoPreguntasModule {
     this.rutas = crearRutasPreguntas(new GestionarPreguntasUseCase(preguntas, randomUUID), auth);
     const catalogosBase = crearCatalogosBanco(pool, cacheConsultas);
     this.nombresSimulacros = ids => catalogosBase.nombresSimulacros(ids);
+    this.programacionesSimulacro = ids => catalogosBase.programacionesSimulacro(ids);
+    this.consultarProgramacionSimulacro = bd => crearConsultaProgramacionSimulacro(bd);
     const catalogos = {
       ...catalogosBase,
       docentes: async (curso: string, opciones: { pagina: number; limite: number; q: string }) => {
@@ -83,9 +92,10 @@ export class BancoPreguntasModule {
     )));
     const gestionarSimulacros = new GestionarSimulacrosUseCase(preguntas, randomUUID);
     this.simulacros = { consultar: id => gestionarSimulacros.consultar(id) };
+    this.rutas.use(crearRutasSimulacros(gestionarSimulacros,
+      new ProgramarSimulacroUseCase(new PostgresProgramacionSimulacro(pool))));
     const versiones = new PostgresVersionSimulacro(pool);
     this.clavesSimulacro = { clave: async id => await versiones.clave(id) ?? gestionarSimulacros.clave(id) };
-    this.rutas.use(crearRutasSimulacros(gestionarSimulacros));
     this.rutas.use(crearRutasRevision(new RevisarSeparataUseCase(separatas, () => new Date(), almacen),
       id => accesoDocente(id)));
     this.rutas.use(crearRutasSeparata(new SubirSeparataUseCase(preguntas, separatas, almacen, randomUUID, maxBytes,

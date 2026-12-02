@@ -57,7 +57,9 @@ export class PostgresVersionSimulacro {
 
   private async buscar(id: string): Promise<Version | undefined> {
     const { rows } = await this.bd.query<Version>(
-      'SELECT id, nombre, duracion_minutos AS "duracionMinutos", preguntas FROM versiones_simulacro WHERE id = $1', [id],
+      `SELECT id, nombre, duracion_minutos AS "duracionMinutos", sede_id::text AS "sedeId",
+              inicio_programado AS "inicioProgramado", fin_programado AS "finProgramado", preguntas
+         FROM versiones_simulacro WHERE id = $1`, [id],
     );
     return rows[0];
   }
@@ -68,8 +70,8 @@ export class PostgresVersionSimulacro {
     let version = await this.buscar(id);
     if (!version) {
       const { rows } = await this.bd.query<Version>(
-        `INSERT INTO versiones_simulacro (id, nombre, duracion_minutos, preguntas)
-         SELECT c.id, c.nombre, c.duracion_minutos,
+        `INSERT INTO versiones_simulacro (id, nombre, duracion_minutos, sede_id, inicio_programado, fin_programado, preguntas)
+         SELECT c.id, c.nombre, c.duracion_minutos, c.sede_id, c.inicio_programado, c.fin_programado,
            jsonb_agg(jsonb_build_object('id', v.pregunta_id, 'cursoId', s.curso_id,
              'enunciado', v.contenido->'enunciado', 'alternativas', v.contenido->'alternativas',
              'visuales', v.contenido->'visuales', 'correcta', v.contenido->'correcta',
@@ -85,7 +87,8 @@ export class PostgresVersionSimulacro {
          WHERE c.id = $1 AND c.sede_id IS NOT NULL GROUP BY c.id
          HAVING count(*) = jsonb_array_length(c.preguntas)
          ON CONFLICT (id) DO NOTHING
-         RETURNING id, nombre, duracion_minutos AS "duracionMinutos", preguntas`, [id],
+         RETURNING id, nombre, duracion_minutos AS "duracionMinutos", sede_id::text AS "sedeId",
+           inicio_programado AS "inicioProgramado", fin_programado AS "finProgramado", preguntas`, [id],
       );
       version = rows[0] ?? await this.buscar(id);
     }
@@ -96,6 +99,7 @@ export class PostgresVersionSimulacro {
     }
     return {
       id: version.id, nombre: version.nombre, duracionMinutos: version.duracionMinutos,
+      sedeId: version.sedeId, inicioProgramado: version.inicioProgramado, finProgramado: version.finProgramado,
       preguntas: version.preguntas.map(({ id, cursoId, enunciado, alternativas, visuales }) => ({
         id, cursoId, enunciado, alternativas, ...(visuales && { visuales }),
       })),

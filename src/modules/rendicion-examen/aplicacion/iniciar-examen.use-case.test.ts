@@ -15,11 +15,14 @@ function preparar(consultarDatos?: () => Promise<DatosInicialesPostulante>, coor
     consultarFinalizado: jest.fn(),
     buscarVencidos: jest.fn(),
   };
-  const simulacro = { id: 's', duracionMinutos: 1, preguntas: [] };
-  const transaccion: TransaccionExamen = operar => operar({ examenes, consultarSimulacro: async () => simulacro, coordinarInicio });
+  const programacion = { sedeId: '1', inicioProgramado: new Date(0), finProgramado: new Date(120_000) };
+  const simulacro = { id: 's', duracionMinutos: 1, ...programacion, preguntas: [] };
+  const transaccion: TransaccionExamen = operar => operar({ examenes, consultarSimulacro: async () => simulacro,
+    consultarProgramacion: async () => programacion, coordinarInicio });
   return {
     transaccion, inicializar, avanzar: (ms: number) => { instante = new Date(ms); },
-    iniciar: new IniciarExamenUseCase(transaccion, () => instante, () => 'e', inicializar, consultarDatos),
+    iniciar: new IniciarExamenUseCase(transaccion, () => instante, () => 'e', inicializar,
+      consultarDatos ?? (async () => ({ carrera: null, sedeId: '1', condicion: null }))),
   };
 }
 

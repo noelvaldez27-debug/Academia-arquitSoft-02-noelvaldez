@@ -64,6 +64,10 @@ Se aprueba que cada simulacro pertenece a una sede y tiene ventanas controladas 
 
 La programación se almacena en la configuración de simulacro propiedad de Banco, con inicio/fin `timestamptz`; la migración deja ventanas legadas nulas y no las publica automáticamente. Banco aplica alcance de escritura (AG global; AS solo su sede), cantidades/selección y congelamiento. Su puerto público proporciona a Rendición sede y ventana; Rendición no consulta tablas de Banco. Al iniciar, Rendición valida elegibilidad y ventana con reloj de servidor y persiste el vencimiento efectivo en el intento/snapshot. La programación queda inmutable desde que abre la ventana y los intentos iniciados conservan su vencimiento. Contratos de fecha usan ISO 8601.
 
+### Avance de implementación de task14
+
+Se añadió la migración aditiva 035, dejando sede y ventana nulas en configuraciones/snapshots anteriores. Banco ofrece el contrato de programación y la consulta transaccional de la ventana; solo permite programar antes de iniciar/congelar y si todas las preguntas seleccionadas pertenecen a la sede y tienen una versión validada. Rendición limita listados nuevos por ciclo, horario y sede; los intentos existentes se conservan y su vencimiento efectivo se acota al fin programado. Las fechas ISO se validan incluyendo calendario. La caché de la proyección visible conserva sede/ventana y rehidrata fechas serializadas. Falta validar migración y SQL contra PostgreSQL aislado, el recorrido HTTP/OpenAPI en entorno con loopback, y la interfaz F3.4; por ello task14 permanece abierta.
+
 ### Adenda CA-RE02 · contenido visual de la versión congelada
 
 La rendición virtual consume los elementos visuales asociados a las preguntas incluidas en el snapshot del simulacro. La selección se congela únicamente desde las versiones exactas validadas de la sede configurada; el payload visible puede contener enunciado, alternativas y representación visual, pero no clave, solución ni documento original. La clave continúa disponible solo por el contrato interno de calificación. Se conserva intento único, orden, duración y sincronización.

@@ -4,6 +4,7 @@ import { DatosInicialesPostulante, SimulacroVisible } from '../dominio/examen';
 export interface OperacionesExamen {
   examenes: ExamenRepository;
   consultarSimulacro(id: string): Promise<SimulacroVisible>;
+  consultarProgramacion?(id: string): Promise<{ sedeId: string; inicioProgramado: Date; finProgramado: Date } | null>;
   coordinarInicio?(id: string): Promise<boolean>;
   consultarPostulanteHabilitado?(id: string): Promise<DatosInicialesPostulante | null>;
   verificarPadron?(simulacroId: string, postulanteId: string): Promise<DatosInicialesPostulante | null>;

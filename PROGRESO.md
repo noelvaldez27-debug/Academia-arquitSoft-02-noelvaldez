@@ -1,6 +1,7 @@
 # PROGRESO.md
 
 ## Estado actual
+- Continuación de programación de simulacros (Rendición task14, 2026-12-01): implementación backend parcial con migración aditiva 035, permisos AG/AS, validación de selección versionada, puerto público Banco→Rendición, disponibilidad por sede/ventana y vencimiento acotado; sin aplicación a PostgreSQL operativo. Jest focalizado 15/15 en seis suites, build backend y `git diff --check` aprobados. La prueba HTTP Rendición falló por restricción de loopback (`connect EACCES 127.0.0.1`); PostgreSQL aislado y frontend F3.4 siguen pendientes. AC03/AC06 continúan pendientes, Sprint 2 abierto, Sprint 3 no iniciado; no push.
 - Fase 1 (documentación): terminada. Análisis de sistema actualizado con las decisiones del Sprint 2 y 3 y con el alcance por sede del módulo 1
 - Fase 2 (desarrollo): base y seis módulos del backend implementados y validados funcionalmente. La validación integral de la arquitectura, los atributos de calidad y las pruebas de carga del Sprint 2 siguen pendientes.
 - Sprint 2 abierto: implementar y validar los 6 módulos del backend y desarrollar y verificar localmente la aplicación web (ver `docs/sprint-2.md`)
