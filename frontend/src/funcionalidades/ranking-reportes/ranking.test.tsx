@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { usarSesion } from '../../app/sesion';
 import { MiPosicion } from './ranking';
 import { DesempenoDocente, PanelRanking } from './reportes';
@@ -89,4 +89,34 @@ it('el docente usa el curso y sedes vigentes propios y filtra desempeño por nom
   expect(await screen.findByRole('region', { name: 'Agregados del curso' })).toHaveTextContent('Calificados3');
   expect(solicitar).toHaveBeenLastCalledWith('/api/v1/rankings/SIM/reportes/cursos/c1?sedeId=s1', expect.anything());
   expect(screen.queryByRole('button', { name: 'Exportar Excel' })).toBeNull();
+});
+
+it('conserva los filtros autorizados del reporte al exportar el Excel', async () => {
+  const archivo = new Blob(['reporte sintetico'], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  solicitar.mockImplementation(async (ruta: string, opciones?: { formato?: string }) => {
+    if (ruta.includes('banco-preguntas')) return { datos: [simulacro] };
+    if (ruta.endsWith('/sedes')) return [{ id: 's1', nombre: 'Sede sintética' }];
+    if (opciones?.formato === 'archivo') return archivo;
+    if (ruta.includes('/reportes/resultados')) return { estado: 'PROVISIONAL', resumen: {
+      inscritos: 2, participantes: 1, noParticipantes: 1, enCurso: 0, finalizados: 1,
+      calificados: 1, porcentajeParticipacion: 50,
+    }, filas: [] };
+    throw new Error('Ruta no esperada: ' + ruta);
+  });
+  render(<PanelRanking general />);
+  fireEvent.change(await screen.findByLabelText('Simulacro'), { target: { value: 'SIM' } });
+  fireEvent.click(within(screen.getByRole('group', { name: 'Vista de reportes' })).getByRole('button', { name: 'Resultados' }));
+  fireEvent.change(screen.getByLabelText('Carrera'), { target: { value: 'Ciencia sintética' } });
+  await screen.findByRole('option', { name: 'Sede sintética' });
+  fireEvent.change(screen.getByLabelText('Sede'), { target: { value: 's1' } });
+  fireEvent.change(screen.getByLabelText('Condición histórica'), { target: { value: 'MATRICULADO' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
+  expect(await screen.findByRole('region', { name: 'Informe del simulacro' })).toHaveTextContent('2');
+  fireEvent.click(screen.getByRole('button', { name: 'Exportar Excel' }));
+  const fechaEsperada = new URLSearchParams({ carrera: 'Ciencia sintética', sedeId: 's1', condicion: 'MATRICULADO' }).toString();
+  await waitFor(() => expect(solicitar).toHaveBeenLastCalledWith(
+    `/api/v1/rankings/SIM/reportes/resultados?${fechaEsperada}&formato=xlsx`,
+    expect.objectContaining({ formato: 'archivo', signal: expect.any(AbortSignal) }),
+  ));
+  expect(descargar).toHaveBeenCalledWith(archivo, 'resultados.xlsx');
 });
