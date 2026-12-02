@@ -6,6 +6,12 @@ Se implementó en backend la persistencia compatible de ventanas (migración 035
 
 Corrección de integración: la publicación de Banco copia ahora sede y ventana al snapshot inmutable; regresión focalizada del repositorio de publicación y snapshots 11/11 en dos suites, build backend y diff check aprobados. No modifica claves ni contenido, ni habilita cambios posteriores a publicar.
 
+Guion de carga actualizado, sin ejecutar k6: `preparar-humo.cjs` exige un simulacro ficticio ya configurado con sede, preguntas seleccionadas por flujo oficial y ventana actualmente abierta; crea la cohorte de carga en esa misma sede y evita DNIs repetidos dentro del lote. El script mantiene topes/umbrales y aislamiento del ejecutor. `node --check` y parser PowerShell aprobados. Docker CLI sigue inaccesible por `permission denied` en el pipe de Docker Desktop; no se corrieron k6 ni campañas. `npm audit --omit=dev --json` no obtuvo respuesta por `ENOTFOUND registry.npmjs.org`. Task8i, AC03 y AC06 siguen pendientes; task9 Postman se mantiene excluida por instrucción maestra.
+
+El generador local de dashboard usa exclusivamente `resumen.json` y `recursos.txt`; no estima datos ni llama servicios externos. Se generó el HTML histórico `docs/evidencias/campana-k6/dashboard-historico.html` a partir de las ejecuciones ya conservadas de 3 y 50 VU. La gráfica conserva la lectura de 50 VU como incumplida; no se ejecutaron escalones adicionales.
+
+F3.4 parcial: la sección Simulacros está disponible para AG y AS. AG asigna sede al crear y ambos perfiles programan por UI; AS consume solo opciones filtradas por su sede y el servidor vuelve a validar el permiso. El horario se captura como hora local y se envía ISO; cantidades y selección validada siguen en Entregas. Jest UI 3/3, backend focalizado 33/33 en siete suites, builds backend/frontend y diff check aprobados. E2E, HTTP/OpenAPI con listener y PostgreSQL aislado siguen pendientes; no cerrar task14/F3.4.
+
 Fuente: enunciado del docente (curso IS-488 Arquitectura de Software).
 
 En este sprint, los estudiantes llevarán a código la arquitectura documentada en el Sprint 1, implementando una primera versión funcional del proyecto.

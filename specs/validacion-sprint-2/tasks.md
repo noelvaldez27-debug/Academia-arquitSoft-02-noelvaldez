@@ -19,7 +19,7 @@
   - [x] 8g. Comparar pools de 10 y 20 y perfilar la autenticación por separado.
   - [x] 8h. Revalidar la configuración elegida sin perfilado. Humo de 3 VU conforme y 50 VU fuera de los límites de REST y registro.
   - [ ] 8i. Resolver el incumplimiento de AC01 y completar los escalones restantes con autorización. Conservar el criterio de parada en 50 VU.
-  - [x] 8j. Corregir lectura de etiqueta Compose en PowerShell para evitar parsing de la clave con puntos, manteniendo verificación de proyecto, red interna, puertos deshabilitados y proveedores simulados. Parser PowerShell y extracción JSON sintética aprobados; ejecución real en Docker y k6 pendiente.
+  - [x] 8j. Corregir lectura de etiqueta Compose en PowerShell para evitar parsing de la clave con puntos, manteniendo verificación de proyecto, red interna, puertos deshabilitados y proveedores simulados. Parser PowerShell y extracción JSON sintética aprobados. Revisión posterior de reglas: `preparar-humo.cjs` exige simulacro sintético preconfigurado por sede, con ventana abierta y preguntas seleccionadas por flujo oficial; genera postulantes de una sola sede y DNIs distintos entre sí. `generar-dashboard.mjs` produce SVG/HTML sin dependencias desde `resumen.json` y `recursos.txt`; se generó `docs/evidencias/campana-k6/dashboard-historico.html` con las evidencias reales conservadas de 3 y 50 VU, y el escáner de secretos pasó. Node syntax y parser PowerShell aprobados; ejecución real Docker/k6 sigue pendiente.
 
 Registro de 8i (26 de noviembre de 2026). Humo de 3 VU conforme y 50 VU con fallo de REST habitual. Conciliación completa en ambos. La revalidación acotada terminó y los escalones superiores siguen pendientes. Consultar la evidencia de Sprint 2 antes de proponer otro ensayo.
 
@@ -28,3 +28,5 @@ Registro de 8i (26 de noviembre de 2026). Humo de 3 VU conforme y 50 VU con fall
 - [ ] 10. Definir corpus sintético y criterios de fidelidad/confidencialidad para documentos y cuadernillo; probar procesamiento con IA simulada, errores, claves y aislamiento. No usar Gemini real hasta autorización específica.
 
 La colección Postman de la tarea 9 se generará solo cuando OpenAPI de los módulos afectados refleje reglas aprobadas. La planificación incluye autenticación, encadenamiento seguro de variables, archivos sintéticos, códigos/esquemas, casos negativos, aislamiento entre sedes y trazabilidad RF/CA; no se versionan secretos. Esta adenda no crea la colección ni ejecuta pruebas.
+
+La instrucción maestra vigente excluye Postman; task9 se conserva en el historial como fuera de alcance por esa decisión. `npm audit --omit=dev --json` no pudo consultar el registro (DNS `ENOTFOUND registry.npmjs.org`), por lo que no se obtuvo un resultado actual de vulnerabilidades.

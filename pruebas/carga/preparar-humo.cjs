@@ -3,10 +3,14 @@ const { randomInt, randomUUID } = require('node:crypto');
 const ExcelJS = require('/app/node_modules/exceljs');
 const base = 'http://127.0.0.1:3000';
 const cantidad = Number(process.env.VUS);
+const sedeId = process.env.SEDE_ID || '';
+const simulacroId = process.env.SIMULACRO_ID || '';
 const escalones = [50, 100, 250, 500, 1000, 1500, 2000];
 assert.ok(Number.isInteger(cantidad) && (process.env.MODO_CAMPANA === 'si'
   ? escalones.includes(cantidad)
   : cantidad >= 1 && cantidad <= 10));
+assert.match(sedeId, /^[1-9]\d*$/, 'Indica la sede sintética del simulacro.');
+assert.match(simulacroId, /^[A-Za-z0-9_-]{1,120}$/, 'Indica un simulacro sintético preconfigurado.');
 async function api(ruta, esperado, datos, token, metodo = 'POST') {
   const headers = { 'content-type': 'application/json' };
   if (token) headers.authorization = 'Bearer ' + token;
@@ -27,14 +31,25 @@ async function preparar() {
     correo: process.env.ADMIN_GENERAL_CORREO, password: process.env.ADMIN_GENERAL_PASSWORD,
   });
   const ciclo = await api(usuarios + '/ciclos', 201, {
-    nombre: 'Ciclo k6 sintético', iniciaEl: '2026-01-01', terminaEl: '2027-12-31',
+    nombre: 'Ciclo k6 sintético ' + randomUUID(), iniciaEl: '2026-01-01', terminaEl: '2027-12-31',
   }, token);
   const sedes = await api(usuarios + '/sedes', 200, undefined, token, 'GET');
+  assert.ok(sedes.some(sede => String(sede.id) === sedeId), 'La sede del simulacro debe existir.');
+  const simulacro = await api(banco + '/simulacros/' + encodeURIComponent(simulacroId), 200, undefined, token, 'GET');
+  const ahora = Date.now();
+  assert.equal(String(simulacro.sedeId), sedeId, 'El simulacro debe pertenecer a la sede indicada.');
+  assert.ok(Array.isArray(simulacro.preguntas) && simulacro.preguntas.length > 0,
+    'Preconfigura el simulacro por el flujo oficial, con preguntas validadas y seleccionadas.');
+  assert.ok(Date.parse(simulacro.inicioProgramado) <= ahora && ahora < Date.parse(simulacro.finProgramado),
+    'La ventana del simulacro debe estar abierta durante la campaña.');
   const cuentas = [];
+  const dniUsados = new Set();
   for (let i = 0; i < cantidad; i++) {
-    const dni = String(randomInt(10000000, 100000000));
+    let dni;
+    do { dni = String(randomInt(10000000, 100000000)); } while (dniUsados.has(dni));
+    dniUsados.add(dni);
     const alta = await api(usuarios + '/estudiantes', 201, {
-      dni, nombre: 'Postulante sintético ' + (i + 1), sedeId: String(sedes[i % sedes.length].id),
+      dni, nombre: 'Postulante sintético ' + (i + 1), sedeId,
       carrera: 'Medicina', cicloId: ciclo.id,
     }, token);
     const excel = await api(usuarios + '/estudiantes/' + alta.id + '/credenciales', 200, undefined, token);
@@ -49,11 +64,6 @@ async function preparar() {
     await api(usuarios + '/password', 200, { passwordActual: provisional, passwordNueva: password }, sesion.token, 'PATCH');
     cuentas.push({ correo, password });
   }
-  const curso = await api(banco + '/cursos', 201, { nombre: 'Curso sintético humo ' + randomUUID() }, token);
-  const pregunta = await api(banco + '/cursos/' + curso.id + '/preguntas', 201, {
-    enunciado: 'Pregunta sintética', correcta: 'A', alternativas: { A: 'a', B: 'b', C: 'c', D: 'd', E: 'e' },
-  }, token);
-  const simulacro = await api(banco + '/simulacros', 201, { duracionMinutos: 5, preguntas: [pregunta.id] }, token);
-  process.stdout.write(JSON.stringify({ cicloId: ciclo.id, simulacroId: simulacro.id, cuentas }));
+  process.stdout.write(JSON.stringify({ cicloId: ciclo.id, simulacroId, cuentas }));
 }
 preparar().catch(error => { console.error(error.name, error.message); process.exitCode = 1; });

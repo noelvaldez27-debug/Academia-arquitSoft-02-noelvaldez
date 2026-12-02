@@ -5,6 +5,9 @@ param(
 )
 $ErrorActionPreference='Stop'
 if (!$Autorizado) { throw 'Confirma la autorización del escalón con -Autorizado.' }
+if ($env:SEDE_ID -notmatch '^[1-9]\d*$' -or $env:SIMULACRO_ID -notmatch '^[A-Za-z0-9_-]{1,120}$') {
+  throw 'Define SEDE_ID y SIMULACRO_ID de un simulacro sintético, publicado y con ventana abierta en el Compose aislado.'
+}
 $b="$Proyecto-backend-1"
 $pg="$Proyecto-postgres-1"
 $mq="$Proyecto-rabbitmq-1"
@@ -30,7 +33,7 @@ if (((docker inspect $b | ConvertFrom-Json).Config.Labels.'com.docker.compose.pr
 if ($env:ADMIN_SINTETICO_CORREO -notlike '*.invalid' -or !$env:ADMIN_SINTETICO_PASSWORD) {
   throw 'Proporciona las credenciales sintéticas de la ejecución mediante el entorno del proceso.'
 }
-$fixture=Get-Content -Raw -Encoding UTF8 pruebas/carga/preparar-humo.cjs | docker exec -i -e VUS -e MODO_CAMPANA $b node -
+$fixture=Get-Content -Raw -Encoding UTF8 pruebas/carga/preparar-humo.cjs | docker exec -i -e VUS -e MODO_CAMPANA -e SEDE_ID -e SIMULACRO_ID $b node -
 if ($LASTEXITCODE -ne 0 -or !$fixture) { throw 'No se preparó el conjunto sintético.' }
 $datos=$fixture | ConvertFrom-Json
 $env:CICLO_ID=$datos.cicloId
@@ -100,6 +103,10 @@ const { crearClienteRedis, obtenerConfiguracionRedisDesdeEnv } = require('/app/d
   node (Join-Path $g 'verificar-evidencia.mjs') $e
   if ($LASTEXITCODE) { throw 'La evidencia no superó la verificación.' }
   Move-Item -LiteralPath $e -Destination $sub
+  node (Join-Path $g 'generar-dashboard.mjs') $sub --salida (Join-Path $sub 'dashboard.html')
+  if ($LASTEXITCODE) { throw 'No se pudo generar el dashboard de las métricas observadas.' }
+  node (Join-Path $g 'verificar-evidencia.mjs') $sub
+  if ($LASTEXITCODE) { throw 'El dashboard o la evidencia no superaron la verificación de seguridad.' }
   "evidencia=$sub codigo=$codigo"
   exit $codigo
 } finally {
