@@ -28,10 +28,12 @@ test('RF39 la opción docente consulta solo nombre y cantidad de preguntas del c
 test('RF39 lista opciones administrativas por nombre e IDs solo para referencia interna', async () => {
   const query = jest.fn().mockResolvedValue({ rows: [{
     id: 'simulacro-sintetico', nombre: 'Verano 2027', sedeId: '4', duracionMinutos: 45, cantidadPreguntas: 12,
+    inicioProgramado: null, finProgramado: null,
   }] });
   const consultas = crearCatalogosBanco({ query } as unknown as Pick<Pool, 'query'>);
   await expect(consultas.simulacrosOpciones({ pagina: 1, limite: 20, q: '' }, '4')).resolves.toEqual([{
     id: 'simulacro-sintetico', nombre: 'Verano 2027', sedeId: '4', duracionMinutos: 45, cantidadPreguntas: 12,
+    inicioProgramado: null, finProgramado: null,
   }]);
   expect(query.mock.calls[0][0]).toContain('ORDER BY nombre, id LIMIT $2 OFFSET $3');
   expect(query.mock.calls[0][0]).toContain('sede_id = $4');

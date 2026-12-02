@@ -115,7 +115,11 @@ export const rutasOpenApiBanco = {
     patch: operacionBanco('Desactivar el tema como administrador general', 200, ['id']),
   },
   '/api/banco-preguntas/simulacros': {
-    get: listadoBanco('Listar simulacros con nombre sin claves como administrador general', { id: texto, ...configuracionSimulacro.properties }, [], true),
+    get: listadoBanco('Listar simulacros con nombre sin claves como administrador general', {
+      id: texto, ...configuracionSimulacro.properties,
+      inicioProgramado: { type: 'string', format: 'date-time', nullable: true },
+      finProgramado: { type: 'string', format: 'date-time', nullable: true },
+    }, [], true),
     post: operacionBanco('Crear configuración de simulacro', 201, [], configuracionSimulacro),
   },
   '/api/banco-preguntas/simulacros/mi-curso': {
@@ -126,6 +130,8 @@ export const rutasOpenApiBanco = {
   '/api/banco-preguntas/simulacros/opciones': {
     get: listadoBanco('Listar nombres de simulacro para AG global o AS según su sede autenticada', {
       id: texto, nombre: texto, sedeId: texto, duracionMinutos: { type: 'integer' }, cantidadPreguntas: { type: 'integer' },
+      inicioProgramado: { type: 'string', format: 'date-time', nullable: true },
+      finProgramado: { type: 'string', format: 'date-time', nullable: true },
     }, [], true),
   },
   '/api/banco-preguntas/mi-curso/temas': {

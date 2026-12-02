@@ -10,12 +10,14 @@ export class ConsultarCatalogosBanco {
   constructor(private readonly consultas: {
     separatas(docenteId: string | null, cursoId: string, estado: string, opciones: OpcionesPagina): Promise<ResumenSeparata[]>;
     cursos(opciones: OpcionesPagina): Promise<{ id: string; nombre: string }[]>;
-    simulacros(opciones: OpcionesPagina): Promise<{ id: string; nombre: string; duracionMinutos: number; preguntas: string[] }[]>;
+    simulacros(opciones: OpcionesPagina): Promise<{ id: string; nombre: string; duracionMinutos: number;
+      preguntas: string[]; sedeId?: string | null; inicioProgramado?: Date | null; finProgramado?: Date | null }[]>;
     simulacrosDocente?(cursoId: string, opciones: OpcionesPagina): Promise<{
       id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number;
     }[]>;
     simulacrosOpciones?(opciones: OpcionesPagina, sedeId?: string): Promise<{
       id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number; sedeId: string;
+      inicioProgramado: Date | null; finProgramado: Date | null;
     }[]>;
     temasDocente?(cursoId: string): Promise<{ id: string; nombre: string }[]>;
     preguntasDocente?(cursoId: string): Promise<{ id: string; enunciado: string; temaId: string | null }[]>;

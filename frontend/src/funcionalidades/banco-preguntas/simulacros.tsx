@@ -5,31 +5,45 @@ import { Selector } from '../usuarios/gestion';
 import { ElegirCurso, Paginador, Resultado } from './banco';
 import { banco, textoFallo, usarLectura, type Curso, type Pagina, type Pregunta } from './lecturas';
 
-interface Simulacro { id: string; nombre: string; duracionMinutos: number; preguntas: string[] }
+interface Simulacro { id: string; nombre: string; duracionMinutos: number; preguntas?: string[]; cantidadPreguntas?: number;
+  sedeId: string | null; inicioProgramado: string | null; finProgramado: string | null }
 interface Ciclo { id: string; nombre: string; cerradoEn: string | null }
 
 export function GestionSimulacros() {
+  const { sesion } = usarSesion();
+  const general = sesion?.perfil === 'general';
   const [pagina, cambiarPagina] = useState(1);
   const [revision, refrescar] = useState(0);
   const [actual, editar] = useState<Simulacro>();
+  const [programacion, elegirProgramacion] = useState<Simulacro>();
   const [versionEditor, reiniciar] = useState(0);
-  const lista = usarLectura<Pagina<Simulacro>>(banco + '/simulacros?pagina=' + pagina, revision);
+  const rutaLista = general ? banco + '/simulacros?pagina=' + pagina : banco + '/simulacros/opciones?pagina=' + pagina;
+  const lista = usarLectura<Pagina<Simulacro>>(rutaLista, revision);
   return <div className="mt-6 grid gap-6">
     <Resultado lectura={lista} vacio={lista?.datos?.datos.length === 0} nombre="simulacros">
       <ul className="grid gap-2">{lista?.datos?.datos.map(s =>
         <li key={s.id} className="panel-acceso flex-wrap">
-          <div><strong>{s.nombre}</strong><p>{s.duracionMinutos} min · {s.preguntas.length} preguntas</p><p className="break-all text-xs">ID interno: {s.id}</p></div>
-          <Boton className="boton-secundario" onClick={() => { editar(s); reiniciar(n => n + 1); }}>Editar configuración</Boton>
+          <div><strong>{s.nombre}</strong><p>{s.duracionMinutos} min · {s.preguntas?.length ?? s.cantidadPreguntas ?? 0} preguntas</p>
+            <p>{s.inicioProgramado && s.finProgramado ? `Ventana: ${new Date(s.inicioProgramado).toLocaleString()} – ${new Date(s.finProgramado).toLocaleString()}` : 'Sin programación'}</p>
+            {general && <p className="break-all text-xs">ID interno: {s.id}</p>}</div>
+          <div className="flex flex-wrap gap-2">
+            {general && <Boton className="boton-secundario" onClick={() => { editar(s); elegirProgramacion(undefined); reiniciar(n => n + 1); }}>Editar configuración</Boton>}
+            <Boton className="boton-secundario" onClick={() => { elegirProgramacion(s); editar(undefined); }}>Programar ventana</Boton>
+          </div>
         </li>)}</ul>
     </Resultado>
     <Paginador pagina={pagina} hayMas={Boolean(lista?.datos?.hayMas)} seleccionar={cambiarPagina} />
-    <Boton className="w-fit" onClick={() => { editar(undefined); reiniciar(n => n + 1); }}>Nuevo simulacro</Boton>
-    <EditorSimulacro key={versionEditor} actual={actual} guardado={s => { editar(s); refrescar(n => n + 1); }} />
+    {general && <Boton className="w-fit" onClick={() => { editar(undefined); elegirProgramacion(undefined); reiniciar(n => n + 1); }}>Nuevo simulacro</Boton>}
+    {(general || (!actual && !programacion)) && <EditorSimulacro key={versionEditor} actual={actual} guardado={s => { editar(s); refrescar(n => n + 1); }} />}
+    {programacion && <ProgramadorVentana simulacro={programacion} cerrar={() => elegirProgramacion(undefined)} guardado={() => {
+      elegirProgramacion(undefined); refrescar(n => n + 1);
+    }} />}
   </div>;
 }
 
 function EditorSimulacro({ actual, guardado }: { actual?: Simulacro; guardado: (s: Simulacro) => void }) {
-  const { solicitar } = usarSesion();
+  const { solicitar, sesion } = usarSesion();
+  const general = sesion?.perfil === 'general';
   const [curso, elegir] = useState<Curso>();
   const [preguntas, ordenar] = useState<string[]>(actual?.preguntas ?? []);
   const [nombres, recordar] = useState<Record<string, string>>({});
@@ -39,6 +53,7 @@ function EditorSimulacro({ actual, guardado }: { actual?: Simulacro; guardado: (
   const enviando = useRef(false);
   const seleccion = usarLectura<Pregunta[]>(curso && banco + '/cursos/' + curso.id + '/preguntas');
   const ciclos = usarLectura<Ciclo[]>(actual && '/api/usuarios/ciclos');
+  const sedes = usarLectura<{ id: string; nombre: string }[]>(general ? '/api/usuarios/sedes' : undefined);
 
   async function operar(accion: () => Promise<void>, confirmacion: string) {
     if (enviando.current) return;
@@ -51,14 +66,15 @@ function EditorSimulacro({ actual, guardado }: { actual?: Simulacro; guardado: (
 
   function guardar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!preguntas.length) { fallar('Selecciona al menos una pregunta habilitada.'); return; }
     const formulario = new FormData(e.currentTarget);
     const nombre = String(formulario.get('nombre') ?? '');
     const duracionMinutos = Number(formulario.get('duracion'));
+    const sedeId = general ? String(formulario.get('sedeId') ?? '') : sesion?.sedeId ?? '';
+    if (!sedeId) { fallar('Selecciona la sede del simulacro.'); return; }
     void operar(async () => {
       const s = await solicitar<Simulacro>(banco + '/simulacros' + (actual ? '/' + actual.id : ''),
         { method: actual ? 'PUT' : 'POST', datos: {
-          nombre, duracionMinutos, preguntas,
+          nombre, duracionMinutos, sedeId, preguntas,
         } });
       guardado(s);
     }, 'Configuración guardada.');
@@ -75,8 +91,8 @@ function EditorSimulacro({ actual, guardado }: { actual?: Simulacro; guardado: (
     <h2 className="text-xl font-bold">{actual ? 'Editar simulacro' : 'Configurar simulacro'}</h2>
     {error && <Estado tipo="error">{error}</Estado>}
     {exito && <Estado>{exito}</Estado>}
-    <ElegirCurso elegido={curso} seleccionar={elegir} />
-    {curso && <Resultado lectura={seleccion} vacio={disponibles.length === 0} nombre="preguntas habilitadas">
+    {general && <ElegirCurso elegido={curso} seleccionar={elegir} />}
+    {general && curso && <Resultado lectura={seleccion} vacio={disponibles.length === 0} nombre="preguntas habilitadas">
       <ul className="grid gap-2">{disponibles.map(p => <li className="panel-acceso flex-wrap" key={p.id}>{p.enunciado}
         <Boton disabled={ocupado || preguntas.includes(p.id)} onClick={() => {
           recordar(anterior => ({ ...anterior, [p.id]: p.enunciado }));
@@ -89,9 +105,14 @@ function EditorSimulacro({ actual, guardado }: { actual?: Simulacro; guardado: (
         defaultValue={actual?.nombre} required />
       <Campo id="duracion-simulacro" etiqueta="Duración en minutos" name="duracion" type="number" min={1} max={2147483647}
         defaultValue={actual?.duracionMinutos} required />
+      {general
+        ? <Selector nombre="sedeId" etiqueta="Sede del simulacro" requerido vacio="Selecciona una sede"
+          {...(actual?.sedeId ? { valor: actual.sedeId } : {})}
+          opciones={(sedes?.datos ?? []).map(sede => ({ valor: sede.id, texto: sede.nombre }))} />
+        : <p className="text-sm text-slate-700">Sede asignada: {sesion?.sedeId ?? 'No disponible'}. La selección y cantidad de preguntas se administra en Entregas.</p>}
       <h3 className="font-semibold">Orden de preguntas</h3>
-      {preguntas.length === 0 && <Estado>Agrega preguntas de uno o varios cursos.</Estado>}
-      <ol className="grid list-decimal gap-3 pl-5">{preguntas.map((id, indice) => <li key={id}>
+      {general && preguntas.length === 0 && <Estado>La selección validada y la cantidad por curso se administran en Entregas.</Estado>}
+      {general && <ol className="grid list-decimal gap-3 pl-5">{preguntas.map((id, indice) => <li key={id}>
         <div className="grid gap-2"><span className="break-all">{nombres[id] ?? seleccion?.datos?.find(p => p.id === id)?.enunciado ?? id}</span>
           <div className="flex flex-wrap gap-2">
             <Boton type="button" className="boton-secundario" aria-label={'Subir pregunta ' + (indice + 1)} disabled={indice === 0}
@@ -101,7 +122,7 @@ function EditorSimulacro({ actual, guardado }: { actual?: Simulacro; guardado: (
             <Boton type="button" className="boton-secundario" aria-label={'Quitar pregunta ' + (indice + 1)}
               onClick={() => ordenar(ids => ids.filter(visible => visible !== id))}>Quitar</Boton>
           </div></div>
-      </li>)}</ol>
+      </li>)}</ol>}
       <Boton disabled={ocupado}>{ocupado ? 'Procesando…' : 'Guardar configuración'}</Boton>
     </form>
     {actual && <div className="grid gap-3 border-t border-slate-200 pt-4">
@@ -124,4 +145,58 @@ function EditorSimulacro({ actual, guardado }: { actual?: Simulacro; guardado: (
       }}>Solicitar cierre general</Boton>
     </div>}
   </section>;
+}
+
+function ProgramadorVentana({ simulacro, cerrar, guardado }: {
+  simulacro: Simulacro; cerrar: () => void; guardado: () => void;
+}) {
+  const { solicitar, sesion } = usarSesion();
+  const [error, fallar] = useState('');
+  const [exito, avisar] = useState('');
+  const [ocupado, ocupar] = useState(false);
+  const sedes = usarLectura<{ id: string; nombre: string }[]>(sesion?.perfil === 'general' ? '/api/usuarios/sedes' : undefined);
+  async function guardar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const formulario = new FormData(e.currentTarget);
+    const sedeId = sesion?.perfil === 'general' ? String(formulario.get('sedeId') ?? '') : sesion?.sedeId ?? '';
+    const inicio = String(formulario.get('inicio') ?? '');
+    const fin = String(formulario.get('fin') ?? '');
+    if (!sedeId || !inicio || !fin) { fallar('Completa sede, inicio y fin de la ventana.'); return; }
+    if (!Number.isFinite(new Date(inicio).getTime()) || !Number.isFinite(new Date(fin).getTime())) {
+      fallar('Indica fechas y horas válidas.'); return;
+    }
+    ocupar(true); fallar(''); avisar('');
+    try {
+      await solicitar(banco + '/simulacros/' + encodeURIComponent(simulacro.id) + '/programacion', {
+        method: 'PUT', datos: { sedeId, inicio: new Date(inicio).toISOString(), fin: new Date(fin).toISOString() },
+      });
+      avisar('Programación guardada.'); guardado();
+    } catch (e) { fallar(e instanceof Error ? e.message : 'No se pudo guardar la programación.'); }
+    finally { ocupar(false); }
+  }
+  return <section className="grid gap-4 rounded-xl border border-slate-200 bg-white p-5" aria-label="Programación del simulacro">
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-xl font-bold">Programar simulacro</h2>
+      <p>{simulacro.nombre} · {simulacro.duracionMinutos} min</p></div>
+      <Boton type="button" className="boton-secundario" onClick={cerrar}>Cerrar</Boton></div>
+    {error && <Estado tipo="error">{error}</Estado>}{exito && <Estado>{exito}</Estado>}
+    <form className="grid gap-4 sm:grid-cols-2" onSubmit={guardar}>
+      {sesion?.perfil === 'general' && <Selector nombre="sedeId" etiqueta="Sede" requerido
+        {...(simulacro.sedeId ? { valor: simulacro.sedeId } : {})} vacio="Selecciona una sede"
+        opciones={(sedes?.datos ?? []).map(sede => ({ valor: sede.id, texto: sede.nombre }))} />}
+      {sesion?.perfil === 'sede' && <p className="text-sm">Sede asignada: {sesion.sedeId}</p>}
+      <Campo id="inicio-simulacro" etiqueta="Inicio" name="inicio" type="datetime-local" required
+        defaultValue={fechaLocal(simulacro.inicioProgramado)} />
+      <Campo id="fin-simulacro" etiqueta="Fin" name="fin" type="datetime-local" required
+        defaultValue={fechaLocal(simulacro.finProgramado)} />
+      <Boton disabled={ocupado || (sesion?.perfil === 'general' && !sedes?.datos)}>{ocupado ? 'Guardando…' : 'Guardar programación'}</Boton>
+    </form>
+    <p className="text-sm text-slate-700">La sede debe tener cantidades configuradas y una selección completa de preguntas validadas. La ventana no se puede cambiar después de iniciar ni congelar el simulacro.</p>
+  </section>;
+}
+
+function fechaLocal(valor: string | null) {
+  if (!valor) return '';
+  const fecha = new Date(valor);
+  fecha.setMinutes(fecha.getMinutes() - fecha.getTimezoneOffset());
+  return fecha.toISOString().slice(0, 16);
 }
