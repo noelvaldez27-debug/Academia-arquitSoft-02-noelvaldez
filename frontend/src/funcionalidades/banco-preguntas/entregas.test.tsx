@@ -49,6 +49,7 @@ beforeEach(() => {
       propuestas: [{ id: 'propuesta-sintetica', estado: 'PENDIENTE_VALIDACION', contenido: {
         enunciado: '¿Cuánto es 2 + 2?', alternativas: { A: '3', B: '4', C: '5', D: '6', E: '7' },
         visuales: { enunciado: [{ tipo: 'formula', texto: 'x² + y² = z²' }] },
+        avisosExtraccion: ['Imagen de página sintética sin asociación inequívoca; consultar el original.'],
       } }],
     };
     return undefined;
@@ -75,6 +76,7 @@ it('docente envía un documento y aporta explícitamente la clave al validar una
     method: 'POST', datos: expect.any(FormData), headers: expect.objectContaining({ 'Idempotency-Key': expect.any(String) }),
   })));
   await screen.findByText('Pregunta propuesta');
+  expect(screen.getByRole('note')).toHaveTextContent('consultar el original');
   expect(screen.getByText('x² + y² = z²')).toBeVisible();
   const campoVisual = screen.getByLabelText('Fórmulas, tablas o descripciones de diagramas (JSON)');
   await user.clear(campoVisual);

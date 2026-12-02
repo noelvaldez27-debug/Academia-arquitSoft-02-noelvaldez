@@ -6,7 +6,10 @@ import { ExtractorDeTextoPort } from './extractor-de-texto.port';
 export function proponerPreguntasDesdeTextoLocal(texto: string, generarId: () => string): PropuestaEntregaPregunta[] {
   const resultado: PropuestaEntregaPregunta[] = [];
   let borrador: { enunciado: string[]; alternativas: Partial<Record<'A' | 'B' | 'C' | 'D' | 'E', string>>;
-    alternativaActual?: 'A' | 'B' | 'C' | 'D' | 'E' } | null = null;
+    alternativaActual?: 'A' | 'B' | 'C' | 'D' | 'E';
+    visuales: import('../../../compartido/dominio/elementos-visuales').VisualesPregunta;
+    avisosExtraccion: string[] } | null = null;
+  const avisosPrevios: string[] = [];
 
   const guardar = () => {
     if (!borrador) return;
@@ -15,6 +18,8 @@ export function proponerPreguntasDesdeTextoLocal(texto: string, generarId: () =>
     resultado.push({
       id: generarId(), estado: 'PENDIENTE_VALIDACION', contenido: {
         enunciado: borrador.enunciado.join('\n').trim(), alternativas, correcta: null,
+        ...(Object.keys(borrador.visuales).length ? { visuales: borrador.visuales } : {}),
+        ...(borrador.avisosExtraccion.length ? { avisosExtraccion: borrador.avisosExtraccion } : {}),
       },
     });
   };
@@ -24,7 +29,34 @@ export function proponerPreguntasDesdeTextoLocal(texto: string, generarId: () =>
     const pregunta = /^(?:pregunta\s*)?(\d{1,3})\s*[.)-:]\s*(.*)$/i.exec(linea);
     if (pregunta) {
       guardar();
-      borrador = { enunciado: pregunta[2] ? [pregunta[2]] : [], alternativas: {} };
+      borrador = { enunciado: pregunta[2] ? [pregunta[2]] : [], alternativas: {}, visuales: {},
+        avisosExtraccion: avisosPrevios.splice(0) };
+      continue;
+    }
+    const marcador = /^\[\[EVALUA-REVISION:([A-Za-z0-9+/=]+)\]\]$/.exec(linea);
+    if (borrador && marcador) {
+      try {
+        const visual = JSON.parse(Buffer.from(marcador[1], 'base64').toString('utf8'));
+        if (visual.tipo === 'aviso' && typeof visual.texto === 'string') {
+          (borrador?.avisosExtraccion ?? avisosPrevios).push(visual.texto);
+        } else if (visual.tipo === 'imagen' && ['image/png', 'image/jpeg'].includes(visual.mime) &&
+            typeof visual.datos === 'string' && typeof visual.textoAlternativo === 'string') {
+          const elemento = { tipo: 'imagen' as const, mime: visual.mime, datos: visual.datos,
+            textoAlternativo: visual.textoAlternativo };
+          if (visual.seccion !== 'enunciado' && borrador.alternativaActual) {
+            const clave = borrador.alternativaActual;
+            borrador.visuales.alternativas ??= {};
+            borrador.visuales.alternativas[clave] = [...(borrador.visuales.alternativas[clave] ?? []), elemento];
+          } else borrador.visuales.enunciado = [...(borrador.visuales.enunciado ?? []), elemento];
+        } else if (visual.tipo === 'tabla' && Array.isArray(visual.filas)) {
+          const elemento = { tipo: 'tabla' as const, filas: visual.filas };
+          if (visual.seccion !== 'enunciado' && borrador.alternativaActual) {
+            const clave = borrador.alternativaActual;
+            borrador.visuales.alternativas ??= {};
+            borrador.visuales.alternativas[clave] = [...(borrador.visuales.alternativas[clave] ?? []), elemento];
+          } else borrador.visuales.enunciado = [...(borrador.visuales.enunciado ?? []), elemento];
+        }
+      } catch { /* Marcadores malformados no se convierten en contenido publicable. */ }
       continue;
     }
     if (!borrador || !linea || /^(?:clave|respuesta\s+correcta)\s*[:=-]/i.test(linea)) continue;
@@ -59,9 +91,11 @@ export class ProcesarEntregaPreguntasUseCase {
     const extractor = this.extractores[entrega.mime];
     if (!extractor) throw new ErrorBancoPreguntas('validacion', 'Formato documental no disponible.');
     const original = await this.archivos.obtener(entrega.archivo);
-    const texto = await extractor.extraer(original);
-    const propuestas = proponerPreguntasDesdeTextoLocal(texto, this.generarId);
-    await this.entregas.guardarPropuestas(entrega.id, propuestas, texto);
+    const textoPreguntas = extractor.extraerParaPreguntas
+      ? await extractor.extraerParaPreguntas(original) : await extractor.extraer(original);
+    const textoPersistido = textoPreguntas.replace(/^\[\[EVALUA-REVISION:[A-Za-z0-9+/=]+\]\]$/gm, '').trim();
+    const propuestas = proponerPreguntasDesdeTextoLocal(textoPreguntas, this.generarId);
+    await this.entregas.guardarPropuestas(entrega.id, propuestas, textoPersistido);
   }
 
   async registrarFallo(id: string): Promise<void> {

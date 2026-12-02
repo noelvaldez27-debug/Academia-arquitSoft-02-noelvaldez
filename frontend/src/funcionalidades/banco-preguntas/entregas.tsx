@@ -10,6 +10,7 @@ interface Simulacro { id: string; nombre: string; duracionMinutos: number; canti
 interface Sede { id: string; nombre: string }
 interface Propuesta { id: string; estado: 'PENDIENTE_VALIDACION' | 'VALIDADA' | 'RECHAZADA'; contenido: {
   enunciado?: string; alternativas?: Record<string, string>; temaId?: string | null; visuales?: VisualesPregunta;
+  avisosExtraccion?: string[];
 } }
 interface Entrega {
   id: string; sedeId: string; cursoId: string; simulacroId: string; docenteId: string; mime: string;
@@ -286,6 +287,10 @@ export function GestionEntregas() {
           className="grid gap-3 border-t border-slate-200 pt-4">
           <div><h4 className="font-semibold">Pregunta propuesta</h4><p>{propuesta.contenido.enunciado ?? 'Enunciado pendiente de completar'}</p>
             <ElementosVisuales elementos={propuesta.contenido.visuales?.enunciado} /></div>
+          {!!propuesta.contenido.avisosExtraccion?.length && <div role="note" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            <strong>Revisión del documento original requerida</strong>
+            <ul className="mt-1 list-disc pl-5">{propuesta.contenido.avisosExtraccion.map((aviso, indice) => <li key={indice}>{aviso}</li>)}</ul>
+          </div>}
           <ol className="grid list-[upper-alpha] gap-1 pl-6">{['A', 'B', 'C', 'D', 'E'].map(letra => <li key={letra}>
             {propuesta.contenido.alternativas?.[letra] ?? 'Alternativa pendiente de completar'}
             <ElementosVisuales elementos={propuesta.contenido.visuales?.alternativas?.[letra as 'A' | 'B' | 'C' | 'D' | 'E']} />
