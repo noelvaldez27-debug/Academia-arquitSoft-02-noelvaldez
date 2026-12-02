@@ -71,9 +71,10 @@ test('consulta credenciales y restablece la clave una sola vez con identidad con
 
 test('el administrador de sede registra, cambia condición y archiva en su sede', async ({ page }, info) => {
   const token = 'cabecera.' + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 90 })).toString('base64url') + '.firma';
-  const alumno = { id: '20', nombre: 'Estudiante sintético', dni: '87654321', correo: 'cuenta@example.test',
-    rol: 'POSTULANTE', activo: true, sedeId: '2', carrera: 'Ingeniería' };
   const cicloId = 'ciclo-sintetico';
+  const alumno = { id: '20', nombre: 'Estudiante sintético', dni: '87654321', correo: 'cuenta@example.test',
+    rol: 'POSTULANTE', activo: true, sedeId: '2', carrera: 'Ingeniería', condicion: 'MATRICULADO',
+    ciclos: [{ id: cicloId, nombre: 'Ciclo sintético', vinculado: true }] };
   let registrado = false;
   let archivado = false;
   await page.route('**/api/usuarios**', async route => {
@@ -87,11 +88,7 @@ test('el administrador de sede registra, cambia condición y archiva en su sede'
     if (recurso === '/estudiantes') {
       expect(route.request().postDataJSON()).toMatchObject({ sedeId: '2', dni: alumno.dni, cicloId });
       registrado = true;
-      return route.fulfill({ status: 201, json: alumno });
-    }
-    if (recurso.endsWith('/condicion')) {
-      expect(route.request().postDataJSON()).toEqual({ condicion: 'LIBRE' });
-      return route.fulfill({ status: 204 });
+      return route.fulfill({ status: 201, json: { id: alumno.id, cicloResultado: 'creada' } });
     }
     if (recurso === '/estudiantes/archivar') {
       expect(route.request().postDataJSON()).toEqual({ ids: [alumno.id] });
@@ -119,12 +116,9 @@ test('el administrador de sede registra, cambia condición y archiva en su sede'
   const fila = page.getByRole('row', { name: /Estudiante sintético/ });
   await fila.getByRole('button', { name: 'Detalles' }).click();
   const detalle = page.getByRole('dialog', { name: 'Detalles del estudiante' });
-  await detalle.getByLabel('Condición académica').selectOption('LIBRE');
-  await expect(detalle.getByLabel('Condición académica')).toHaveValue('LIBRE');
-  await detalle.getByRole('button', { name: 'Guardar condición', exact: true }).click();
-  await page.getByRole('dialog', { name: 'Confirmar cambio de condición' }).getByRole('button', { name: 'Confirmar cambio', exact: true }).click();
-  await expect(page.getByText('Condición actualizada.')).toBeVisible();
-  await expect(detalle.getByText('Condición académica: LIBRE')).toBeVisible();
+  await expect(detalle.getByText('Condición académica: MATRICULADO', { exact: true })).toBeVisible();
+  await expect(detalle.getByText('Ciclo sintético · Vinculado', { exact: true })).toBeVisible();
+  await expect(detalle.getByLabel('Condición académica')).toHaveCount(0);
   await expect(fila).toBeVisible();
   await page.screenshot({ path: info.outputPath('estudiantes.png'), fullPage: true });
   await detalle.getByRole('button', { name: 'Archivar estudiante' }).click();
