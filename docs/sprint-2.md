@@ -6,6 +6,8 @@ El usuario confirmó PASS en la base aislada `evalua_net_test` para las integrac
 
 F5.4: la UI existente presenta el ranking/reportes por alcance y permite exportar Excel. Se agregó regresión de filtro de sede, carrera y condición al exportar; Jest frontend focalizado 5/5 PASS. Playwright y validación humana del cuadernillo y los filtros siguen pendientes.
 
+F6.4: analítica presenta nombres del catálogo oficial de cursos en agrupaciones y detalles, conservando IDs para filas históricas sin correspondencia; métricas y permisos no cambian. Jest focalizado de Analítica 6/6 PASS. La auditoría npm de backend y frontend no obtuvo datos por DNS `ENOTFOUND registry.npmjs.org`; no declarar estado de vulnerabilidades actual.
+
 ### Continuación: programación de simulacros por sede (parcial)
 
 Se implementó en backend la persistencia compatible de ventanas (migración 035, sin backfill de datos legados), los permisos de programación AG/AS, validación de preguntas seleccionadas con versión validada de la sede, disponibilidad de nuevos intentos según ciclo/sede/ventana y el vencimiento efectivo limitado por el fin programado. Se extendió el puerto público Banco→Rendición y OpenAPI, y se preservó la serialización de fechas en caché. Evidencia actual: Jest focalizado 15/15 en seis suites, compilación backend y `git diff --check` aprobados. La suite HTTP quedó bloqueada por `connect EACCES 127.0.0.1` al abrir Supertest en este sandbox; nueva integración PostgreSQL 035 no ejecutada por falta de acceso local. Interfaz F3.4 y pruebas navegador/manual pendientes; task14 sigue abierta. No se aplicó migración operativa, no hubo Docker, k6 ni Gemini real. AC03/AC06 pendientes; Sprint 2 abierto y Sprint 3 no iniciado.

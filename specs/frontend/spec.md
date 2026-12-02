@@ -203,5 +203,9 @@ Las vistas previstas son: seguimiento de entregas por simulacro/curso/docente; p
 
 Se planifica un sistema de diseño institucional sobre React/Tailwind actuales: tipografía legible, jerarquía visual, tablas compactas, formularios claros, diálogos accesibles, reflujo móvil y estados de operación. No se rediseña en esta fase. La impresión/PDF, densidad de preguntas, comportamiento de dos columnas y entrega de una sola versión requieren decisiones antes de UI o dependencia nueva. Playwright es una herramienta de recorrido E2E disponible en el proyecto, no una Skill de diseño.
 
+### F6.4 · legibilidad de analítica
+
+En las tablas agrupadas por curso, tema o pregunta se muestra el nombre oficial del curso del catálogo cuando la vista lo tiene disponible; para un curso histórico no presente en las opciones se conserva el identificador existente. La presentación no altera métricas, snapshots, filtros ni permisos.
+
 
 El sistema de diseño versionado y su aplicación gradual se definen en [sistema-diseno.md](../../docs/frontend/sistema-diseno.md). Se conservan los tokens y componentes vigentes; la accesibilidad WCAG 2.2 AA es objetivo a verificar, no una declaración de conformidad.

@@ -61,7 +61,9 @@ it('envía filtros combinados y presenta indicadores históricos por curso, tema
     };
   });
   render(<EstadisticasAcademicas perfil="general" />);
-  expect(await screen.findByRole('table', { name: 'Por curso' })).toHaveTextContent('60.00 %');
+  const porCurso = await screen.findByRole('table', { name: 'Por curso' });
+  expect(porCurso).toHaveTextContent('60.00 %');
+  expect(within(porCurso).getByRole('rowheader', { name: 'Matemática' })).toBeVisible();
   await screen.findByRole('option', { name: 'Sede Norte' });
   fireEvent.change(screen.getByLabelText('Simulacro'), { target: { value: 'S1' } });
   fireEvent.change(screen.getByLabelText('Curso'), { target: { value: 'MAT' } });
@@ -69,9 +71,9 @@ it('envía filtros combinados y presenta indicadores históricos por curso, tema
   fireEvent.change(screen.getByLabelText('Sede histórica'), { target: { value: '1' } });
   fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
   fireEvent.click(screen.getByRole('button', { name: 'Por tema' }));
-  expect(await screen.findByRole('rowheader', { name: /Sin clasificar/ })).toBeVisible();
+  expect(await screen.findByRole('rowheader', { name: /Sin clasificar/ })).toHaveTextContent('Curso Matemática');
   fireEvent.click(screen.getByRole('button', { name: 'Por pregunta' }));
-  expect(screen.getByRole('rowheader', { name: /Ecuación histórica/ })).toBeVisible();
+  expect(screen.getByRole('rowheader', { name: /Ecuación histórica/ })).toHaveTextContent('Matemática');
   fireEvent.change(screen.getByLabelText('Pregunta'), { target: { value: 'p1' } });
   fireEvent.click(screen.getByRole('button', { name: 'Aplicar filtros' }));
   expect(screen.queryByText('A', { exact: true })).toBeNull();

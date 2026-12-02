@@ -23,18 +23,18 @@ const grupos = [['porCurso', 'Por curso'], ['porTema', 'Por tema'], ['porPregunt
 type Grupo = typeof grupos[number][0];
 type Fila = Indicadores & { clave: string; nombre: string; detalle?: string };
 
-function filasDe(datos: Estadisticas, grupo: Grupo): Fila[] {
+function filasDe(datos: Estadisticas, grupo: Grupo, nombresCursos: ReadonlyMap<string, string>): Fila[] {
   if (grupo === 'porTema') return datos.porTema.map(fila => ({
     ...fila, clave: JSON.stringify([fila.cursoId, fila.temaId]),
     nombre: fila.temaId === null ? 'Sin clasificar' : fila.nombresHistoricos.join(' / ') || fila.temaId,
-    detalle: 'Curso ' + fila.cursoId,
+    detalle: 'Curso ' + (nombresCursos.get(fila.cursoId) ?? fila.cursoId),
   }));
   if (grupo === 'porPregunta') return datos.porPregunta.map(fila => ({
     ...fila, clave: JSON.stringify([fila.cursoId, fila.preguntaId, fila.versionesSimulacro]),
     nombre: fila.enunciado ?? 'Pregunta ' + fila.preguntaId,
-    detalle: [fila.cursoId, fila.preguntaId, ...fila.versionesSimulacro].join(' · '),
+    detalle: [nombresCursos.get(fila.cursoId) ?? fila.cursoId, fila.preguntaId, ...fila.versionesSimulacro].join(' · '),
   }));
-  return datos.porCurso.map(fila => ({ ...fila, clave: fila.cursoId, nombre: fila.cursoId }));
+  return datos.porCurso.map(fila => ({ ...fila, clave: fila.cursoId, nombre: nombresCursos.get(fila.cursoId) ?? fila.cursoId }));
 }
 
 function TablaEstadisticas({ filas, titulo }: { filas: Fila[]; titulo: string }) {
@@ -76,6 +76,8 @@ export function EstadisticasAcademicas({ perfil }: { perfil: Exclude<Perfil, 'po
     : docente ? '/api/usuarios/docentes/mis-sedes' : undefined);
   const cursoPropio = usarLectura<Curso>(docente ? banco + '/mi-curso' : undefined);
   const cursos = usarLectura<Pagina<Curso>>(!docente ? banco + '/cursos?pagina=1' : undefined);
+  const cursosDisponibles = docente ? (cursoPropio?.datos ? [cursoPropio.datos] : []) : cursos?.datos?.datos ?? [];
+  const nombresCursos = new Map(cursosDisponibles.map(curso => [curso.id, curso.nombre] as const));
   const cursoId = docente ? cursoPropio?.datos?.id ?? '' : cursoElegido;
   const simulacros = usarLectura<Pagina<{ id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number }>>(
     docente ? banco + '/simulacros/mi-curso?pagina=1' : banco + '/simulacros/opciones?pagina=1');
@@ -133,7 +135,7 @@ export function EstadisticasAcademicas({ perfil }: { perfil: Exclude<Perfil, 'po
     <Consulta carga={datos}>{datos?.datos && <div className="panel-acceso grid gap-3">
       {datos.datos.intentosSinSedeHistorica > 0 &&
         <p className="text-sm">Intentos incluidos sin sede histórica: {datos.datos.intentosSinSedeHistorica}</p>}
-      <TablaEstadisticas key={JSON.stringify([grupo, filtros, revision])} filas={filasDe(datos.datos, grupo)}
+      <TablaEstadisticas key={JSON.stringify([grupo, filtros, revision])} filas={filasDe(datos.datos, grupo, nombresCursos)}
         titulo={grupos.find(([id]) => id === grupo)?.[1] ?? 'Estadísticas'} />
     </div>}</Consulta>
   </section>;
