@@ -6,6 +6,10 @@ Rendición task14 y Frontend F3.4 se completan técnicamente: integraciones Post
 
 F5.4 queda técnicamente completada: exportación Excel filtrada 5/5 y descarga del cuadernillo verificada en Playwright con API simulada (2/2 escritorio/móvil); las pruebas previas del repositorio confirman alcance por sede y exclusión de claves y el generador entrega PDF sintético sin clave. El primer intento E2E usó un localizador de etiqueta incompatible con el control; se corrigió a rol y la repetición focalizada pasó. La usabilidad de cuadernillo sigue sujeta a AC06 humana. AC03 y AC06 siguen pendientes. No se ejecutó k6. La consulta npm falló por DNS, así que no hay resultado actual de vulnerabilidades. Sprint 2 permanece abierto.
 
+La tarea de validación 10 registra un corpus inicial completamente sintético. Ocho suites/25 pruebas relacionadas aprobaron con `NODE_OPTIONS=--experimental-vm-modules`; abarca extracción PDF local, contenido ambiguo, propuestas sin claves, DOCX, IA simulada únicamente para separatas, errores seguros, alcance por sede y PDF sin clave. No establece una métrica estadística de fidelidad ni cubre extracción automática de imágenes/fórmulas incrustadas, por lo que AC10 sigue pendiente.
+
+El workflow CI se ajustó con PostgreSQL efímero para integraciones aisladas y artefactos de cobertura/Playwright retenidos 7 días. El YAML se validó localmente. La primera ejecución remota sigue pendiente del push autorizado; este cambio no equivale a CI aprobada.
+
 ### Evidencia de continuidad posterior a la exposición
 
 El usuario confirmó PASS en la base aislada `evalua_net_test` para las integraciones de sede en Resultados, contenido visual de Banco y modelo de Banco por sede. Resultados task12 y Banco task29 se cierran con esa evidencia más Playwright Banco 4/4 PASS (13.9 s, escritorio/móvil 2/2 por perfil). El intento inicial sin permiso local no llegó a descubrir pruebas; con acceso local se ejecutó y se corrigieron dos recorridos desactualizados (sede obligatoria para AG y curso docente de solo lectura). No se aplicaron migraciones operativas ni se ejecutó Docker/k6.

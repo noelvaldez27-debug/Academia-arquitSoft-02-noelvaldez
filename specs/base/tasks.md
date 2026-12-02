@@ -14,3 +14,4 @@
 - [x] 9. Workflow de GitHub Actions que instala, compila y ejecuta Jest con cobertura en cada push
 - [x] 10. Crear `docs/despliegue.md` con el procedimiento para levantar el proyecto con `docker compose up`
 - [x] 11. Verificar que `docker compose up` levanta todo sin configuración manual y que `/health` responde
+- [x] 12. Fortalecer CI de Sprint 2 con PostgreSQL efímero `evalua_net_test` para integraciones que usan esquemas aislados/transacciones, compatibilidad Jest con el import dinámico del parser PDF, y artefactos de cobertura backend/frontend y reportes Playwright con retención de 7 días. Workflow YAML comprobado localmente; 8 suites/25 pruebas del corpus y dependencias relacionadas pasan con la opción requerida; E2E Banco 6/6. La ejecución de GitHub Actions requiere el próximo push autorizado; no se declara CI remota aprobada.
