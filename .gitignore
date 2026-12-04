@@ -12,3 +12,6 @@ Thumbs.db
 /frontend/test-results/
 /frontend/playwright-report/
 /frontend/evidencias-locales/
+
+# Salida k6 cruda: se conserva localmente; resúmenes y reportes livianos sí se versionan.
+/docs/evidencias/campana-k6/**/metricas.ndjson

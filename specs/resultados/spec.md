@@ -52,3 +52,7 @@ Los resultados mantienen la sede y el ID/versión del simulacro de origen verifi
 ### Estado vigente de RF45 · análisis actualizado
 
 Se confirman escala 0–1000, historial, claves protegidas, alcance autorizado por sede/simulacro y la prohibición de comparar IDs distintos como una misma evaluación. El contrato interno de Rendición aporta el `sedeId` copiado del snapshot del intento; Resultados persiste `sedeId` nullable junto al ID de simulacro. Para legado, solo se completa desde `examenes_rendicion.sede_inicial` con coincidencia exacta por examen y valor explícito; las demás filas permanecen no clasificadas. Las consultas internas permiten filtrar por simulacro y sede sin alterar cálculo ni endpoint de calificación propia. No atribuir sede sin evidencia ni recalcular snapshots.
+
+### Criterio cuantitativo AC01 vigente para campañas · 2026-12-03
+
+La enmienda de proyecto `rendimiento-v2-2026-12-03` establece p95 ≤10 000 ms desde el cierre hasta que la nota esté disponible. No sustituye el requisito cualitativo de AC01, cambia la calificación ni implica aprobación. Las campañas previas conservan su criterio original; AC01/AC03 siguen pendientes de nueva evidencia.

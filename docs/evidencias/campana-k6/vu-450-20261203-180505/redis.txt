@@ -1,0 +1,3 @@
+PONG
+used_memory:1349880
+used_memory_peak:1701352

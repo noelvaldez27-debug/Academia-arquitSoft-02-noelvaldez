@@ -95,3 +95,7 @@ AG consulta globalmente; AS queda limitado a su sede; docentes activos a curso p
 ### Estado vigente de RF45 · análisis actualizado
 
 Se confirman permisos globales/locales y comparación solo dentro del mismo simulacro. La proyección usa la sede y simulacro del intento cerrado como referencia; descarta metadatos contradictorios en el resultado. Los resultados legados sin sede demostrable se preservan y no se atribuyen a una sede.
+
+### Criterio cuantitativo AC01 vigente para campañas · 2026-12-03
+
+La enmienda de proyecto `rendimiento-v2-2026-12-03` establece p95 ≤5 000 ms para consultas del ranking y ≤10 000 ms desde el cierre al ranking definitivo solo como medida secundaria del flujo. Complementa el criterio cualitativo original; no cambia orden, cálculo, permisos ni snapshots. Campañas previas no se recalculan; AC01/AC03 siguen pendientes.

@@ -1,0 +1,12 @@
+evalua-campana-k6-demo-balanceador-1|Up 49 minutes|80/tcp
+evalua-campana-k6-demo-worker-separatas-1|Up 49 minutes|3000/tcp
+evalua-campana-k6-demo-backend-1|Up 49 minutes|3000/tcp
+evalua-campana-k6-demo-worker-resultados-perf-1|Up 49 minutes|3000/tcp
+evalua-campana-k6-demo-api-perf-2|Up 49 minutes|3000/tcp
+evalua-campana-k6-demo-api-perf-1|Up 49 minutes|3000/tcp
+evalua-campana-k6-demo-worker-resultados-1|Up 49 minutes|3000/tcp
+evalua-campana-k6-demo-frontend-1|Up 3 hours|80/tcp
+evalua-campana-k6-demo-postgres-1|Up 5 hours (healthy)|5432/tcp
+evalua-campana-k6-demo-rabbitmq-1|Up 5 hours (healthy)|4369/tcp, 5671-5672/tcp, 15671-15672/tcp, 15691-15692/tcp, 25672/tcp
+evalua-campana-k6-demo-redis-1|Up 5 hours (healthy)|6379/tcp
+evalua-campana-k6-demo-redis-cache-1|Up 5 hours|6379/tcp

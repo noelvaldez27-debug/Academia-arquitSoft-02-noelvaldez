@@ -1,0 +1,4 @@
+"Usuarios","Simulacro","Codigo","Estado","Fecha","Perfil","ReplicasApi","WorkersResultados","PoolTotalMaximo","PoolScheduler","PoolSeparatas"
+"50","8268d270-944b-4969-9d46-91ceafa9fb13","0","APROBADO","2026-12-03 16:41:14","escalable","2","2","36","10","10"
+"100","a233aa84-2732-4635-aa55-100ec426ee4d","0","APROBADO","2026-12-03 16:42:56","escalable","2","2","36","10","10"
+"250","3a591649-168d-4cbc-8bed-1ac13d53d307","99","NO APROBADO","2026-12-03 16:45:18","escalable","2","2","36","10","10"

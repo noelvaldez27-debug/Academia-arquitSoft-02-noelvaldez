@@ -75,3 +75,7 @@ La rendición virtual consume los elementos visuales asociados a las preguntas i
 ### Adenda CA-RE02 · contenido visual de la versión congelada
 
 La rendición virtual consume los elementos visuales asociados a las preguntas incluidas en el snapshot del simulacro. La selección se congela únicamente desde las versiones exactas validadas de la sede configurada; el payload visible puede contener enunciado, alternativas y representación visual, pero no clave, solución ni documento original. La clave continúa disponible solo por el contrato interno de calificación. Se conserva intento único, orden, duración y sincronización.
+
+### Criterio cuantitativo AC01 vigente para campañas · 2026-12-03
+
+La enmienda de proyecto `rendimiento-v2-2026-12-03` establece p95 ≤4 000 ms para REST habitual, ≤3 000 ms para guardar respuesta, ≤10 000 ms desde cierre a nota y ≤5 000 ms para consulta de ranking. Complementa el escenario cualitativo original; no cambia contratos, reglas académicas ni integridad. Los resultados anteriores no se recalculan. La campaña y AC03 siguen pendientes.

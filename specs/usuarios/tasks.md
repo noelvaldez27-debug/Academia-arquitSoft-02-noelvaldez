@@ -161,3 +161,12 @@ Validación E2E final confirmada: 4/4 focalizadas en 12.1 s; Playwright completo
 ### Planificación de alcance docente por sede · dependencias posteriores
 
 El bloque 59–62 está completado con evidencia unitaria, frontend, contrato, compilación e integración PostgreSQL aislada. Se confirma AG global, AS limitado a su sede y sin privilegio especial de Central. RF42 está aprobado: titular entrega preguntas; refuerzo publica Separatas/materiales y no entrega preguntas. Reemplazos/sobrantes es un detalle posterior de Banco. El prompt maestro indica detenerse aquí y esperar autorización antes de comenzar Banco; Sprint 2 permanece abierto.
+
+### Optimización del hash de credenciales · ServicioHash
+
+- [x] 64. Sustituir bcryptjs por bcrypt nativo asíncrono en el adaptador de infraestructura, manteniendo ServicioHash, costo 10, hashes existentes y flujos/contratos de autenticación. Actualizar composición, seed y perfiladores; no modificar contraseñas ni datos operativos.
+  - [x] Regresión Jest focalizada: adapter, hashes bcryptjs/nativos, Unicode, hash inválido, login, cambio/restablecimiento de contraseña, credenciales iniciales y seed: 7 suites/28 pruebas aprobadas. Compilación TypeScript aprobada.
+  - [x] Windows local (Node 24.18.0) cargó el prebuild win32-x64; bcrypt nativo 6.0.0 y tipos 5.0.2 resueltos. bcryptjs 3.0.3 permanece solo como devDependency para comprobar compatibilidad histórica. La documentación del mantenedor declara Node >=18, Windows x64/arm64 y Linux musl; ejecución Node20/Alpine y GitHub Actions aún pendientes.
+  - [x] Perfiladores cambian a la API asíncrona nativa; el guion exige sede/simulacro/ciclo y cuenta sintéticos `.invalid`, fija DB pool al valor indicado y selecciona UV_THREADPOOL_SIZE solo en `evalua-campana-k6-demo`. Compose aislado validado con UV 4/8, red interna y cero puertos publicados. No se ejecutó perfil de rendimiento ni k6; 8l/AC03 permanecen pendientes.
+
+- [x] 65. Consultar para cada petición protegida una proyección PostgreSQL mínima de autenticación/autorización, manteniendo revocación inmediata, estado activo, versión de sesión, credenciales temporales y actuales rol/sede/alcance. Excluir DNI y hash sin introducir caché ni cambiar JWT/REST. Regresión focalizada del repositorio y middleware: incluida en 52/52 pruebas de 4 suites; `npm run build` aprobado. Las pruebas ejercitan sesión revocada, rol/sede actuales, usuario inactivo y credencial provisional vigente/vencida.

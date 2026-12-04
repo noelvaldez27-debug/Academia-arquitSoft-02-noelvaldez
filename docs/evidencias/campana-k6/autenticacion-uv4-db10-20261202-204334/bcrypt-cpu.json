@@ -1,0 +1,1 @@
+﻿{"algoritmo":"bcrypt-nativo-async","rondas":10,"secuencial":{"comparaciones":10,"paredMs":482.88,"cpuMs":482.23},"paralelo":{"comparaciones":10,"paredMs":148.79,"cpuMs":504.1}}

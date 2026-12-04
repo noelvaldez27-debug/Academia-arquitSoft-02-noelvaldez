@@ -1,0 +1,3 @@
+"Usuarios","VersionCriterios","Simulacro","Codigo","Estado","Fecha","Perfil","ReplicasApi","WorkersResultados","PoolTotalMaximo","PoolScheduler","PoolSeparatas"
+"600","rendimiento-v2-2026-12-03","977b7c62-9858-481f-ac07-4bd081b2152c","0","APROBADO","2026-12-03 18:29:37","escalable","2","2","36","10","10"
+"700","rendimiento-v2-2026-12-03","410a66e4-544c-4903-8c6f-8a07414a8fac","99","NO APROBADO","2026-12-03 18:34:01","escalable","2","2","36","10","10"
