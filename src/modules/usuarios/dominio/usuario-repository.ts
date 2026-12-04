@@ -21,6 +21,11 @@ export interface FiltrosListadoUsuarios {
 
 export type EstadoListadoEstudiante = 'ACTIVO' | 'ARCHIVADO' | 'INACTIVO';
 
+/** Campos actuales requeridos para autorizar una petición protegida. Nunca incluye DNI ni hash. */
+export type UsuarioParaAutenticacion = Pick<Usuario,
+  'id' | 'nombre' | 'correo' | 'rol' | 'activo' | 'versionSesion' | 'passwordProvisionalHasta' |
+  'passwordCambioObligatorio' | 'sedeId' | 'carrera' | 'alcanceAdministrador'>;
+
 export interface CicloListadoEstudiante {
   id: string;
   nombre: string;
@@ -56,6 +61,8 @@ export interface UsuarioRepository {
   cambiarPassword?(id: string, versionSesion: number, hash: string,
     evento?: 'CAMBIO_VOLUNTARIO' | 'CAMBIO_OBLIGATORIO'): Promise<boolean>;
   buscarPorId(id: string): Promise<Usuario | null>;
+  /** Proyección de lectura opcional; el adaptador PostgreSQL productivo la implementa. */
+  buscarParaAutenticacion?(id: string): Promise<UsuarioParaAutenticacion | null>;
   buscarPorDni(dni: string): Promise<Usuario | null>;
   buscarPorCorreo(correo: string): Promise<Usuario | null>;
   existeAdministradorGeneral(): Promise<boolean>;

@@ -17,8 +17,11 @@ export class RabbitmqExamenAdapter implements PublicadorExamen {
       canal.on('error', () => { /* La publicación queda pendiente para el reintento. */ });
       await canal.assertQueue('examen.finalizado', { durable: true });
       for (const examenId of examenes) {
+        const perfil = process.env.EVALUA_PERF_INSTRUMENTACION === '1'
+          ? { headers: { evaluaEncoladoEnMs: Date.now() } }
+          : {};
         canal.sendToQueue('examen.finalizado', Buffer.from(JSON.stringify({ tipo: 'ExamenFinalizado', examenId })), {
-          persistent: true, contentType: 'application/json', messageId: examenId,
+          persistent: true, contentType: 'application/json', messageId: examenId, ...perfil,
         });
       }
       await canal.waitForConfirms();

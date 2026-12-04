@@ -1,9 +1,16 @@
 import { ChannelModel, ConfirmChannel, ConsumeMessage } from 'amqplib';
 import { setTimeout as esperar } from 'node:timers/promises';
+import { performance } from 'node:perf_hooks';
 
 const cola = 'examen.finalizado';
 const fallos = cola + '.fallos';
 const maxReintentos = 3;
+
+function percentil95(valores: number[]): number | null {
+  if (!valores.length) return null;
+  const ordenados = [...valores].sort((a, b) => a - b);
+  return Number(ordenados[Math.ceil(ordenados.length * 0.95) - 1].toFixed(2));
+}
 
 function examenId(mensaje: ConsumeMessage): string | null {
   try {
@@ -16,6 +23,12 @@ function examenId(mensaje: ConsumeMessage): string | null {
 }
 
 export class ResultadoWorker {
+  private readonly instrumentar = process.env.EVALUA_PERF_INSTRUMENTACION === '1';
+  private readonly esperaColaMs: number[] = [];
+  private readonly procesamientoMs: number[] = [];
+  private mensajesEnCurso = 0;
+  private listosPrincipal: number | null = null;
+  private listosFallos: number | null = null;
   constructor(
     private readonly conectar: () => Promise<ChannelModel>,
     private readonly procesar: (id: string) => Promise<void>,
@@ -40,6 +53,7 @@ export class ResultadoWorker {
     const fin = new Promise<void>(resolver => { terminar = resolver; });
     conexion.on('error', terminar);
     conexion.once('close', terminar);
+    let muestreador: NodeJS.Timeout | undefined;
     try {
       const canal = await conexion.createConfirmChannel();
       canal.on('error', terminar);
@@ -48,18 +62,40 @@ export class ResultadoWorker {
       await canal.assertQueue(cola, { durable: true });
       await canal.assertQueue(fallos, { durable: true });
       await canal.prefetch(8);
+      muestreador = this.instrumentar ? setInterval(() => {
+        void this.muestrearColas(canal);
+      }, 1000) : undefined;
+      muestreador?.unref();
       await canal.consume(cola, mensaje => {
         if (!mensaje) terminar();
         else void this.consumir(canal, mensaje).catch(terminar);
       });
       await fin;
     } finally {
+      if (muestreador) clearInterval(muestreador);
       // Al cerrar la conexión el broker recupera las entregas aún sin confirmar.
       await conexion.close().catch(() => undefined);
     }
   }
 
   async consumir(canal: ConfirmChannel, mensaje: ConsumeMessage): Promise<void> {
+    const inicio = performance.now();
+    const encolado = mensaje.properties.headers?.evaluaEncoladoEnMs;
+    const espera = this.instrumentar && typeof encolado === 'number' && Number.isFinite(encolado)
+      ? Math.max(0, Date.now() - encolado) : null;
+    if (this.instrumentar) this.mensajesEnCurso += 1;
+    try {
+      await this.procesarMensaje(canal, mensaje);
+    } finally {
+      if (this.instrumentar) {
+        this.mensajesEnCurso -= 1;
+        if (espera !== null) this.esperaColaMs.push(espera);
+        this.procesamientoMs.push(performance.now() - inicio);
+      }
+    }
+  }
+
+  private async procesarMensaje(canal: ConfirmChannel, mensaje: ConsumeMessage): Promise<void> {
     const id = examenId(mensaje);
     const intento: unknown = mensaje.properties.headers?.intento ?? 0;
     if (!id || typeof intento !== 'number' || !Number.isInteger(intento) || intento < 0 || intento > maxReintentos) {
@@ -81,9 +117,36 @@ export class ResultadoWorker {
 
   private republicar(canal: ConfirmChannel, mensaje: ConsumeMessage, destino: string, intento: number): Promise<void> {
     return new Promise((resolver, rechazar) => {
+      const headers = this.instrumentar
+        ? { intento, evaluaEncoladoEnMs: Date.now() }
+        : { intento };
       canal.sendToQueue(destino, mensaje.content, {
-        persistent: true, contentType: 'application/json', messageId: mensaje.properties.messageId, headers: { intento },
+        persistent: true, contentType: 'application/json', messageId: mensaje.properties.messageId, headers,
       }, error => error ? rechazar(error) : resolver());
     });
+  }
+
+  private async muestrearColas(canal: ConfirmChannel): Promise<void> {
+    try {
+      const [principal, colaFallos] = await Promise.all([canal.checkQueue(cola), canal.checkQueue(fallos)]);
+      this.listosPrincipal = principal.messageCount;
+      this.listosFallos = colaFallos.messageCount;
+    } catch {
+      this.listosPrincipal = null;
+      this.listosFallos = null;
+    }
+    const datos = {
+      tipo: 'EVALUA_PERF_RESULTADOS',
+      instante: new Date().toISOString(),
+      principalListos: this.listosPrincipal,
+      fallosListos: this.listosFallos,
+      mensajesEnProceso: this.mensajesEnCurso,
+      esperaColaP95Ms: percentil95(this.esperaColaMs),
+      procesamientoP95Ms: percentil95(this.procesamientoMs),
+      procesados: this.procesamientoMs.length,
+    };
+    this.esperaColaMs.length = 0;
+    this.procesamientoMs.length = 0;
+    console.info(JSON.stringify(datos));
   }
 }

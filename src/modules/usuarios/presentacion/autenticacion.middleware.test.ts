@@ -40,6 +40,7 @@ describe('MiddlewareAutenticacion (AC04, ADR-007, RC15, CA-U06)', () => {
       guardar: jest.fn(),
       actualizar: jest.fn(),
       buscarPorId: jest.fn(),
+      buscarParaAutenticacion: jest.fn(),
       buscarPorDni: jest.fn(),
       buscarPorCorreo: jest.fn(),
       existeAdministradorGeneral: jest.fn(),
@@ -53,7 +54,7 @@ describe('MiddlewareAutenticacion (AC04, ADR-007, RC15, CA-U06)', () => {
     it('permite el acceso normal con contraseña inicial sin cambio obligatorio', async () => {
       mockReq.headers = { authorization: 'Bearer token_inicial' };
       (mockServicioToken.verificarToken as jest.Mock).mockResolvedValueOnce({ id: 'estudiante-inicial', rol: RolUsuario.Postulante, sedeId: 'sede-hana' });
-      (mockUsuarioRepo.buscarPorId as jest.Mock).mockResolvedValueOnce(Usuario.crearPostulante({
+      (mockUsuarioRepo.buscarParaAutenticacion as jest.Mock).mockResolvedValueOnce(Usuario.crearPostulante({
         id: 'estudiante-inicial', nombre: 'Estudiante Sintético', correo: '12345678@sofia.edu', dni: '12345678',
         passwordHash: 'hash', sedeId: 'sede-hana', carrera: 'MEDICINA',
       }));
@@ -65,7 +66,7 @@ describe('MiddlewareAutenticacion (AC04, ADR-007, RC15, CA-U06)', () => {
     it('mantiene restringido el acceso cuando sigue pendiente el cambio provisional heredado', async () => {
       mockReq.headers = { authorization: 'Bearer token_provisional' };
       (mockServicioToken.verificarToken as jest.Mock).mockResolvedValueOnce({ id: 'estudiante-provisional', rol: RolUsuario.Postulante, sedeId: 'sede-hana' });
-      (mockUsuarioRepo.buscarPorId as jest.Mock).mockResolvedValueOnce(new Usuario({
+      (mockUsuarioRepo.buscarParaAutenticacion as jest.Mock).mockResolvedValueOnce(new Usuario({
         id: 'estudiante-provisional', nombre: 'Estudiante Sintético', correo: '12345678@sofia.edu', dni: '12345678',
         passwordHash: 'hash', rol: RolUsuario.Postulante, sedeId: 'sede-hana', carrera: 'MEDICINA',
         passwordProvisionalHasta: new Date(Date.now() + 60_000), passwordCambioObligatorio: true,
@@ -81,7 +82,7 @@ describe('MiddlewareAutenticacion (AC04, ADR-007, RC15, CA-U06)', () => {
         id: '1', nombre: 'Postulante sintético', correo: '12345678@sofia.edu', dni: '12345678',
         passwordHash: 'hash-sintetico', sedeId: '1', carrera: 'Medicina',
       });
-      (mockUsuarioRepo.buscarPorId as jest.Mock).mockResolvedValue(new Usuario({
+      (mockUsuarioRepo.buscarParaAutenticacion as jest.Mock).mockResolvedValue(new Usuario({
         id: usuario.id, nombre: usuario.nombre, correo: usuario.correo, dni: usuario.dni,
         passwordHash: usuario.passwordHash, sedeId: usuario.sedeId, carrera: usuario.carrera,
         rol: usuario.rol, versionSesion: 2,
@@ -95,6 +96,24 @@ describe('MiddlewareAutenticacion (AC04, ADR-007, RC15, CA-U06)', () => {
       expect(mockNext).not.toHaveBeenCalled();
       await middleware.autenticar(mockReq as Request, mockRes as Response, mockNext);
       expect(mockNext).toHaveBeenCalledTimes(1);
+      expect(mockUsuarioRepo.buscarParaAutenticacion).toHaveBeenCalledTimes(2);
+      expect(mockUsuarioRepo.buscarPorId).not.toHaveBeenCalled();
+    });
+
+    it('deniega una credencial provisional vencida consultando el estado actual', async () => {
+      mockReq.headers = { authorization: 'Bearer token_provisional' };
+      (mockServicioToken.verificarToken as jest.Mock).mockResolvedValueOnce({ id: '9' });
+      (mockUsuarioRepo.buscarParaAutenticacion as jest.Mock).mockResolvedValueOnce(new Usuario({
+        id: '9', nombre: 'Postulante Sintético', correo: 'postulante@example.test', dni: '12345678',
+        passwordHash: 'hash-sintetico', rol: RolUsuario.Postulante, sedeId: '1', carrera: 'MEDICINA',
+        passwordProvisionalHasta: new Date(Date.now() - 1000),
+      }));
+
+      await middleware.autenticar(mockReq as Request, mockRes as Response, mockNext);
+
+      expect(mockUsuarioRepo.buscarParaAutenticacion).toHaveBeenCalledWith('9');
+      expect(statusMock).toHaveBeenCalledWith(401);
+      expect(mockNext).not.toHaveBeenCalled();
     });
     it('(CA-U06) debe responder 401 si no se envía header Authorization o no empieza con Bearer', async () => {
       await middleware.autenticar(mockReq as Request, mockRes as Response, mockNext);
@@ -143,7 +162,7 @@ describe('MiddlewareAutenticacion (AC04, ADR-007, RC15, CA-U06)', () => {
         rol: RolUsuario.Postulante,
         sedeId: 'sede-hana',
       });
-      (mockUsuarioRepo.buscarPorId as jest.Mock).mockResolvedValueOnce(null);
+      (mockUsuarioRepo.buscarParaAutenticacion as jest.Mock).mockResolvedValueOnce(null);
 
       await middleware.autenticar(mockReq as Request, mockRes as Response, mockNext);
 
@@ -161,7 +180,7 @@ describe('MiddlewareAutenticacion (AC04, ADR-007, RC15, CA-U06)', () => {
         rol: RolUsuario.Postulante,
         sedeId: 'sede-hana',
       });
-      (mockUsuarioRepo.buscarPorId as jest.Mock).mockResolvedValueOnce(
+      (mockUsuarioRepo.buscarParaAutenticacion as jest.Mock).mockResolvedValueOnce(
         new Usuario({
           id: 'user-desactivado',
           nombre: 'Alumno Inactivo',
@@ -193,7 +212,7 @@ describe('MiddlewareAutenticacion (AC04, ADR-007, RC15, CA-U06)', () => {
         sedeId: 'sede-hana',
       });
       // Pero en la base de datos ahora es Administrador de Sede Urin
-      (mockUsuarioRepo.buscarPorId as jest.Mock).mockResolvedValueOnce(
+      (mockUsuarioRepo.buscarParaAutenticacion as jest.Mock).mockResolvedValueOnce(
         Usuario.crearAdministradorSede({
           id: 'user-actualizado',
           nombre: 'Admin Promovido',

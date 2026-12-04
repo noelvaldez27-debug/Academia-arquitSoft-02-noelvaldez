@@ -1,5 +1,7 @@
 import { DatosInicialesPostulante, Examen } from '../dominio/examen';
 import { ExamenRepository } from '../dominio/examen-repository';
+import { ConsultarExamenUseCase } from './consultar-examen.use-case';
+import { RespuestasTemporales } from './respuestas-temporales.port';
 import { IniciarExamenUseCase, consultarPropio } from './iniciar-examen.use-case';
 import { TransaccionExamen } from './transaccion-examen.port';
 
@@ -9,6 +11,7 @@ function preparar(consultarDatos?: () => Promise<DatosInicialesPostulante>, coor
   const inicializar = jest.fn();
   const examenes: ExamenRepository = {
     buscar: async id => guardado?.id === id ? guardado : null,
+    buscarParaLectura: async id => guardado?.id === id ? guardado : null,
     buscarIntento: async () => guardado,
     insertar: async examen => guardado ??= examen,
     consolidar: jest.fn(),
@@ -20,7 +23,7 @@ function preparar(consultarDatos?: () => Promise<DatosInicialesPostulante>, coor
   const transaccion: TransaccionExamen = operar => operar({ examenes, consultarSimulacro: async () => simulacro,
     consultarProgramacion: async () => programacion, coordinarInicio });
   return {
-    transaccion, inicializar, avanzar: (ms: number) => { instante = new Date(ms); },
+    transaccion, examenes, inicializar, avanzar: (ms: number) => { instante = new Date(ms); },
     iniciar: new IniciarExamenUseCase(transaccion, () => instante, () => 'e', inicializar,
       consultarDatos ?? (async () => ({ carrera: null, sedeId: '1', condicion: null }))),
   };
@@ -65,4 +68,16 @@ it('CA-RE01 valida propiedad antes de devolver el simulacro', async () => {
   await expect(consultarPropio(transaccion, 'e', 'otro', proyectar)).rejects.toMatchObject({ codigo: 'no-encontrado' });
   await expect(consultarPropio(transaccion, 'inexistente', 'u', proyectar)).rejects.toMatchObject({ codigo: 'no-encontrado' });
   expect(proyectar).toHaveBeenCalledTimes(1);
+});
+
+it('CA-RE01 obtiene el examen por lectura sin bloqueo para la consulta GET', async () => {
+  const { iniciar, transaccion, examenes } = preparar();
+  const { examen } = await iniciar.ejecutar('u', 's');
+  const bloqueo = jest.spyOn(examenes, 'buscar');
+  const lectura = jest.spyOn(examenes, 'buscarParaLectura');
+  const temporales = { listar: async () => [] } as unknown as RespuestasTemporales;
+  const consulta = new ConsultarExamenUseCase(transaccion, temporales, () => new Date(0));
+  await consulta.ejecutar(examen.id, 'u');
+  expect(lectura).toHaveBeenCalledWith(examen.id);
+  expect(bloqueo).not.toHaveBeenCalled();
 });

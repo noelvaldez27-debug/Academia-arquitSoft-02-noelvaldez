@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 jest.mock('../compartido/infraestructura/conexion-postgres');
 jest.mock('../modules/usuarios/infraestructura/postgres-usuario-repository');
-jest.mock('../modules/usuarios/infraestructura/bcryptjs-hash.adapter');
+jest.mock('../modules/usuarios/infraestructura/bcrypt-hash.adapter');
 jest.mock('../modules/usuarios/aplicacion/sembrar-administrador-general');
 
 describe('Script seed-admin', () => {

@@ -49,3 +49,31 @@ it('CA-PR04 conserva entregas agotadas y mensajes inválidos en una cola durable
   expect(ack).toHaveBeenCalledTimes(2);
   expect(pausa).not.toHaveBeenCalled();
 });
+
+it('registra espera y procesamiento agregados solo con instrumentación habilitada, sin identificadores', async () => {
+  const anterior = process.env.EVALUA_PERF_INSTRUMENTACION;
+  process.env.EVALUA_PERF_INSTRUMENTACION = '1';
+  const { worker, canal, mensaje } = preparar();
+  const checkQueue = jest.fn().mockResolvedValueOnce({ messageCount: 2 })
+    .mockResolvedValueOnce({ messageCount: 0 });
+  const info = jest.spyOn(console, 'info').mockImplementation(() => undefined);
+  mensaje.properties.headers = { evaluaEncoladoEnMs: Date.now() - 25 };
+  try {
+    await worker.consumir({ ...canal, checkQueue } as unknown as ConfirmChannel, mensaje);
+    await (worker as unknown as { muestrearColas(c: ConfirmChannel): Promise<void> })
+      .muestrearColas({ ...canal, checkQueue } as unknown as ConfirmChannel);
+    const linea = String(info.mock.calls[0][0]);
+    const metrica = JSON.parse(linea);
+    expect(metrica).toMatchObject({ tipo: 'EVALUA_PERF_RESULTADOS', principalListos: 2,
+      fallosListos: 0, procesados: 1 });
+    expect(metrica.esperaColaP95Ms).toBeGreaterThanOrEqual(25);
+    expect(metrica.procesamientoP95Ms).toEqual(expect.any(Number));
+    expect(linea).not.toContain('"examenId"');
+    expect(checkQueue).toHaveBeenCalledWith('examen.finalizado');
+    expect(checkQueue).toHaveBeenCalledWith('examen.finalizado.fallos');
+  } finally {
+    info.mockRestore();
+    if (anterior === undefined) delete process.env.EVALUA_PERF_INSTRUMENTACION;
+    else process.env.EVALUA_PERF_INSTRUMENTACION = anterior;
+  }
+});

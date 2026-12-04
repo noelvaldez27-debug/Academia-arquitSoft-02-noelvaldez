@@ -9,6 +9,7 @@ import {
   RolUsuario,
   AlcanceAdministrador,
   ErrorConflicto,
+  UsuarioParaAutenticacion,
 } from '../dominio';
 
 interface FilaUsuario {
@@ -27,6 +28,20 @@ interface FilaUsuario {
   carrera: string | null;
   condicion: Usuario['condicion'];
   curso_principal_id?: string | null;
+  alcance_administrador: string | null;
+}
+
+interface FilaAutenticacion {
+  id: number;
+  nombre: string;
+  correo: string;
+  rol: string;
+  activo: boolean;
+  version_sesion: number;
+  password_provisional_hasta: Date | null;
+  password_cambio_obligatorio: boolean;
+  sede_id: number | null;
+  carrera: string | null;
   alcance_administrador: string | null;
 }
 
@@ -83,7 +98,7 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
          SELECT id, $12, $13, $14, version_sesion, now() + interval '24 hours', $15 FROM alta
        ), auditoria AS (
          INSERT INTO auditoria_credenciales_usuarios (usuario_id, actor_id, evento)
-         SELECT id, $11, 'ASIGNACION_INICIAL' FROM alta
+         SELECT id, $12, 'ASIGNACION_INICIAL' FROM alta
        ) SELECT * FROM alta` : ''};`,
       [
         usuario.nombre,
@@ -166,6 +181,36 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
     }
 
     return this.mapearFilaAUsuario(res.rows[0]);
+  }
+
+  public async buscarParaAutenticacion(id: string): Promise<UsuarioParaAutenticacion | null> {
+    if (!/^[1-9]\d*$/.test(id)) return null;
+    const idNumerico = Number(id);
+    if (!Number.isSafeInteger(idNumerico)) return null;
+
+    const res = await this.pool.query<FilaAutenticacion>(
+      `SELECT id, nombre, correo, rol, activo, version_sesion, password_provisional_hasta,
+              password_cambio_obligatorio, sede_id, carrera, alcance_administrador
+       FROM usuarios WHERE id = $1;`,
+      [idNumerico],
+    );
+    const fila = res.rows[0];
+    if (!fila) return null;
+
+    return {
+      id: String(fila.id),
+      nombre: fila.nombre,
+      correo: fila.correo,
+      rol: fila.rol as RolUsuario,
+      activo: fila.activo,
+      versionSesion: fila.version_sesion,
+      passwordProvisionalHasta: fila.password_provisional_hasta,
+      passwordCambioObligatorio: fila.password_cambio_obligatorio,
+      sedeId: fila.sede_id === null ? null : String(fila.sede_id),
+      carrera: fila.carrera,
+      alcanceAdministrador: fila.alcance_administrador
+        ? fila.alcance_administrador as AlcanceAdministrador : null,
+    };
   }
 
   public async cambiarPassword(id: string, versionSesion: number, hash: string,

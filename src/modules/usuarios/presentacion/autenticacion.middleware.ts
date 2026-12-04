@@ -53,7 +53,9 @@ export class MiddlewareAutenticacion {
 
     try {
       const payload = await this.servicioToken.verificarToken(token);
-      const usuario = await this.usuarioRepository.buscarPorId(payload.id);
+      const usuario = this.usuarioRepository.buscarParaAutenticacion
+        ? await this.usuarioRepository.buscarParaAutenticacion(payload.id)
+        : await this.usuarioRepository.buscarPorId(payload.id);
 
       if (!usuario || !usuario.activo) {
         res.status(401).json({ error: 'Acceso no autorizado: cuenta inactiva o inexistente.' });

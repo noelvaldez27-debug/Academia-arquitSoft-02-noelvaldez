@@ -1,0 +1,4 @@
+services:
+  backend:
+    environment:
+      UV_THREADPOOL_SIZE: ${UV_THREADPOOL_SIZE:-4}

@@ -10,16 +10,26 @@ function percentiles(muestras) {
   return { n: valores.length, p50: p(0.5), p95: p(0.95), max: p(1) };
 }
 
-function medirCostoBcryptAislado() {
-  const bcrypt = createRequire('/app/package.json')('bcryptjs');
+async function medirCostoBcryptAislado() {
+  const bcrypt = createRequire('/app/package.json')('bcrypt');
   const secretoSintetico = 'credencial-sintetica-exclusiva-del-perfil';
-  const hash = bcrypt.hashSync(secretoSintetico, 10);
-  const crono = performance.now();
-  const cpuInicial = process.cpuUsage();
-  for (let i = 0; i < 10; i++) assert.ok(bcrypt.compareSync(secretoSintetico, hash));
-  const cpu = process.cpuUsage(cpuInicial);
-  return { comparaciones: 10, rondas: 10, paredMs: +(performance.now() - crono).toFixed(2),
-    cpuMs: +((cpu.user + cpu.system) / 1000).toFixed(2) };
+  const hash = await bcrypt.hash(secretoSintetico, 10);
+  async function medir(comparar) {
+    const crono = performance.now();
+    const cpuInicial = process.cpuUsage();
+    await comparar();
+    const cpu = process.cpuUsage(cpuInicial);
+    return { comparaciones: 10, paredMs: +(performance.now() - crono).toFixed(2),
+      cpuMs: +((cpu.user + cpu.system) / 1000).toFixed(2) };
+  }
+  const secuencial = await medir(async () => {
+    for (let i = 0; i < 10; i++) assert.ok(await bcrypt.compare(secretoSintetico, hash));
+  });
+  const paralelo = await medir(async () => {
+    const resultados = await Promise.all(Array.from({ length: 10 }, () => bcrypt.compare(secretoSintetico, hash)));
+    assert.ok(resultados.every(Boolean));
+  });
+  return { algoritmo: 'bcrypt-nativo-async', rondas: 10, secuencial, paralelo };
 }
 
 async function ejecutar(cuentas) {

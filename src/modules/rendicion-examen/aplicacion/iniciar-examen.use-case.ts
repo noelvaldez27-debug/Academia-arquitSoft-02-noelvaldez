@@ -56,9 +56,12 @@ export class IniciarExamenUseCase {
 export async function consultarPropio<T>(
   transaccion: TransaccionExamen, id: string, postulanteId: string,
   proyectar: (examen: Examen, simulacro: SimulacroVisible, examenes: ExamenRepository) => Promise<T>,
+  lecturaSinBloqueo = false,
 ) {
   return transaccion(async ({ examenes, consultarSimulacro }) => {
-    const examen = await examenes.buscar(id);
+    const examen = lecturaSinBloqueo && examenes.buscarParaLectura
+      ? await examenes.buscarParaLectura(id)
+      : await examenes.buscar(id);
     if (!examen) throw new ErrorRendicion('no-encontrado', 'Examen no encontrado.');
     examen.verificarPropietario(postulanteId);
     return proyectar(examen, await consultarSimulacro(examen.simulacroId), examenes);

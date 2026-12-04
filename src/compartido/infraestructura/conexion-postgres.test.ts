@@ -2,6 +2,7 @@ import { Pool } from 'pg';
 import {
   crearPoolPostgres,
   cerrarPoolPostgres,
+  obtenerMaximoPoolDesdeEnv,
   obtenerConfiguracionPostgresDesdeEnv,
 } from './conexion-postgres';
 
@@ -151,6 +152,19 @@ describe('Conexión PostgreSQL', () => {
         password: 'pass_env',
       });
       expect(pool).toBeDefined();
+    });
+  });
+
+  describe('obtenerMaximoPoolDesdeEnv', () => {
+    it('usa el límite configurado y conserva el valor predeterminado', () => {
+      expect(obtenerMaximoPoolDesdeEnv('POOL_SINTETICO')).toBe(10);
+      process.env.POOL_SINTETICO = '4';
+      expect(obtenerMaximoPoolDesdeEnv('POOL_SINTETICO')).toBe(4);
+    });
+
+    it.each(['0', '51', '1.5', 'invalido'])('rechaza el tamaño no admitido %s', valor => {
+      process.env.POOL_SINTETICO = valor;
+      expect(() => obtenerMaximoPoolDesdeEnv('POOL_SINTETICO')).toThrow('entre 1 y 50');
     });
   });
 

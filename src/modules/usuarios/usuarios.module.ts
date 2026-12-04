@@ -16,7 +16,7 @@ import { Pool } from 'pg';
 import { PostgresUsuarioRepository } from './infraestructura/postgres-usuario-repository';
 import { PostgresDocenteRepository } from './infraestructura/postgres-docente-repository';
 import { PostgresSedeRepository } from './infraestructura/postgres-sede-repository';
-import { BcryptjsHashAdapter } from './infraestructura/bcryptjs-hash.adapter';
+import { BcryptHashAdapter } from './infraestructura/bcrypt-hash.adapter';
 import { JsonWebTokenAdapter } from './infraestructura/jsonwebtoken-token.adapter';
 import { GeneradorCredenciales } from './aplicacion/generar-credenciales';
 import { RegistrarEstudianteUseCase } from './aplicacion/registrar-estudiante.use-case';
@@ -101,7 +101,7 @@ export class UsuariosModule {
     const usuarioRepo = new PostgresUsuarioRepository(config.pool);
     const docenteRepo = new PostgresDocenteRepository(config.pool);
     const sedeRepo = new PostgresSedeRepository(config.pool, config.cacheConsultas);
-    const hashAdapter = new BcryptjsHashAdapter();
+    const hashAdapter = new BcryptHashAdapter();
     const tokenAdapter = new JsonWebTokenAdapter({
       secret: config.jwtSecret,
       duracion: config.jwtDuracion,

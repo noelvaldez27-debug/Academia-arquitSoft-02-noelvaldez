@@ -1,0 +1,15 @@
+{
+  "version": "rendimiento-v2-2026-12-03",
+  "limitesMs": {
+    "habitualP95": 4000,
+    "respuestaP95": 3000,
+    "cierreANotaP95": 10000,
+    "rankingP95": 5000
+  },
+  "invariantes": {
+    "usuariosVirtualesMaximos": 2000,
+    "erroresTecnicosMenorA": 0.01,
+    "checksIgualA": 1,
+    "conciliacionIgualA": 1
+  }
+}

@@ -88,6 +88,13 @@ export class PostgresExamenRepository implements ExamenRepository {
     return cargar(rows[0]);
   }
 
+  async buscarParaLectura(id: string): Promise<Examen | null> {
+    const { rows } = await this.bd.query<FilaExamen>(
+      `SELECT ${columnas} FROM examenes_rendicion WHERE id = $1`, [id],
+    );
+    return cargar(rows[0]);
+  }
+
   async buscarIntento(postulanteId: string, simulacroId: string): Promise<Examen | null> {
     const { rows } = await this.bd.query<FilaExamen>(
       `SELECT ${columnas} FROM examenes_rendicion WHERE postulante_id = $1 AND simulacro_id = $2 FOR UPDATE`,

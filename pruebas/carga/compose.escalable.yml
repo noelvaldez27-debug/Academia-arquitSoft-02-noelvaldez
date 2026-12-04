@@ -1,0 +1,76 @@
+services:
+  backend:
+    environment:
+      DB_POOL_MAX_API: ${PERF_DB_POOL_MAX_SCHEDULER:-10}
+
+  worker-resultados:
+    environment:
+      DB_POOL_MAX_WORKER: ${PERF_DB_POOL_MAX_WORKER:-10}
+
+  worker-separatas:
+    environment:
+      DB_POOL_MAX_WORKER: ${PERF_DB_POOL_MAX_SEPARATAS:-10}
+
+  api-perf:
+    extends:
+      file: docker-compose.yml
+      service: backend
+    restart: unless-stopped
+    cpus: ${PERF_API_CPUS:-8.0}
+    mem_limit: ${PERF_API_MEMORY:-3g}
+    ports: !reset []
+    environment:
+      EVALUA_TRABAJOS_PROGRAMADOS: "0"
+      UV_THREADPOOL_SIZE: ${PERF_UV_THREADPOOL_SIZE:?Define PERF_UV_THREADPOOL_SIZE}
+      DB_POOL_MAX_API: ${PERF_DB_POOL_MAX_API:?Define PERF_DB_POOL_MAX_API}
+      DB_POOL_MAX_WORKER: ${PERF_DB_POOL_MAX_WORKER:?Define PERF_DB_POOL_MAX_WORKER}
+      NODE_OPTIONS: --require=/perfil/perfil-local.cjs
+      EVALUA_PERF_INSTRUMENTACION: ${EVALUA_PERF_INSTRUMENTACION:-0}
+    volumes:
+      - ./pruebas/carga:/perfil:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      migraciones:
+        condition: service_completed_successfully
+
+  worker-resultados-perf:
+    extends:
+      file: docker-compose.yml
+      service: worker-resultados
+    restart: unless-stopped
+    cpus: ${PERF_RESULTADOS_CPUS:-8.0}
+    mem_limit: ${PERF_RESULTADOS_MEMORY:-2g}
+    ports: !reset []
+    environment:
+      DB_POOL_MAX_WORKER: ${PERF_DB_POOL_MAX_WORKER:?Define PERF_DB_POOL_MAX_WORKER}
+      NODE_OPTIONS: --require=/perfil/perfil-local.cjs
+      EVALUA_PERF_INSTRUMENTACION: ${EVALUA_PERF_INSTRUMENTACION:-0}
+    volumes:
+      - ./pruebas/carga:/perfil:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      migraciones:
+        condition: service_completed_successfully
+
+  balanceador:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    cpus: ${PERF_PROXY_CPUS:-1.0}
+    mem_limit: ${PERF_PROXY_MEMORY:-512m}
+    volumes:
+      - ./pruebas/carga/nginx-escalable.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - api-perf
+    ports: !reset []
+
+networks:
+  default:
+    internal: true

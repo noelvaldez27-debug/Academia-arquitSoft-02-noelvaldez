@@ -76,7 +76,7 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
     await repo.guardar(estudiante, { administradorId: '8', referencia: 'referencia-sintetica',
       passwordHash: 'hash-sintetico', tipoPassword: 'ALEATORIA', requiereCambio: false });
     expect(mockQuery.mock.calls[0][0]).toContain('INSERT INTO auditoria_credenciales_usuarios');
-    expect(mockQuery.mock.calls[0][0]).toContain("SELECT id, $11, 'ASIGNACION_INICIAL' FROM alta");
+    expect(mockQuery.mock.calls[0][0]).toContain("SELECT id, $12, 'ASIGNACION_INICIAL' FROM alta");
     expect(mockQuery.mock.calls[0][1]).not.toContain('contraseña-en-claro-sintética');
   });
 
@@ -218,6 +218,29 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
 
     const usuarioInvalido = await repo.buscarPorId('invalido');
     expect(usuarioInvalido).toBeNull();
+  });
+
+  it('usa una proyección mínima para autorizar sesiones sin leer DNI ni hash', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [{
+      id: 7, nombre: 'Docente Sintético', correo: 'docente@example.test', rol: 'DOCENTE', activo: true,
+      version_sesion: 3, password_provisional_hasta: null, password_cambio_obligatorio: false,
+      sede_id: null, carrera: null, alcance_administrador: null,
+    }] });
+    const repo = new PostgresUsuarioRepository(mockPool as Pool);
+
+    await expect(repo.buscarParaAutenticacion('7')).resolves.toEqual({
+      id: '7', nombre: 'Docente Sintético', correo: 'docente@example.test', rol: RolUsuario.Docente,
+      activo: true, versionSesion: 3, passwordProvisionalHasta: null,
+      passwordCambioObligatorio: false, sedeId: null, carrera: null, alcanceAdministrador: null,
+    });
+    const sql = String(mockQuery.mock.calls[0][0]);
+    expect(sql).toContain('version_sesion');
+    expect(sql).toContain('password_cambio_obligatorio');
+    expect(sql).not.toMatch(/\bdni\b|password_hash|condicion|curso_principal_id/i);
+    expect(mockQuery.mock.calls[0][1]).toEqual([7]);
+
+    await expect(repo.buscarParaAutenticacion('7x')).resolves.toBeNull();
+    expect(mockQuery).toHaveBeenCalledTimes(1);
   });
 
   it('debe buscar usuario por DNI', async () => {

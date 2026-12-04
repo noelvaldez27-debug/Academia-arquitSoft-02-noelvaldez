@@ -26,6 +26,7 @@ const informes = await Promise.all(directorios.map(async directorio => {
   }
   return {
     nombre, vus: resumen.metrics?.vus_max?.values?.max ?? 0,
+    versionCriterios: resumen.criteriaVersion ?? 'Histórica · versión de criterio no registrada',
     checks: resumen.metrics?.checks?.values?.rate,
     tecnicos: resumen.metrics?.errores_tecnicos?.values?.rate,
     rutas, cpu: [...cpu].map(([servicio, valor]) => ({ servicio, valor })),
@@ -49,6 +50,7 @@ function escapar(valor) {
 }
 
 const tarjetas = informes.map(informe => `<article><h2>${escapar(informe.nombre)} · ${informe.vus} VU</h2>
+  <p>Criterios: ${escapar(informe.versionCriterios)}</p>
   <p>Checks: ${Number.isFinite(informe.checks) ? (informe.checks * 100).toFixed(1) + '%' : 'sin dato'} · Errores técnicos: ${Number.isFinite(informe.tecnicos) ? (informe.tecnicos * 100).toFixed(2) + '%' : 'sin dato'}</p>
   <h3>Latencia p95 por flujo (ms)</h3>${barras(informe.rutas, x => x.p95, x => x.toFixed(1) + ' ms', '#1d4ed8')}
   <h3>CPU máxima observada por contenedor</h3>${barras(informe.cpu.map(x => ({ ...x, nombre: x.servicio })), x => x.valor, x => x.toFixed(1) + '%', '#166534')}

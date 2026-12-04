@@ -11,6 +11,7 @@ export interface ExamenFinalizado {
 
 export interface ExamenRepository {
   buscar(id: string): Promise<Examen | null>;
+  buscarParaLectura?(id: string): Promise<Examen | null>;
   buscarIntento(postulanteId: string, simulacroId: string): Promise<Examen | null>;
   insertar(examen: Examen): Promise<Examen>;
   consolidar(examen: Examen, respuestas: Respuesta[]): Promise<void>;

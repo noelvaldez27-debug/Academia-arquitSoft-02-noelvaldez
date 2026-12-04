@@ -1,8 +1,12 @@
 const { monitorEventLoopDelay, performance } = require('node:perf_hooks');
 const { createRequire } = require('node:module');
 const desdeApp = createRequire('/app/package.json');
+const instrumentar = process.env.EVALUA_PERF_INSTRUMENTACION === '1';
+if (instrumentar) {
 const muestras = new Map();
 let poolPico;
+let cpuAnterior = process.cpuUsage();
+let tiempoCpuAnterior = performance.now();
 const demora = monitorEventLoopDelay({ resolution: 20 });
 demora.enable();
 function guardar(nombre, inicio, fallo) {
@@ -14,7 +18,7 @@ function medir(objeto, metodo, clasificar) {
   const original = objeto[metodo];
   objeto[metodo] = function (...args) {
     const nombre = clasificar(args);
-    if (nombre === 'pg_pool') {
+    if (nombre === 'pg_pool_adquisicion') {
       const { totalCount, idleCount, waitingCount } = this;
       poolPico ??= { total: 0, ocupadas: 0, enEspera: 0 };
       poolPico.total = Math.max(poolPico.total, totalCount);
@@ -39,13 +43,39 @@ function medir(objeto, metodo, clasificar) {
   };
 }
 const { Pool, Client } = desdeApp('pg');
-medir(Pool.prototype, 'connect', () => 'pg_pool');
+medir(Pool.prototype, 'connect', () => 'pg_pool_adquisicion');
 medir(Client.prototype, 'query', args => {
   const sql = typeof args[0] === 'string' ? args[0] : args[0]?.text || '';
   const tabla = /\b(?:FROM|INTO|UPDATE)\s+([a-z_]+)/i.exec(sql)?.[1] ?? 'otra';
-  return 'pg_' + tabla;
+  return 'pg_consulta_' + tabla;
 });
-medir(desdeApp('bcryptjs'), 'compare', () => 'bcrypt');
+const queryMedida = Client.prototype.query;
+const inicioTransaccion = new WeakMap();
+Client.prototype.query = function (...args) {
+  const sql = typeof args[0] === 'string' ? args[0] : args[0]?.text || '';
+  const accion = /^\s*(BEGIN|START\s+TRANSACTION|COMMIT|ROLLBACK)\b/i.exec(sql)?.[1]?.toUpperCase();
+  const inicio = performance.now();
+  const resultado = queryMedida.apply(this, args);
+  if (!resultado || typeof resultado.then !== 'function' || !accion) return resultado;
+  if (accion === 'BEGIN' || accion === 'START TRANSACTION') {
+    return resultado.then(valor => { inicioTransaccion.set(this, inicio); return valor; });
+  }
+  const abierta = inicioTransaccion.get(this);
+  return resultado.then(valor => {
+    if (abierta !== undefined) {
+      guardar('pg_transaccion', abierta, false);
+      inicioTransaccion.delete(this);
+    }
+    return valor;
+  }, error => {
+    if (abierta !== undefined) {
+      guardar('pg_transaccion', abierta, true);
+      inicioTransaccion.delete(this);
+    }
+    throw error;
+  });
+};
+medir(desdeApp('bcrypt'), 'compare', () => 'bcrypt');
 const { JsonWebTokenAdapter } = desdeApp('/app/dist/modules/usuarios/infraestructura/jsonwebtoken-token.adapter');
 const { PostgresUsuarioRepository } = desdeApp('/app/dist/modules/usuarios/infraestructura/postgres-usuario-repository');
 medir(JsonWebTokenAdapter.prototype, 'generarToken', () => 'jwt_generar');
@@ -55,6 +85,15 @@ medir(PostgresUsuarioRepository.prototype, 'buscarPorId', () => 'usuario_por_id'
 medir(desdeApp('amqplib'), 'connect', () => 'rabbit_conexion');
 const Redis = desdeApp('ioredis').Redis;
 medir(Redis.prototype, 'sendCommand', () => 'redis');
+const cpuPorNucleo = () => {
+  const ahora = performance.now();
+  const cpu = process.cpuUsage(cpuAnterior);
+  const nucleoMs = (cpu.user + cpu.system) / 1000;
+  const cpuPct = 100 * nucleoMs / Math.max(1, ahora - tiempoCpuAnterior);
+  cpuAnterior = process.cpuUsage();
+  tiempoCpuAnterior = ahora;
+  return +cpuPct.toFixed(1);
+};
 setInterval(() => {
   if (!muestras.size) { demora.reset(); return; }
   const datos = {};
@@ -65,8 +104,10 @@ setInterval(() => {
   }
   console.log('PERFIL_K6 ' + JSON.stringify({ instante: new Date().toISOString(),
     eventLoopP95: +(demora.percentile(95)/1e6).toFixed(2), eventLoopMax: +(demora.max/1e6).toFixed(2),
-    rssMiB: +(process.memoryUsage.rss()/1048576).toFixed(2), poolPico, datos }));
+    cpuProcesoPct: cpuPorNucleo(), rssMiB: +(process.memoryUsage.rss()/1048576).toFixed(2),
+    heapUsadoMiB: +(process.memoryUsage().heapUsed/1048576).toFixed(2), poolPico, datos }));
   demora.reset();
   muestras.clear();
   poolPico = undefined;
 }, 1000).unref();
+}

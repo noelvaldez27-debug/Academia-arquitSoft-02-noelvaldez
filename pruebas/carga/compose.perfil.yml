@@ -2,10 +2,12 @@ services:
   backend:
     environment:
       NODE_OPTIONS: --require=/perfil/perfil-local.cjs
+      EVALUA_PERF_INSTRUMENTACION: ${EVALUA_PERF_INSTRUMENTACION:-0}
     volumes:
       - ./pruebas/carga:/perfil:ro
   worker-resultados:
     environment:
       NODE_OPTIONS: --require=/perfil/perfil-local.cjs
+      EVALUA_PERF_INSTRUMENTACION: ${EVALUA_PERF_INSTRUMENTACION:-0}
     volumes:
       - ./pruebas/carga:/perfil:ro

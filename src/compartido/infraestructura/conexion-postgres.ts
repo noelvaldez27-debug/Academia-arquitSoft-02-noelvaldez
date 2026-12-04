@@ -34,6 +34,14 @@ export function crearPoolPostgres(configuracion?: PoolConfig): Pool {
   return new Pool(config);
 }
 
+export function obtenerMaximoPoolDesdeEnv(nombre: string, predeterminado = 10): number {
+  const maximo = Number(process.env[nombre] ?? predeterminado);
+  if (!Number.isInteger(maximo) || maximo < 1 || maximo > 50) {
+    throw new Error(`${nombre} debe ser un entero entre 1 y 50.`);
+  }
+  return maximo;
+}
+
 export async function cerrarPoolPostgres(pool: Pool): Promise<void> {
   await pool.end();
 }

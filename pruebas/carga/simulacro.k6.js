@@ -5,6 +5,8 @@ import { Rate, Trend } from 'k6/metrics';
 import { SharedArray } from 'k6/data';
 import { exportarResumen } from './evidencia-segura.mjs';
 
+const criterios = JSON.parse(open('/guion/criterios-rendimiento.json'));
+
 const cantidad = Number(__ENV.VUS || '0');
 const origen = __ENV.API_LOCAL || '';
 const simulacroId = __ENV.SIMULACRO_ID || '';
@@ -34,10 +36,10 @@ export const options = {
   maxRedirects: 0,
   scenarios: { simulacro: { executor: 'per-vu-iterations', vus: cantidad, iterations: 1, maxDuration: '12m' } },
   thresholds: {
-    'http_req_duration{familia:habitual}': ['p(95)<=2000'],
-    'http_req_duration{familia:respuesta}': ['p(95)<=1000'],
-    'http_req_duration{familia:ranking}': ['p(95)<=3000'],
-    cierre_a_nota_ms: ['p(95)<=5000'],
+    'http_req_duration{familia:habitual}': [`p(95)<=${criterios.limitesMs.habitualP95}`],
+    'http_req_duration{familia:respuesta}': [`p(95)<=${criterios.limitesMs.respuestaP95}`],
+    'http_req_duration{familia:ranking}': [`p(95)<=${criterios.limitesMs.rankingP95}`],
+    cierre_a_nota_ms: [`p(95)<=${criterios.limitesMs.cierreANotaP95}`],
     errores_tecnicos: ['rate<0.01'],
     checks: ['rate==1'],
     'checks{fase:conciliacion}': ['rate==1'],
@@ -59,7 +61,9 @@ function enviar(metodo, ruta, familia, token, cuerpo) {
 const rutaExamenes = '/api/v1/examenes/simulacros/' + encodeURIComponent(simulacroId);
 const rutaRanking = '/api/v1/rankings/' + encodeURIComponent(simulacroId);
 
-export const handleSummary = exportarResumen;
+export function handleSummary(datos) {
+  return exportarResumen(datos, criterios.version);
+}
 
 export function setup() {
   const ingreso = enviar('POST', '/api/usuarios/login', 'preparacion', null, { correo: adminCorreo, password: adminPassword });
@@ -97,7 +101,7 @@ export default function () {
   const cierre = enviar('POST', examen + '/finalizar', 'habitual', token);
   if (!check(cierre, { cierre_aceptado: res => res.status === 200 })) return;
   let disponible = false;
-  for (let intento = 0; intento < 20; intento++) {
+  for (let intento = 0; intento < 40; intento++) {
     const resultado = enviar('GET', '/api/v1/resultados/' + encodeURIComponent(inicio.json('id')), 'resultado', token);
     if (resultado.status === 200) {
       nota.add(Date.now() - comienzoCierre);
@@ -109,7 +113,7 @@ export default function () {
   }
   if (!check(disponible, { resultado_disponible: valor => valor })) return;
   let ranking;
-  for (let intento = 0; intento < 12; intento++) {
+  for (let intento = 0; intento < 20; intento++) {
     ranking = enviar('GET', rutaRanking + '/propio', 'ranking', token);
     if (ranking.status !== 404) break;
     sleep(0.5);

@@ -10,6 +10,7 @@ import { ServicioIASimulado } from './compartido/infraestructura/servicio-ia-sim
 import { obtenerConfiguracionPostgresDesdeEnv } from './compartido/infraestructura/conexion-postgres';
 
 import { crearCacheConsultas } from './compartido/infraestructura/redis-cache-consultas';
+import { trabajosProgramadosHabilitados } from './compartido/infraestructura/trabajos-programados';
 
 const cacheConsultas = crearCacheConsultas();
 const maxConexiones = Number(process.env.DB_POOL_MAX_API ?? '10');
@@ -39,10 +40,12 @@ const rendicion = new RendicionModule(pool, redis, bancoPreguntas, usuariosModul
   { requierePadron: crearConsultaRequierePadron, ciclos: crearConsultasCicloParaRendicion });
 const resultados = new ResultadosModule(pool, rendicion.examenesFinalizados, usuariosModule.middlewareAutenticacion,
   crearConsultaNombresCursos(pool, cacheConsultas));
-rendicion.iniciarTrabajos(resultados.consultas.contarCalificados);
 const rankings = new RankingReportesModule(pool, rendicion.consultasReportes, resultados.consultas,
   usuariosModule.middlewareAutenticacion, usuariosModule.servicioConsultaUsuarios);
-rankings.iniciarTrabajos();
+if (trabajosProgramadosHabilitados()) {
+  rendicion.iniciarTrabajos(resultados.consultas.contarCalificados);
+  rankings.iniciarTrabajos();
+}
 
 function configurarIaAnalitica() {
   if (process.env.ANALITICA_IA === 'simulada') return new ServicioIASimulado();

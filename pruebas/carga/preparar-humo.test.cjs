@@ -1,10 +1,12 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const { join } = require('node:path');
 process.env.MODO_PRUEBA_PREPARADOR = 'si';
 process.env.VUS = '1';
 process.env.SEDE_ID = '1';
 process.env.SIMULACRO_ID = 'simulacro-ficticio';
-const { crearCicloSintetico, credencialesAdminSintetico, validarSimulacro } = require('./preparar-humo.cjs');
+const { crearCicloSintetico, credencialesAdminSintetico, validarSimulacro, escalonesCampana } = require('./preparar-humo.cjs');
 delete process.env.MODO_PRUEBA_PREPARADOR;
 delete process.env.VUS;
 delete process.env.SEDE_ID;
@@ -15,6 +17,17 @@ test('el ciclo sintético usa fecha actual y una vigencia de 365 días', () => {
   assert.deepEqual(crearCicloSintetico('identificador-ficticio', ahora), {
     nombre: 'Ciclo k6 sintético identificador-ficticio', iniciaEl: '2026-12-01', terminaEl: '2027-12-01',
   });
+});
+
+test('la lista de pasos coincide con los escalones aprobados de la campaña', () => {
+  assert.deepEqual(escalonesCampana, [50, 100, 200, 250, 300, 350, 400, 450, 500, 600, 650, 700, 750, 800, 1000, 1300, 1500, 1600, 2000]);
+});
+
+test('el archivo de criterios fija la versión y límites aprobados sin alterar invariantes', () => {
+  const criterios = JSON.parse(readFileSync(join(__dirname, 'criterios-rendimiento.json'), 'utf8'));
+  assert.equal(criterios.version, 'rendimiento-v2-2026-12-03');
+  assert.deepEqual(criterios.limitesMs, { habitualP95: 4000, respuestaP95: 3000, cierreANotaP95: 10000, rankingP95: 5000 });
+  assert.deepEqual(criterios.invariantes, { usuariosVirtualesMaximos: 2000, erroresTecnicosMenorA: 0.01, checksIgualA: 1, conciliacionIgualA: 1 });
 });
 
 test('el preparador usa las credenciales sintéticas del motor k6 y rechaza las no ficticias', () => {

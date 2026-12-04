@@ -14,7 +14,7 @@ export class ConsultarExamenUseCase {
 
   ejecutar(id: string, postulanteId: string) {
     return consultarPropio(this.transaccion, id, postulanteId, (examen, simulacro, examenes) =>
-      this.proyectar(examen, simulacro, examenes));
+      this.proyectar(examen, simulacro, examenes), true);
   }
 
   private async proyectar(examen: Examen, simulacro: SimulacroVisible, examenes: ExamenRepository) {

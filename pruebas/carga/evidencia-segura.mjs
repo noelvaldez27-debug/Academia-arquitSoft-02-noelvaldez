@@ -12,8 +12,11 @@ export function contieneCredenciales(texto) {
   return firmas.some(firma => firma.test(normalizado));
 }
 
-export function exportarResumen({ metrics, root_group, state, options }) {
-  const resumen = JSON.stringify({ metrics, root_group, state, options }, null, 2);
+export function exportarResumen({ metrics, root_group, state, options }, criteriaVersion) {
+  if (typeof criteriaVersion !== 'string' || !/^rendimiento-v\d+-\d{4}-\d{2}-\d{2}$/.test(criteriaVersion)) {
+    throw new Error('La evidencia requiere una versión válida de criterios de rendimiento.');
+  }
+  const resumen = JSON.stringify({ criteriaVersion, metrics, root_group, state, options }, null, 2);
   if (contieneCredenciales(resumen)) {
     throw new Error('El resumen contiene un posible dato de autenticación.');
   }

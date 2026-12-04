@@ -1,6 +1,6 @@
 import { crearPoolPostgres, cerrarPoolPostgres } from '../compartido/infraestructura/conexion-postgres';
 import { PostgresUsuarioRepository } from '../modules/usuarios/infraestructura/postgres-usuario-repository';
-import { BcryptjsHashAdapter } from '../modules/usuarios/infraestructura/bcryptjs-hash.adapter';
+import { BcryptHashAdapter } from '../modules/usuarios/infraestructura/bcrypt-hash.adapter';
 import { SembradorAdministradorGeneral } from '../modules/usuarios/aplicacion/sembrar-administrador-general';
 
 /**
@@ -10,7 +10,7 @@ import { SembradorAdministradorGeneral } from '../modules/usuarios/aplicacion/se
 export async function ejecutarSembradoAdmin(): Promise<void> {
   const pool = crearPoolPostgres();
   const usuarioRepo = new PostgresUsuarioRepository(pool);
-  const hashAdapter = new BcryptjsHashAdapter();
+  const hashAdapter = new BcryptHashAdapter();
   const sembrador = new SembradorAdministradorGeneral(usuarioRepo, hashAdapter);
 
   try {

@@ -58,3 +58,19 @@ it('CA-RE05 comparte conexión, canal y confirmación para publicar varios cierr
   expect(canal.sendToQueue).toHaveBeenCalledTimes(2);
   expect(canal.waitForConfirms).toHaveBeenCalledTimes(1);
 });
+
+it('añade únicamente una marca temporal de observabilidad cuando el perfil aislado está habilitado', async () => {
+  const anterior = process.env.EVALUA_PERF_INSTRUMENTACION;
+  process.env.EVALUA_PERF_INSTRUMENTACION = '1';
+  const canal = { on: jest.fn(), assertQueue: jest.fn(), sendToQueue: jest.fn(), waitForConfirms: jest.fn() };
+  const conexion = { on: jest.fn(), close: jest.fn().mockResolvedValue(undefined), createConfirmChannel: async () => canal };
+  try {
+    await new RabbitmqExamenAdapter(async () => conexion as unknown as ChannelModel).publicar('id-sintetico');
+    const opciones = canal.sendToQueue.mock.calls[0][2];
+    expect(opciones.headers.evaluaEncoladoEnMs).toEqual(expect.any(Number));
+    expect(JSON.stringify(opciones.headers)).not.toContain('id-sintetico');
+  } finally {
+    if (anterior === undefined) delete process.env.EVALUA_PERF_INSTRUMENTACION;
+    else process.env.EVALUA_PERF_INSTRUMENTACION = anterior;
+  }
+});

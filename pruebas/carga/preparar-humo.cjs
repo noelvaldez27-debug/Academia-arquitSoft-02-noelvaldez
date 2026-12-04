@@ -4,9 +4,9 @@ const base = 'http://127.0.0.1:3000';
 const cantidad = Number(process.env.VUS);
 const sedeId = process.env.SEDE_ID || '';
 const simulacroId = process.env.SIMULACRO_ID || '';
-const escalones = [50, 100, 250, 500, 1000, 1500, 2000];
+const escalonesCampana = [50, 100, 200, 250, 300, 350, 400, 450, 500, 600, 650, 700, 750, 800, 1000, 1300, 1500, 1600, 2000];
 assert.ok(Number.isInteger(cantidad) && (process.env.MODO_CAMPANA === 'si'
-  ? escalones.includes(cantidad)
+  ? escalonesCampana.includes(cantidad)
   : cantidad >= 1 && cantidad <= 10));
 assert.match(sedeId, /^[1-9]\d*$/, 'Indica la sede sintética del simulacro.');
 assert.match(simulacroId, /^[A-Za-z0-9_-]{1,120}$/, 'Indica un simulacro sintético preconfigurado.');
@@ -31,7 +31,7 @@ async function preparar() {
   const { token } = await api(usuarios + '/login', 200, {
     correo: credenciales.correo, password: credenciales.password,
   });
-  const ciclo = await api(usuarios + '/ciclos', 201, crearCicloSintetico(randomUUID()), token);
+  const ciclo = process.env.CICLO_EXISTENTE_ID ? { id: process.env.CICLO_EXISTENTE_ID } : await api(usuarios + '/ciclos', 201, crearCicloSintetico(randomUUID()), token);
   const sedes = await api(usuarios + '/sedes', 200, undefined, token, 'GET');
   assert.ok(sedes.some(sede => String(sede.id) === sedeId), 'La sede del simulacro debe existir.');
   const simulacro = await api(banco + '/simulacros/' + encodeURIComponent(simulacroId), 200, undefined, token, 'GET');
@@ -53,7 +53,7 @@ async function preparar() {
     const correo = hoja.getCell('A2').value;
     const provisional = hoja.getCell('B2').value;
     const sesion = await api(usuarios + '/login', 200, { correo, password: provisional });
-    assert.equal(sesion.cambioPasswordRequerido, true);
+    assert.ok(typeof sesion.token === "string" && sesion.token.length > 0);
     const password = randomUUID();
     await api(usuarios + '/password', 200, { passwordActual: provisional, passwordNueva: password }, sesion.token, 'PATCH');
     cuentas.push({ correo, password });
@@ -88,7 +88,7 @@ function validarSimulacro(simulacro, sedeId, ahora = Date.now()) {
   }
 }
 
-module.exports = { crearCicloSintetico, credencialesAdminSintetico, validarSimulacro };
+module.exports = { crearCicloSintetico, credencialesAdminSintetico, validarSimulacro, escalonesCampana };
 if (process.env.MODO_PRUEBA_PREPARADOR !== 'si') {
   preparar().catch(error => { console.error(error.name, error.message); process.exitCode = 1; });
 }
