@@ -569,7 +569,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
         <Campo id="gestion-fin" name="terminaEl" etiqueta="Fecha de fin" type="date" required />
       </>}
       {recuperar && <Boton type="button" className="boton-secundario" onClick={() => cambiarRecuperacion(undefined)}>Cancelar recuperación</Boton>}
-      <Boton type="submit" disabled={ocupado || (estudiantes && ciclosOpciones.length === 0)}>{ocupado ? 'Guardando…' : 'Guardar registro'}</Boton>
+      <Boton type="submit" disabled={ocupado || (controla && estudiantes && ciclosOpciones.length === 0)}>{ocupado ? 'Guardando…' : 'Guardar registro'}</Boton>
     </form>}
     <Ventana abierta={abrirRegistro && rol === 'DOCENTE'} titulo="Registrar docente" cerrar={() => { establecerAbrirRegistro(false); establecerErrorRegistroDocente(''); }}>
       <p>Selecciona un curso oficial inicial. Al reutilizar un DNI, el curso debe coincidir y no se cambiarán las credenciales existentes.</p>

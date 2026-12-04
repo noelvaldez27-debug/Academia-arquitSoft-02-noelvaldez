@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { usarSesion } from '../../app/sesion';
 import { GestionUsuarios } from './gestion';
@@ -472,4 +472,41 @@ it('aplica ciclo y sede recibidos al abrir Usuarios como administrador general',
     const ruta = new URL(rutaAnterior);
     window.history.replaceState({}, '', ruta.pathname + ruta.search);
   }
+});
+
+it('permite al administrador general registrar un ciclo aunque no existan ciclos abiertos', async () => {
+  const usuario = userEvent.setup();
+  jest.mocked(usarSesion).mockReturnValue({
+    solicitar, sesion: { id: '9', sedeId: null, perfil: 'general', nombre: 'Administración general sintética', token: 'token', cambioInicial: false, vence: Date.now() + 60_000 },
+    vencida: false, aviso: '', salir: jest.fn(), completarCambio: jest.fn(), ingresar: jest.fn(), configurarSalida: jest.fn(),
+  });
+  solicitar.mockImplementation(async (ruta: string, opciones?: { method?: string; datos?: unknown }) => {
+    if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Sede sintética' }];
+    if (ruta === '/api/usuarios/ciclos' && opciones?.method === 'POST') return { id: 'ciclo-nuevo-sintetico' };
+    if (ruta === '/api/usuarios/ciclos') return [];
+    return undefined;
+  });
+
+  render(<GestionUsuarios seccion="ciclos" />);
+  const fechaInicio = await screen.findByLabelText('Fecha de inicio');
+  const formulario = fechaInicio.closest('form');
+  expect(formulario).not.toBeNull();
+  const dentroDelFormulario = within(formulario as HTMLFormElement);
+  const nombre = dentroDelFormulario.getByRole('textbox');
+  const fechaFin = dentroDelFormulario.getByLabelText('Fecha de fin');
+  await usuario.type(nombre, 'Ciclo Intensivo 2026-II');
+  fireEvent.change(fechaInicio, { target: { value: '2026-12-07' } });
+  fireEvent.change(fechaFin, { target: { value: '2026-12-31' } });
+
+  const guardar = dentroDelFormulario.getByRole('button', { name: 'Guardar registro' });
+  expect(guardar).toBeEnabled();
+  expect(fechaInicio).toHaveValue('2026-12-07');
+  expect(fechaFin).toHaveValue('2026-12-31');
+  await usuario.click(guardar);
+
+  await waitFor(() => expect(solicitar).toHaveBeenCalledWith('/api/usuarios/ciclos', expect.objectContaining({
+    method: 'POST',
+    datos: { nombre: 'Ciclo Intensivo 2026-II', iniciaEl: '2026-12-07', terminaEl: '2026-12-31' },
+  })));
+  expect(await screen.findByText('Registro guardado.')).toBeVisible();
 });
