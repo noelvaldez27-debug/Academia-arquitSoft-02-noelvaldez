@@ -209,3 +209,7 @@ En las tablas agrupadas por curso, tema o pregunta se muestra el nombre oficial 
 
 
 El sistema de diseño versionado y su aplicación gradual se definen en [sistema-diseno.md](../../docs/frontend/sistema-diseno.md). Se conservan los tokens y componentes vigentes; la accesibilidad WCAG 2.2 AA es objetivo a verificar, no una declaración de conformidad.
+
+### Adenda de integración Sprint 3 · frontend Docker/Nginx
+
+La imagen Nginx toma `API_BACKEND_URL` en el arranque y mantiene el proxy de `/api/` sin reescritura de ruta, además del fallback SPA y encabezados existentes. El resolver se obtiene de `/etc/resolv.conf` del runtime (con `NGINX_RESOLVER` opcional); HTTPS de upstream activa SNI, nombre esperado, validación del certificado y CA del sistema. El contenedor escucha en `PORT` (80 en Compose local; Render aporta 10000 por defecto). La variable local apunta a `http://backend:3000`; para Render se configura el origen HTTPS del backend. Esta adenda documenta configuración, no despliegue ni prueba contra el servicio público.

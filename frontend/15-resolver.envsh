@@ -1,0 +1,21 @@
+#!/bin/sh
+
+# Nginx with proxy_pass variables needs an explicit resolver. Read the service's
+# configured DNS servers instead of hard-coding Docker's 127.0.0.11 in cloud.
+if [ -z "${NGINX_RESOLVER:-}" ]; then
+    NGINX_RESOLVER="$(awk '
+        $1 == "nameserver" {
+            address = $2
+            if (address ~ /:/ && address !~ /^\[/) address = "[" address "]"
+            printf "%s%s", separator, address
+            separator = " "
+        }
+        END { print "" }
+    ' /etc/resolv.conf)"
+    export NGINX_RESOLVER
+fi
+
+if [ -z "${NGINX_RESOLVER:-}" ]; then
+    echo >&2 "No se encontró un servidor DNS para configurar el proxy Nginx."
+    exit 1
+fi

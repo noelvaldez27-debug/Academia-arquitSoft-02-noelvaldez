@@ -246,6 +246,20 @@ En Docker Compose local, las tres banderas se pasan con valor predeterminado `fa
 
 La plataforma inicialmente planificada en ADR-013 era AWS/EC2. El despliegue que el usuario está iniciando ahora usa Render y servicios externos; esta adaptación de transporte no modifica la arquitectura del monolito ni actualiza por sí sola el ADR. La decisión y el estado del despliegue deberán reconciliarse en la documentación de Sprint 3 cuando se confirme la topología final.
 
+### Frontend Docker/Nginx en Render
+
+Para el servicio frontend, selecciona **Web Service** con runtime Docker, `Root Directory: frontend`, `Dockerfile Path: Dockerfile` y `Docker Context: .`; deja el comando de inicio sin sobrescribir para que use el `CMD` de Nginx. Render asigna `PORT=10000` por defecto y la configuración escucha ese valor; si cambias el puerto del servicio, la misma variable debe coincidir.
+
+En Environment configura:
+
+| Variable | Valor |
+| --- | --- |
+| `API_BACKEND_URL` | `https://evalua-net-backend.onrender.com` |
+
+No agregues `/api`, una ruta final ni una barra final: Nginx conserva la URI `/api/...` original. `PORT` normalmente lo entrega Render (`10000`); solo defínelo manualmente si cambiaste el puerto esperado. `NGINX_RESOLVER` no se requiere: el contenedor toma las IPs DNS de `/etc/resolv.conf`; el override solo se usa si la plataforma requiere un resolver distinto.
+
+La imagen instala el paquete de autoridades certificadoras, resuelve el hostname en el runtime, envía `Host` y SNI con el host del backend y verifica su certificado. Render termina TLS de las solicitudes entrantes; el tramo Nginx→API usa HTTPS según `API_BACKEND_URL`. La ruta `/api/`, las rutas SPA, `X-Content-Type-Options` y `Referrer-Policy` se conservan. Estas instrucciones no han sido aplicadas en el Dashboard ni desplegadas desde Codex.
+
 ## 11. Verificación local de Banco de Preguntas
 
 El servicio `worker-separatas` comparte el volumen de originales con el backend.

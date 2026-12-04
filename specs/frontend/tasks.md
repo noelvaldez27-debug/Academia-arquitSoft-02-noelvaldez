@@ -8,6 +8,7 @@
 
 - [x] F0.1. Registrar aprobación de la especificación y resolver el alcance de las referencias conocidas. Preparar SPA React/TypeScript/Tailwind, rutas base, estructura y compilación reproducible.
 - [x] F0.2. Preparar marco accesible, componentes de formulario, carga/error/vacío, cliente REST, fixtures y ejecución local Compose/nginx. Verificar navegación directa, proxy y prueba de humo sin IA real.
+- [x] F0.3. Parametrizar el proxy Nginx del frontend para Render: backend HTTPS por variable, DNS del runtime, SNI/Host y verificación de certificado; conservar `/api/`, SPA y Compose local. Evidencia (2026-12-04): imagen Docker construida, `nginx -t` aprobado con config local y Render, Compose config válido y proxy HTTP en red efímera con backend sintético preservó `/api/prueba?limite=2`. Despliegue/HTTP al backend público siguen pendientes.
 
 ## Fase 1 · Gestión de Usuarios (depende de F0)
 

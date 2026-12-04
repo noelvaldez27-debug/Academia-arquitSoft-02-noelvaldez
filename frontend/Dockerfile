@@ -7,5 +7,9 @@ COPY src ./src
 RUN npm run build
 
 FROM nginx:alpine
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+RUN apk add --no-cache ca-certificates
+ENV API_BACKEND_URL=http://backend:3000 \
+    PORT=80
+COPY nginx.conf /etc/nginx/templates/default.conf.template
+COPY 15-resolver.envsh /docker-entrypoint.d/15-resolver.envsh
 COPY --from=build /app/dist /usr/share/nginx/html
