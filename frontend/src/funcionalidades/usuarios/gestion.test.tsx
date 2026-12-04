@@ -167,10 +167,29 @@ it('lista administradores con filtros, sede y acciones dentro de Detalles', asyn
   await usuario.click(screen.getByRole('button', { name: 'Detalles' }));
   const detalle = screen.getByRole('dialog', { name: 'Detalles del administrador de sede' });
   expect(within(detalle).getByText('Urin')).toBeVisible();
-  await usuario.click(within(detalle).getByRole('button', { name: 'Desactivar administrador' }));
+  const desactivar = within(detalle).getByRole('button', { name: 'Desactivar administrador' });
+  solicitar.mockImplementationOnce(async (ruta: string) => {
+    if (ruta.endsWith('/desactivar')) throw new Error('No se pudo cambiar el estado.');
+  });
+  await usuario.click(desactivar);
+  expect(await within(detalle).findByRole('alert')).toHaveTextContent('No se pudo cambiar el estado.');
+  expect(within(detalle).getByText('Activo')).toBeVisible();
+  await usuario.click(desactivar);
   expect(solicitar).toHaveBeenCalledWith('/api/usuarios/22/desactivar', { method: 'PATCH' });
   expect(within(detalle).getByText('Inactivo')).toBeVisible();
+  expect(within(detalle).queryByRole('alert')).not.toBeInTheDocument();
   expect(within(detalle).getByRole('button', { name: 'Reactivar administrador' })).toBeVisible();
+});
+
+it('ofrece accesos a importación Excel e historial desde Estudiantes de sede', async () => {
+  const usuario = userEvent.setup();
+  const navegar = jest.fn();
+  render(<GestionUsuarios seccion="estudiantes" navegar={navegar} />);
+  await screen.findByRole('region', { name: 'Listado de usuarios' });
+  await usuario.click(screen.getByRole('button', { name: 'Importar Excel' }));
+  expect(navegar).toHaveBeenCalledWith('/panel/sede/cargas#importar-estudiantes');
+  await usuario.click(screen.getByRole('button', { name: 'Historial de cargas' }));
+  expect(navegar).toHaveBeenCalledWith('/panel/sede/cargas#historial-cargas');
 });
 
 it('registra administradores de sede desde la ventana dedicada', async () => {

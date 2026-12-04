@@ -17,6 +17,9 @@ FROM node:20-alpine AS runtime
 
 WORKDIR /app
 
+# OCR local en worker-separatas; español y uso monohilo, sin servicios externos.
+RUN apk add --no-cache tesseract-ocr tesseract-ocr-data-spa
+
 # Copiar manifiestos e instalar SOLO dependencias de producción
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev

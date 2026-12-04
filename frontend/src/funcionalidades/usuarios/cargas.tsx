@@ -31,6 +31,13 @@ export function CargasExcel() {
   const [error, avisar] = useState('');
   const [exito, confirmar] = useState('');
   const [revision, refrescar] = useState(0);
+
+  useEffect(() => {
+    const id = decodeURIComponent(window.location.hash.slice(1));
+    if (!id) return;
+    const temporizador = window.setTimeout(() => document.getElementById(id)?.scrollIntoView?.({ block: 'start' }), 0);
+    return () => window.clearTimeout(temporizador);
+  }, []);
   const [reintento, reintentar] = useState(0);
   const [ocupado, ocupar] = useState(false);
   const [entregadas, recordar] = useState<string[]>([]);
@@ -115,7 +122,7 @@ export function CargasExcel() {
   return <div className="mt-6 grid gap-6">
     {error && <Estado tipo="error">{error}</Estado>}
     {exito && <Estado>{exito}</Estado>}
-    <form className="grid max-w-xl gap-4 rounded-xl border border-slate-200 bg-white p-5" onSubmit={enviar}>
+    <form id="importar-estudiantes" className="scroll-mt-4 grid max-w-xl gap-4 rounded-xl border border-slate-200 bg-white p-5" onSubmit={enviar}>
       <h2 className="text-lg font-bold">Importar estudiantes</h2>
       <Campo id="archivo-estudiantes" etiqueta="Archivo Excel (.xlsx)" name="archivo" type="file" accept=".xlsx" required />
       <Selector nombre="cicloId" etiqueta="Ciclo académico destino" vacio={(ciclos ?? []).filter(c => !c.cerradoEn).length === 1 ? undefined : 'Selecciona un ciclo'}
@@ -152,7 +159,7 @@ export function CargasExcel() {
           })}>Descargar credenciales de un solo uso</Boton>}
       </>}
     </section>}
-    <section className="grid gap-3" aria-label="Historial de cargas">
+    <section id="historial-cargas" className="scroll-mt-4 grid gap-3" aria-label="Historial de cargas">
       <h2 className="text-lg font-bold">Historial de cargas</h2>
       {!historial && !error && <Estado tipo="carga">Cargando historial…</Estado>}
       {historial && historial.cargas.length === 0 && <Estado>No hay cargas en esta página.</Estado>}

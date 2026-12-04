@@ -239,6 +239,50 @@ export const rutasOpenApiBanco = {
   '/api/banco-preguntas/entregas/{id}/archivo': {
     get: operacionBanco('Descargar el original de una entrega dentro del alcance autorizado, sin caché', 200, ['id']),
   },
+  '/api/banco-preguntas/simulacros/{simulacroId}/entregas-administrativas-pdf': {
+    post: {
+      ...operacionBanco('Registrar un PDF administrativo para un simulacro del ámbito de sede (AG indica sedeId; AS usa su sede)', 202, ['simulacroId']),
+      parameters: [...listadoBanco('Registrar entrega', {}, ['simulacroId']).parameters,
+        { name: 'Idempotency-Key', in: 'header', required: true, schema: { type: 'string', minLength: 8, maxLength: 100 } }],
+      requestBody: { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['archivo'], properties: {
+        sedeId: { ...texto, description: 'Obligatorio para administrador general; el administrador de sede queda limitado a su sede asignada.' },
+        archivo: { type: 'string', format: 'binary', description: 'PDF sujeto al límite configurado en el servidor.' },
+      } } } } },
+      responses: { 202: { description: 'Documento recibido o solicitud idempotente ya registrada', content: { 'application/json': { schema: {
+        type: 'object', required: ['id', 'estado', 'duplicada'], properties: { id: texto, estado: texto, duplicada: { type: 'boolean' } },
+      } } } }, 400: { description: 'PDF, tamaño o datos no válidos' },
+        401: { description: 'Sesión ausente o inválida' }, 403: { description: 'Rol o sede sin autorización' },
+        404: { description: 'Simulacro no encontrado' }, 409: { description: 'Simulacro publicado o clave idempotente en conflicto' } },
+    },
+  },
+  '/api/banco-preguntas/entregas-administrativas-pdf/{id}': {
+    get: { ...operacionBanco('Consultar estado y propuestas sin clave dentro del ámbito de sede; la respuesta no expone ruta ni hash', 200, ['id'], undefined,
+      { type: 'object', required: ['id', 'sedeId', 'simulacroId', 'estado'], properties: { id: texto, sedeId: texto, simulacroId: texto,
+        estado: { ...texto, enum: ['RECIBIDA', 'EN_PROCESO', 'PENDIENTE_EXTRACCION', 'PENDIENTE_REVISION', 'ERROR'] },
+        propuestas: { type: 'array', items: { type: 'object', required: ['id','numero','estado','contenido'], properties: {
+          id: texto, numero: { type: 'integer', minimum: 1 }, cursoId: { ...texto, nullable: true }, paginaInicio: { type: 'integer', nullable: true },
+          estado: { ...texto, enum: ['PENDIENTE_VALIDACION','VALIDADA','RECHAZADA'] }, contenido: { type: 'object', description: 'Propuesta extraída sin clave correcta; contiene avisos y referencias visuales.' },
+        } } },
+      } }),
+      responses: { 200: { description: 'Estado de recepción del documento' }, 401: { description: 'Sesión ausente o inválida' },
+        403: { description: 'Rol sin autorización' }, 404: { description: 'Entrega inexistente o fuera del ámbito de sede' } } },
+  },
+  '/api/banco-preguntas/entregas-administrativas-pdf/{id}/archivo': {
+    get: { ...operacionBanco('Descargar el PDF original para revisión dentro del ámbito autorizado, sin caché', 200, ['id']),
+      responses: { 200: { description: 'Documento original confidencial', content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } },
+        401: { description: 'Sesión ausente o inválida' }, 403: { description: 'Rol sin autorización' },
+        404: { description: 'Entrega inexistente o fuera del ámbito de sede' } } },
+  },
+  '/api/banco-preguntas/entregas-administrativas-pdf/{id}/propuestas/{propuestaId}': {
+    put: { ...operacionBanco('Validar propuesta administrativa, asignar curso y registrar clave proporcionada por AG/AS', 200,
+      ['id', 'propuestaId'], { type: 'object', required: ['cursoId', 'enunciado', 'alternativas', 'correcta'], properties: {
+        cursoId: texto, enunciado: texto, alternativas: { type: 'object', required: ['A','B','C','D','E'], properties:
+          Object.fromEntries(['A','B','C','D','E'].map(letra => [letra, texto])) },
+        correcta: { type: 'string', enum: ['A','B','C','D','E'] }, visuales: { type: 'object' },
+      } }), responses: { 200: { description: 'Pregunta validada y añadida al banco de la sede/curso' },
+        401: { description: 'Sesión ausente o inválida' }, 403: { description: 'Rol o sede sin autorización' },
+        404: { description: 'Entrega/propuesta inexistente o fuera del ámbito' }, 409: { description: 'Propuesta revisada o simulacro publicado' } } },
+  },
   '/api/banco-preguntas/mi-curso/sedes': {
     get: operacionBanco('Listar sedes titulares vigentes del docente autenticado', 200, [], undefined, {
       type: 'array', items: { type: 'object', required: ['id', 'nombre'], properties: { id: texto, nombre: texto } },

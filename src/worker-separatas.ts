@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AlmacenArchivosLocal } from './compartido/infraestructura/almacen-archivos-local';
+import { crearAlmacenArchivosDesdeEnv } from './compartido/infraestructura/almacen-archivos-postgres';
 import {
   crearPoolPostgres,
   obtenerConfiguracionPostgresDesdeEnv,
@@ -12,10 +12,9 @@ import { iniciarWorkerSeparatas } from './modules/banco-preguntas';
 const ia = process.env.NODE_ENV !== 'test' && process.env.SEPARATAS_IA_PROVEEDOR === 'gemini'
   ? new ServicioIAGemini(process.env.GEMINI_API_KEY ?? '', process.env.GEMINI_MODELO ?? '')
   : new ServicioIASimulado();
-const almacen = new AlmacenArchivosLocal(process.env.ALMACEN_LOCAL_PATH?.trim() || './uploads');
-
 const pool = crearPoolPostgres({
   ...obtenerConfiguracionPostgresDesdeEnv(),
   max: obtenerMaximoPoolDesdeEnv('DB_POOL_MAX_WORKER'),
 });
+const almacen = crearAlmacenArchivosDesdeEnv(pool);
 void iniciarWorkerSeparatas(pool, almacen, ia, randomUUID);

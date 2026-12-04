@@ -35,6 +35,10 @@ import { PostgresCuadernilloRepository } from './infraestructura/postgres-cuader
 import { PdfKitGeneradorCuadernillo } from './infraestructura/pdfkit-generador-cuadernillo';
 import { DescargarCuadernilloUseCase } from './aplicacion/descargar-cuadernillo.use-case';
 import { crearRutasCuadernillo } from './presentacion/cuadernillo.routes';
+import { PostgresEntregaAdministrativaPdfRepository } from './infraestructura/postgres-entrega-administrativa-pdf.repository';
+import { SubirEntregaAdministrativaPdfUseCase } from './aplicacion/subir-entrega-administrativa-pdf.use-case';
+import { crearRutasEntregaAdministrativaPdf } from './presentacion/entregas.routes';
+import { GestionarEntregaAdministrativaPdfUseCase } from './aplicacion/gestionar-entrega-administrativa-pdf.use-case';
 
 export class BancoPreguntasModule {
   readonly rutas;
@@ -121,6 +125,12 @@ export class BancoPreguntasModule {
     this.rutas.use(crearRutasEntregas(
       new SubirEntregaPreguntasUseCase(consultaUsuarios, entregas, almacen, new Sha256ContenidoAdapter(), randomUUID, maxBytes),
       new GestionarEntregasPreguntasUseCase(entregas, randomUUID, titularVigente, sedesTitulares, cursoPrincipal), maxBytes, auth, almacen,
+    ));
+    const entregasAdmin = new PostgresEntregaAdministrativaPdfRepository(pool);
+    this.rutas.use(crearRutasEntregaAdministrativaPdf(
+      new SubirEntregaAdministrativaPdfUseCase(entregasAdmin, almacen, maxBytes, randomUUID), entregasAdmin, maxBytes, auth,
+      almacen, new GestionarEntregaAdministrativaPdfUseCase(entregasAdmin, randomUUID),
+      process.env.ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS === 'true',
     ));
     this.rutas.use(crearRutasCuadernillo(new DescargarCuadernilloUseCase(
       new PostgresCuadernilloRepository(pool), new PdfKitGeneradorCuadernillo(),

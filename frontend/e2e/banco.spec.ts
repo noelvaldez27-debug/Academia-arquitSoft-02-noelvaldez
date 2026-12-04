@@ -154,3 +154,19 @@ test('el administrador de sede descarga el cuadernillo de su alcance', async ({ 
   expect(rutaCuadernillo).toBe('/api/banco-preguntas/simulacros/sede-sintetica/cuadernillo.pdf');
   await expect(page.getByText('Cuadernillo descargado.')).toBeVisible();
 });
+
+test('la versión estable oculta temporalmente la carga administrativa PDF', async ({ page }) => {
+  const token = 'cabecera.' + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 120 })).toString('base64url') + '.firma';
+  await page.route('**/api/**', async route => {
+    if (new URL(route.request().url()).pathname.endsWith('/login')) return route.fulfill({ json: { token,
+      usuario: { id: '1', nombre: 'Administración sintética', rol: 'ADMINISTRADOR', sedeId: null } } });
+    return route.fulfill({ json: { datos: [], pagina: 1, hayMas: false } });
+  });
+  await page.goto('/acceso');
+  await page.getByLabel('Correo institucional').fill('admin@example.test');
+  await page.getByLabel('Contraseña', { exact: true }).fill('clave sintetica');
+  await page.getByRole('button', { name: 'Ingresar' }).click();
+  await page.getByRole('navigation').getByRole('link', { name: 'Banco de preguntas' }).click();
+  await expect(page.getByRole('radio', { name: 'Cargar PDF administrativo' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Administrar selección de preguntas' })).toBeVisible();
+});

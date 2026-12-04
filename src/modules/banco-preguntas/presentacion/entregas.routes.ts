@@ -7,6 +7,41 @@ import { GestionarEntregasPreguntasUseCase } from '../aplicacion/gestionar-entre
 import { ErrorBancoPreguntas } from '../dominio/errores';
 import { actorBanco } from './actor-banco';
 import { parametro, responder } from './responder';
+import { SubirEntregaAdministrativaPdfUseCase } from '../aplicacion/subir-entrega-administrativa-pdf.use-case';
+import type { EntregaAdministrativaPdfRepository } from '../dominio/entrega-administrativa-pdf';
+import { GestionarEntregaAdministrativaPdfUseCase } from '../aplicacion/gestionar-entrega-administrativa-pdf.use-case';
+
+export function crearRutasEntregaAdministrativaPdf(subir: SubirEntregaAdministrativaPdfUseCase,
+  repo: EntregaAdministrativaPdfRepository, maxBytes: number, auth: MiddlewareAutenticacion,
+  almacen: AlmacenArchivos, gestionar = new GestionarEntregaAdministrativaPdfUseCase(repo), habilitada = true) {
+  const router=Router(); router.use(auth.autenticar);
+  if (!habilitada) return router;
+  const recibir=multer({storage:multer.memoryStorage(),limits:{fileSize:maxBytes,files:1,fields:2}}).single('archivo');
+  router.post('/simulacros/:simulacroId/entregas-administrativas-pdf',(req,res,next)=>{
+    const actor=actorBanco(req); if(actor.permiso!=='general'&&actor.permiso!=='sede') return res.status(403).json({error:'Solo administradores pueden registrar este documento.'});
+    recibir(req,res,e=>e?res.status(400).json({error:'Adjunta un PDF válido dentro del límite permitido.'}):next());
+  },responder(req=>{
+    if(!req.file) throw new ErrorBancoPreguntas('validacion','Adjunta el documento PDF.');
+    return subir.ejecutar(actorBanco(req),{simulacroId:parametro(req,'simulacroId'),sedeSolicitada:typeof req.body.sedeId==='string'?req.body.sedeId:undefined,
+      nombre:req.file.originalname,archivo:req.file.buffer,clave:req.header('Idempotency-Key')??''}).then(resultado => ({
+        id: resultado.entrega.datos.id, estado: resultado.entrega.estado, duplicada: resultado.duplicada,
+      }));
+  },202));
+  router.get('/entregas-administrativas-pdf/:id',responder(req=>gestionar.consultar(actorBanco(req),parametro(req,'id'))));
+  router.get('/entregas-administrativas-pdf/:id/archivo',responder(async(req,res)=>{
+    const original=await gestionar.archivoOriginal(actorBanco(req),parametro(req,'id'));
+    const contenido=await almacen.obtener(original.ruta);
+    res.setHeader('Content-Type','application/pdf'); res.setHeader('Content-Disposition','attachment; filename="simulacro-original.pdf"');
+    res.setHeader('Cache-Control','no-store'); res.send(contenido); return undefined;
+  }));
+  router.put('/entregas-administrativas-pdf/:id/propuestas/:propuestaId',responder(req=>{
+    const body=req.body??{};
+    return gestionar.validar(actorBanco(req),parametro(req,'id'),parametro(req,'propuestaId'),{
+      cursoId:body.cursoId,enunciado:body.enunciado,alternativas:body.alternativas,correcta:body.correcta,visuales:body.visuales,
+    });
+  }));
+  return router;
+}
 
 export function crearRutasEntregas(
   subir: SubirEntregaPreguntasUseCase,

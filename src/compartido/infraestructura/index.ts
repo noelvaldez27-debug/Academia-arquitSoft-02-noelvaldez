@@ -23,6 +23,7 @@ export {
   obtenerRutaAlmacenLocalDesdeEnv,
   AlmacenArchivosLocal,
 } from './almacen-archivos-local';
+export { AlmacenArchivosPostgres, crearAlmacenArchivosDesdeEnv } from './almacen-archivos-postgres';
 
 export { ServicioIASimulado } from './servicio-ia-simulado';
 export { MigradorSql, OpcionesMigrador, ResultadoMigracion } from './migrador';

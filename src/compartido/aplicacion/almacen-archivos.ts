@@ -7,3 +7,8 @@ export interface AlmacenArchivos {
   obtener(rutaRelativa: string): Promise<Buffer>;
   eliminar?(rutaRelativa: string): Promise<void>;
 }
+
+export interface LimitesAlmacenArchivos {
+  maxArchivoBytes: number;
+  maxTotalBytes: number;
+}

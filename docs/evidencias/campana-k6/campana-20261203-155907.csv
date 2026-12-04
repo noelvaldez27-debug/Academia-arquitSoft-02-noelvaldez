@@ -1,2 +1,34 @@
-"Usuarios","Simulacro","Codigo","Estado","Fecha","Perfil","ReplicasApi","WorkersResultados","PoolTotalMaximo","PoolScheduler","PoolSeparatas"
+﻿"Usuarios","Simulacro","Codigo","Estado","Fecha","Perfil","ReplicasApi","WorkersResultados","PoolTotalMaximo","PoolScheduler","PoolSeparatas"
 "50","6a20646c-0759-43ed-bcb3-682586df8853","1","NO APROBADO","2026-12-03 15:59:47","escalable","2","2","36","10","10"
+PreparÃ© la versiÃ³n estable, pero no pude crear el commit local: Git devolviÃ³ fatal: Unable to create '.../.git/index.lock': Permission denied. No intentÃ© eludir el bloqueo. Los cambios siguen sin staging en main; el Ãºltimo commit es 399e910. No hice push ni despliegue.
+
+La carga administrativa PDF queda desactivada por defecto en la interfaz, las rutas backend y el consumidor del worker. Su cÃ³digo y sus pruebas optativas se conservan. El flujo anterior del banco, las entregas docentes, las correcciones de usuarios y Excel, y el almacenamiento BYTEA permanecen disponibles.
+ValidaciÃ³n
+- Backend: compilaciÃ³n aprobada; pruebas HTTP focalizadas 7/7.
+- Frontend: compilaciÃ³n aprobada; pruebas de entregas 6/6.
+- La suite frontend emitiÃ³ advertencias React act(...), pero terminÃ³ aprobada.
+- No ejecutÃ© Playwright real ni CI. Las pruebas OCR/100 preguntas siguen pendientes; no las considero aprobadas.
+Render: configuraciÃ³n y orden
+Configura estas variables en el backend de Render:
+ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS=false
+ALMACEN_PROVEEDOR=postgres
+ALMACEN_MAX_ARCHIVO_BYTES=20971520
+ALMACEN_MAX_TOTAL_BYTES=268435456
+DB_SSL=true
+REDIS_TLS=true
+RABBITMQ_TLS=true
+La interfaz oculta PDF por defecto en el cÃ³digo, asÃ­ que no requiere una variable frontend. Conserva las credenciales y URLs actuales de PostgreSQL, Redis y RabbitMQ.
+
+Antes de cambiar el proveedor del almacÃ©n, confirma si hay archivos locales que deban copiarse: cambiar a PostgreSQL no migra automÃ¡ticamente los archivos ya guardados en disco. Respaldar la base; despuÃ©s, desde la Shell del backend de Render, ejecutar:
+npm run migrar
+El migrador aplica las migraciones pendientes en orden. SegÃºn el Ãºltimo registro disponible, la 035 podrÃ­a seguir pendiente; confirma la salida del migrador. La 036 es necesaria para BYTEA. Las 037â€“039 son aditivas para el flujo PDF, que seguirÃ¡ deshabilitado. La integraciÃ³n 039 fue aprobada por ti (1/1, 4.468 s); no se aplicÃ³ ni se verificÃ³ en Render.
+
+Una vez que la versiÃ³n estÃ© publicada en GitHub, despliega backend y frontend manualmente. No se realizÃ³ ninguna acciÃ³n en Render desde esta sesiÃ³n.
+
+El commit previsto era:
+git add -A
+git commit -m "chore: preparar version estable para Render"
+Git impidiÃ³ incluso preparar el Ã­ndice por permisos. No hay commit nuevo ni push.
+
+
+6:44 p.m.

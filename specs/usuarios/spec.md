@@ -250,6 +250,11 @@ La adenda HU23/RF27/AC09/CA-U15/U16 quedó implementada y validada con Jest foca
 
 Esta revisión conserva CA-U15–CA-U26 y agrega criterios de presentación y validación, sin cambiar el catálogo de 17 cursos ni el modelo de cuenta/curso/sedes.
 
+### Adenda de continuidad Sprint 3 · administración, simulacros y cargas
+
+- **CA-U33 Desactivación administrativa:** AG puede desactivar/reactivar administradores de sede ajenos a su cuenta. La interfaz comunica fallos dentro del diálogo y, ante éxito, actualiza el detalle y vuelve a consultar el listado. Un cambio de estado incrementa `version_sesion`; las peticiones protegidas siguen comprobando cuenta activa y versión, por lo que desactivar bloquea de inmediato y reactivar no reactiva tokens anteriores. No se alteran historial, credenciales ni alcance.
+- **CA-U34 Acceso directo a carga de estudiantes:** la sección Estudiantes de AS ofrece accesos al registro individual, importación Excel e historial de cargas existentes. Importación e historial reutilizan las pantallas y APIs actuales; el backend mantiene ciclo obligatorio, procesamiento asíncrono, asignación de sede autenticada y errores por fila. No se agrega una ruta alternativa de datos ni se permite seleccionar otra sede.
+
 - **CA-U27 Ciclo y navegación:** detalle muestra métricas vigentes y distribuciones compactas por sede y carrera (matrículas, cuentas activas, archivados), sin duplicar sede en una consulta ya limitada. La explicación inicia contraída. Cabecera/cierre y acción de navegación quedan visibles con desplazamiento central. AG navega a `/panel/general/usuarios` con rol Estudiantes y filtros efectivos de ciclo/sede; AS al padrón propio con ciclo y sede forzada. La API vuelve a aplicar permisos.
 - **CA-U28 Condición derivada:** condición del estudiante es solo lectura en detalles, registro y recuperación. No existe endpoint mutador de condición manual; membresía válida deriva matrícula, y datos históricos/snapshots no cambian.
 - **CA-U29 Gestión de docentes:** búsqueda por nombre/DNI/correo. AG filtra sede, curso y estado; AS filtra curso y estado sin selector de sedes ajenas. PostgreSQL filtra y ordena antes de paginar; cada cuenta aparece una vez. Tabla resumida omite DNI/correo y conduce a Detalles.

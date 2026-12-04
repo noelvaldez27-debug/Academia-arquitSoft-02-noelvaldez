@@ -12,18 +12,22 @@ interface Propuesta { id: string; estado: 'PENDIENTE_VALIDACION' | 'VALIDADA' | 
   enunciado?: string; alternativas?: Record<string, string>; temaId?: string | null; visuales?: VisualesPregunta;
   avisosExtraccion?: string[];
 } }
+interface PropuestaAdministrativa extends Propuesta { numero: number; cursoId: string | null; paginaInicio: number | null }
+interface DetalleAdministrativo { id: string; sedeId: string; simulacroId: string; estado: string; propuestas?: PropuestaAdministrativa[] }
 interface Entrega {
   id: string; sedeId: string; cursoId: string; simulacroId: string; docenteId: string; mime: string;
   estado: 'RECIBIDA' | 'EN_PROCESO' | 'PENDIENTE_REVISION' | 'VALIDADA' | 'ERROR'; motivoError: string | null;
   propuestas?: Propuesta[];
 }
-interface Candidata { preguntaId: string; enunciado: string; estado: string; habilitada: boolean }
+interface Candidata { preguntaId: string; enunciado: string; alternativas?: Record<string, string>; visuales?: VisualesPregunta; estado: string; habilitada: boolean }
 interface SeleccionOpciones { cantidad: number; seleccion: { preguntaId: string }[]; preguntas: Candidata[] }
 
 const estados: Record<Entrega['estado'], string> = {
   RECIBIDA: 'Recibida; esperando procesamiento', EN_PROCESO: 'Procesando documento',
   PENDIENTE_REVISION: 'Pendiente de revisión docente', VALIDADA: 'Revisada', ERROR: 'No se pudo procesar',
 };
+const estadosAdmin: Record<string, string> = { RECIBIDA: 'Recibido', EN_PROCESO: 'Procesando', PENDIENTE_EXTRACCION: 'Extrayendo preguntas',
+  PENDIENTE_REVISION: 'Revisión administrativa pendiente', ERROR: 'No se pudo extraer; conserva el original para revisión' };
 
 function nuevaClaveIdempotencia() {
   return typeof crypto.randomUUID === 'function'
@@ -31,7 +35,7 @@ function nuevaClaveIdempotencia() {
     : `web-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
-export function GestionEntregas() {
+export function GestionEntregas({ cargaPdfAdministrativaHabilitada = false }: { cargaPdfAdministrativaHabilitada?: boolean }) {
   const { sesion, solicitar } = usarSesion();
   const perfil = sesion?.perfil;
   const docente = perfil === 'docente';
@@ -46,6 +50,10 @@ export function GestionEntregas() {
   const [ocupado, ocupar] = useState(false);
   const [cantidad, cambiarCantidad] = useState('');
   const [idsSeleccionados, seleccionarIds] = useState<string[]>([]);
+  const [archivoSeleccionado, seleccionarArchivo] = useState<File | null>(null);
+  const [modoAdmin, cambiarModoAdmin] = useState<'banco' | 'pdf'>('banco');
+  const [idEntregaAdmin, abrirEntregaAdmin] = useState('');
+  const [cursoPropuesta, cambiarCursoPropuesta] = useState<Record<string, string>>({});
 
   const cursoDocente = usarLectura<Curso>(docente ? banco + '/mi-curso' : undefined);
   const sedesDocente = usarLectura<Sede[]>(docente ? banco + '/mi-curso/sedes' : undefined);
@@ -56,13 +64,15 @@ export function GestionEntregas() {
     ? banco + '/mi-curso/simulacros?' + new URLSearchParams({ sedeId }) : undefined, revision);
   const simulacros = docente ? (opcionesDocente?.datos ?? []) : (opcionesAdmin?.datos?.datos ?? []);
   const elegido = simulacros.find(simulacro => simulacro.id === simulacroId);
-  const candidatas = usarLectura<SeleccionOpciones>(administrador && simulacroId && cursoId
+  const candidatas = usarLectura<SeleccionOpciones>(administrador && modoAdmin === 'banco' && simulacroId && cursoId
     ? banco + `/simulacros/${encodeURIComponent(simulacroId)}/cursos/${encodeURIComponent(cursoId)}/candidatas` : undefined, revision);
-  const rutaEntregas = simulacroId
+  const rutaEntregas = simulacroId && (docente || (administrador && modoAdmin === 'banco'))
     ? banco + `/simulacros/${encodeURIComponent(simulacroId)}/entregas` + (perfil === 'general' && elegido?.sedeId ? `?sedeId=${encodeURIComponent(elegido.sedeId)}` : '')
     : undefined;
   const listaEntregas = usarLectura<Pagina<Entrega>>((administrador || docente) ? rutaEntregas : undefined, revision);
   const detalle = usarLectura<Entrega>(entregaActiva ? banco + '/entregas/' + encodeURIComponent(entregaActiva) : undefined, revision);
+  const detalleAdmin = usarLectura<DetalleAdministrativo>(cargaPdfAdministrativaHabilitada && idEntregaAdmin
+    ? banco + '/entregas-administrativas-pdf/' + encodeURIComponent(idEntregaAdmin) : undefined, revision);
 
   useEffect(() => {
     if (docente && sedesDocente?.datos?.length && !sedeId) elegirSede(sedesDocente.datos[0].id);
@@ -78,6 +88,11 @@ export function GestionEntregas() {
     const temporizador = setTimeout(() => refrescar(n => n + 1), 2500);
     return () => clearTimeout(temporizador);
   }, [detalle?.datos?.estado, revision]);
+  useEffect(() => {
+    if (!cargaPdfAdministrativaHabilitada || !detalleAdmin?.datos || !['RECIBIDA', 'EN_PROCESO', 'PENDIENTE_EXTRACCION'].includes(detalleAdmin.datos.estado)) return;
+    const temporizador = setTimeout(() => refrescar(n => n + 1), 2500);
+    return () => clearTimeout(temporizador);
+  }, [cargaPdfAdministrativaHabilitada, detalleAdmin?.datos?.estado, revision]);
 
   async function operar(accion: () => Promise<void>, mensaje: string) {
     if (ocupado) return;
@@ -103,7 +118,49 @@ export function GestionEntregas() {
       });
       abrirEntrega(respuesta.id);
       formulario.reset();
+      seleccionarArchivo(null);
     }, 'Documento recibido para procesamiento.');
+  }
+
+  async function subirPdfAdministrativo(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    const formulario = evento.currentTarget;
+    const entradaArchivo = formulario.elements.namedItem('archivoPdf') as HTMLInputElement | null;
+    const archivo = entradaArchivo?.files?.[0];
+    if (!archivo?.size || !/\.pdf$/i.test(archivo.name) || !simulacroId) { fallar('Selecciona el simulacro y un PDF válido.'); return; }
+    if (perfil === 'general' && !elegido?.sedeId) { fallar('El simulacro no indica una sede autorizada para cargar.'); return; }
+    const datos = new FormData(); datos.set('archivo', archivo);
+    if (perfil === 'general') datos.set('sedeId', elegido?.sedeId ?? '');
+    await operar(async () => {
+      const respuesta = await solicitar<{ id: string }>(banco + `/simulacros/${encodeURIComponent(simulacroId)}/entregas-administrativas-pdf`, {
+        method: 'POST', headers: { 'Idempotency-Key': nuevaClaveIdempotencia() }, datos,
+      });
+      abrirEntregaAdmin(respuesta.id);
+      formulario.reset();
+    }, 'PDF recibido para procesamiento en segundo plano.');
+  }
+
+  async function descargarOriginalAdmin() {
+    if (!idEntregaAdmin) return;
+    await operar(async () => {
+      const original = await solicitar<Blob>(banco + `/entregas-administrativas-pdf/${encodeURIComponent(idEntregaAdmin)}/archivo`, { formato: 'archivo' });
+      descargar(original, 'simulacro-original.pdf');
+    }, 'Documento original descargado.');
+  }
+
+  async function validarPropuestaAdmin(propuesta: PropuestaAdministrativa, evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    const datos = new FormData(evento.currentTarget);
+    let visuales: VisualesPregunta | undefined;
+    try { visuales = JSON.parse(String(datos.get('visuales') ?? '{}')) as VisualesPregunta; }
+    catch { fallar('Corrige el JSON de elementos visuales antes de validar.'); return; }
+    await operar(async () => {
+      await solicitar(banco + `/entregas-administrativas-pdf/${encodeURIComponent(idEntregaAdmin)}/propuestas/${encodeURIComponent(propuesta.id)}`, {
+        method: 'PUT', datos: { cursoId: datos.get('cursoId'), enunciado: datos.get('enunciado'),
+          alternativas: Object.fromEntries(['A','B','C','D','E'].map(letra => [letra, datos.get(`alternativa-${letra}`)])),
+          correcta: datos.get('correcta'), visuales },
+      });
+    }, 'Pregunta validada y añadida al banco de la sede.');
   }
 
   async function cargarOriginal(id: string) {
@@ -179,16 +236,82 @@ export function GestionEntregas() {
       {sedesDocente?.error && <Estado tipo="error">No se pudieron consultar las sedes titulares.</Estado>}
       {sedeId && <Selector nombre="simulacroDocente" etiqueta="Simulacro" vacio="Selecciona un simulacro no publicado"
         valor={simulacroId} opciones={opcionesSimulacro} onChange={elegirSimulacro} />}
-      {opcionesDocente?.error && <Estado tipo="error">No hay simulacros disponibles para esa sede y curso, o no se pudo completar la consulta.</Estado>}
+        {opcionesDocente?.error && <div className="grid justify-items-start gap-2"><Estado tipo="error">No se pudo consultar la lista de simulacros para tu sede titular. Reintenta la consulta.</Estado><Boton type="button" className="boton-secundario" onClick={() => refrescar(n => n + 1)}>Reintentar simulacros</Boton></div>}
+        {sedeId && cursoDocente?.datos && opcionesDocente?.datos?.length === 0 && <Estado>No hay simulacros disponibles para tu curso y sede titular. Solicita al administrador que confirme el alcance del simulacro y configure una cantidad requerida para tu curso antes de enviar preguntas.</Estado>}
       <form className="grid max-w-2xl gap-4" onSubmit={subir}>
-        <Campo id="entrega-preguntas-archivo" etiqueta="Documento DOCX o PDF" name="archivo" type="file"
-          accept=".docx,.pdf" required />
-        <Boton type="submit" disabled={ocupado || !cursoDocente?.datos || !simulacroId}>{ocupado ? 'Enviando…' : 'Enviar documento'}</Boton>
+          <Campo id="entrega-preguntas-archivo" etiqueta="Documento DOCX o PDF" name="archivo" type="file"
+            accept=".docx,.pdf" required onChange={e => seleccionarArchivo(e.currentTarget.files?.[0] ?? null)} />
+          <Boton type="submit" disabled={ocupado || !cursoDocente?.datos || !sedeId || !simulacroId
+            || !archivoSeleccionado?.size || !/\.(docx|pdf)$/i.test(archivoSeleccionado.name)}>{ocupado ? 'Enviando…' : 'Enviar documento'}</Boton>
       </form>
       {entregaActiva && <Boton type="button" className="boton-secundario w-fit" onClick={() => abrirEntrega('')}>Cerrar revisión</Boton>}
     </section>}
 
-    {administrador && <section className="grid gap-4 rounded-lg border border-slate-200 bg-white p-4" aria-label="Administrar selección de preguntas">
+    {administrador && cargaPdfAdministrativaHabilitada && <fieldset className="grid gap-2" aria-label="Modalidad de creación del simulacro">
+      <legend className="font-semibold">Modalidad de creación</legend>
+      <label className="flex min-h-11 items-center gap-3"><input type="radio" name="modalidadSimulacro" value="banco" checked={modoAdmin === 'banco'}
+        onChange={() => cambiarModoAdmin('banco')} />Seleccionar preguntas del banco</label>
+      <label className="flex min-h-11 items-center gap-3"><input type="radio" name="modalidadSimulacro" value="pdf" checked={modoAdmin === 'pdf'}
+        onChange={() => cambiarModoAdmin('pdf')} />Cargar PDF administrativo</label>
+    </fieldset>}
+
+    {administrador && cargaPdfAdministrativaHabilitada && modoAdmin === 'pdf' && <section className="grid gap-4 rounded-lg border border-slate-200 bg-white p-4" aria-label="Carga administrativa de PDF">
+      <h3 className="font-semibold">Crear preguntas desde PDF</h3>
+      <p className="max-w-3xl text-sm text-slate-700">El worker extrae propuestas en segundo plano. Revisa cada alternativa, asigna curso y proporciona la clave. La extracción no determina respuestas correctas; el PDF original se conserva para contraste.</p>
+      <Selector nombre="simulacroPdfAdmin" etiqueta="Simulacro no publicado" vacio="Selecciona un simulacro de tu alcance"
+        valor={simulacroId} opciones={opcionesSimulacro} onChange={valor => { elegirSimulacro(valor); abrirEntregaAdmin(''); }} />
+      <form className="grid max-w-2xl gap-3" onSubmit={evento => void subirPdfAdministrativo(evento)}>
+        <Campo id="pdf-administrativo" etiqueta="PDF del examen" name="archivoPdf" type="file" accept="application/pdf,.pdf" required />
+        <Boton type="submit" disabled={ocupado || !simulacroId || (perfil === 'general' && !elegido?.sedeId)}>
+          {ocupado ? 'Enviando…' : 'Cargar y procesar PDF'}
+        </Boton>
+      </form>
+      {idEntregaAdmin && <div className="grid gap-3 border-t border-slate-200 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p role="status">Estado: <strong>{estadosAdmin[detalleAdmin?.datos?.estado ?? ''] ?? 'Consultando estado de la entrega…'}</strong></p>
+          <Boton type="button" className="boton-secundario" onClick={() => refrescar(n => n + 1)}>Actualizar estado</Boton>
+        </div>
+        {detalleAdmin?.error && <Estado tipo="error">No se pudo consultar la entrega administrativa.</Estado>}
+        {detalleAdmin?.datos && <Boton type="button" className="boton-secundario w-fit" disabled={ocupado} onClick={() => void descargarOriginalAdmin()}>
+          Abrir PDF original para revisión
+        </Boton>}
+        {detalleAdmin?.datos?.estado === 'ERROR' && <Estado tipo="error">No se encontraron propuestas utilizables o el procesamiento falló. El original permanece disponible para revisar y reenviar.</Estado>}
+        {detalleAdmin?.datos?.propuestas?.map(propuesta => <article key={propuesta.id} className="grid gap-3 border-t border-slate-200 py-4">
+          <h4 className="font-semibold">Propuesta {propuesta.numero}{propuesta.paginaInicio ? ` · página ${propuesta.paginaInicio}` : ''}</h4>
+          {!!propuesta.contenido.avisosExtraccion?.length && <div role="note" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            <strong>Contrasta con el documento original</strong><ul className="list-disc pl-5">{propuesta.contenido.avisosExtraccion.map((aviso, i) => <li key={i}>{aviso}</li>)}</ul>
+          </div>}
+          <ElementosVisuales elementos={propuesta.contenido.visuales?.enunciado} />
+          {propuesta.estado === 'PENDIENTE_VALIDACION' ? <form className="grid max-w-3xl gap-3" onSubmit={evento => void validarPropuestaAdmin(propuesta, evento)}>
+            <Selector nombre="cursoId" etiqueta="Curso asignado" requerido vacio="Selecciona curso oficial" valor={cursoPropuesta[propuesta.id] ?? propuesta.cursoId ?? ''}
+              opciones={opcionesCurso} onChange={valor => cambiarCursoPropuesta(actual => ({ ...actual, [propuesta.id]: valor }))} />
+            <label className="grid gap-1 text-sm font-medium">Enunciado
+              <textarea name="enunciado" defaultValue={propuesta.contenido.enunciado ?? ''} required rows={3} className="min-h-24 rounded-md border border-slate-300 p-3" />
+            </label>
+            {(['A','B','C','D','E'] as const).map(letra => <label key={letra} className="grid gap-1 text-sm font-medium">
+              Alternativa {letra}<textarea name={`alternativa-${letra}`} defaultValue={propuesta.contenido.alternativas?.[letra] ?? ''} required rows={2}
+                className="min-h-16 rounded-md border border-slate-300 p-3" />
+              <ElementosVisuales elementos={propuesta.contenido.visuales?.alternativas?.[letra]} />
+            </label>)}
+            <label className="grid gap-1 text-sm font-medium">Elementos visuales editables (JSON)
+              <textarea name="visuales" defaultValue={JSON.stringify(propuesta.contenido.visuales ?? { enunciado: [] }, null, 2)} rows={5}
+                className="min-h-32 rounded-md border border-slate-300 p-3 font-mono text-sm" />
+            </label>
+            <Selector nombre="correcta" etiqueta="Clave correcta proporcionada por el administrador" requerido vacio="Selecciona A–E"
+              opciones={['A','B','C','D','E'].map(letra => ({ valor: letra, texto: letra }))} />
+            <Boton type="submit" className="w-fit" disabled={ocupado}>{ocupado ? 'Validando…' : 'Validar y agregar al banco'}</Boton>
+          </form> : <p role="status">{propuesta.estado === 'VALIDADA' ? 'Validada y disponible para selección por curso.' : 'Propuesta rechazada.'}</p>}
+        </article>)}
+        {(detalleAdmin?.datos?.propuestas?.length ?? 0) > 0 && <details className="rounded-md border border-slate-200 p-3">
+          <summary className="cursor-pointer font-medium">Previsualizar propuestas extraídas</summary>
+          <ol className="grid list-decimal gap-3 pl-6 pt-3">{(detalleAdmin?.datos?.propuestas ?? []).map(p => <li key={p.id}>
+            <p>{p.contenido.enunciado}</p><ol className="list-[upper-alpha] pl-5">{(['A','B','C','D','E'] as const).map(l => <li key={l}>{p.contenido.alternativas?.[l] ?? 'Pendiente de completar'}</li>)}</ol>
+          </li>)}</ol>
+        </details>}
+      </div>}
+    </section>}
+
+    {administrador && modoAdmin === 'banco' && <section className="grid gap-4 rounded-lg border border-slate-200 bg-white p-4" aria-label="Administrar selección de preguntas">
       <h3 className="font-semibold">Configurar y seleccionar preguntas</h3>
       {opcionesAdmin?.error && <Estado tipo="error">No se pudieron consultar los simulacros disponibles.</Estado>}
       <Selector nombre="simulacroAdministrador" etiqueta="Simulacro" vacio="Selecciona un simulacro de tu alcance"
@@ -229,6 +352,13 @@ export function GestionEntregas() {
               <span>{pregunta.enunciado}</span>
             </label>)}
           </fieldset>
+          <details className="rounded-md border border-slate-200 p-3">
+            <summary className="cursor-pointer font-medium">Previsualizar selección actual ({idsSeleccionados.length})</summary>
+            <ol className="grid list-decimal gap-4 pl-6 pt-3">{candidatas.datos.preguntas.filter(p => idsSeleccionados.includes(p.preguntaId)).map(p =>
+              <li key={p.preguntaId}><p>{p.enunciado}</p><ol className="list-[upper-alpha] pl-5">{(['A','B','C','D','E'] as const).map(letra =>
+                <li key={letra}>{p.alternativas?.[letra] ?? 'Alternativa no disponible'}<ElementosVisuales elementos={p.visuales?.alternativas?.[letra]} /></li>)}</ol>
+                <ElementosVisuales elementos={p.visuales?.enunciado} /></li>)}</ol>
+          </details>
           <div className="flex flex-wrap gap-3">
             <Boton disabled={ocupado || idsSeleccionados.length !== candidatas.datos.cantidad} onClick={() => void operar(async () => {
               await solicitar(banco + `/simulacros/${encodeURIComponent(simulacroId)}/cursos/${encodeURIComponent(cursoId)}/seleccion`, {
@@ -245,7 +375,7 @@ export function GestionEntregas() {
       </>}
     </section>}
 
-    {administrador && simulacroId && <section className="grid gap-3" aria-label="Seguimiento de entregas">
+    {administrador && modoAdmin === 'banco' && simulacroId && <section className="grid gap-3" aria-label="Seguimiento de entregas">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="font-semibold">Entregas del simulacro</h3>
         <Boton type="button" className="boton-secundario" onClick={() => refrescar(n => n + 1)}>Actualizar</Boton>

@@ -86,6 +86,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
   const [confirmarArchivo, establecerConfirmarArchivo] = useState<string[]>();
   const [seleccion, seleccionar] = useState<string[]>([]);
   const [error, cambiarError] = useState('');
+  const [errorAdministrador, cambiarErrorAdministrador] = useState('');
   const [exito, cambiarExito] = useState('');
   const [version, refrescar] = useState(0);
   const [ocupado, ocupar] = useState(false);
@@ -350,6 +351,10 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
         {estudiantes && <Boton className="w-fit" onClick={() => { cambiarRecuperacion(undefined); establecerAbrirRegistro(true); }}>Registrar estudiante</Boton>}
         {rol === 'DOCENTE' && <Boton className="w-fit" onClick={() => { establecerErrorRegistroDocente(''); establecerAbrirRegistro(true); }}>Registrar docente</Boton>}
         {general && rol === 'ADMINISTRADOR' && <Boton className="w-fit" onClick={() => establecerAbrirRegistro(true)}>Registrar administrador de sede</Boton>}
+        {estudiantes && navegar && <>
+          <Boton className="boton-secundario w-fit" onClick={() => navegar(`/panel/${general ? 'general' : 'sede'}/cargas#importar-estudiantes`)}>Importar Excel</Boton>
+          <Boton className="boton-secundario w-fit" onClick={() => navegar(`/panel/${general ? 'general' : 'sede'}/cargas#historial-cargas`)}>Historial de cargas</Boton>
+        </>}
         {datos && datos.usuarios.some(u => seleccion.includes(u.id)) && <Boton className="boton-secundario" disabled={ocupado} onClick={() => archivar(datos.usuarios.filter(u => seleccion.includes(u.id)).map(u => u.id))}>Archivar seleccionados ({datos.usuarios.filter(u => seleccion.includes(u.id)).length})</Boton>}
       </div>}
       <Campo id="filtrar-pagina" etiqueta="Buscar por nombre, DNI o correo" type="search" maxLength={160} value={busqueda} onChange={e => buscar(e.currentTarget.value)} />
@@ -369,7 +374,7 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
               <td className="p-3">{u.estado === 'ARCHIVADO' || (archivados && estudiantes) ? 'Archivado' : u.estado === 'INACTIVO' ? 'Inactivo' : u.activo ? 'Activo' : 'Inactivo'}</td>
               <td className="p-3"><div className="flex flex-wrap gap-2">
                 {estudiantes && <Boton className="boton-secundario" onClick={() => abrirDetalles(u)}>Detalles</Boton>}
-                {rol === 'ADMINISTRADOR' && <Boton className="boton-secundario" onClick={() => abrirDetalles(u)}>Detalles</Boton>}
+                {rol === 'ADMINISTRADOR' && <Boton className="boton-secundario" onClick={() => { cambiarErrorAdministrador(''); abrirDetalles(u); }}>Detalles</Boton>}
                 {rol === 'DOCENTE' && !estudiantes && <Boton className="boton-secundario" onClick={() => abrirDetalles(u)}>Detalles</Boton>}
               </div></td>
             </tr>)}</tbody>
@@ -386,15 +391,16 @@ export function GestionUsuarios({ seccion, navegar }: { seccion: string; navegar
         </div>
       </>}
     </>}
-    <Ventana abierta={Boolean(verDetalles)} titulo={verDetalles?.rol === 'ADMINISTRADOR' ? 'Detalles del administrador de sede' : verDetalles?.rol === 'DOCENTE' ? 'Detalles del docente' : 'Detalles del estudiante'} cerrar={() => abrirDetalles(undefined)}>
+    <Ventana abierta={Boolean(verDetalles)} titulo={verDetalles?.rol === 'ADMINISTRADOR' ? 'Detalles del administrador de sede' : verDetalles?.rol === 'DOCENTE' ? 'Detalles del docente' : 'Detalles del estudiante'} cerrar={() => { cambiarErrorAdministrador(''); abrirDetalles(undefined); }}>
       {verDetalles?.rol === 'ADMINISTRADOR' ? <div className="grid gap-3">
+        {errorAdministrador && <Estado tipo="error">{errorAdministrador}</Estado>}
         <dl className="grid gap-2 sm:grid-cols-2"><div><dt className="font-semibold">Nombre</dt><dd>{verDetalles.nombre}</dd></div><div><dt className="font-semibold">Correo</dt><dd>{verDetalles.correo}</dd></div><div><dt className="font-semibold">Sede</dt><dd>{(sedes ?? []).find(s => String(s.id) === String(verDetalles.sedeId))?.nombre ?? '—'}</dd></div><div><dt className="font-semibold">Estado</dt><dd>{verDetalles.activo ? 'Activo' : 'Inactivo'}</dd></div></dl>
         {general && verDetalles.id !== sesion?.id && verDetalles.sedeId != null && <Boton className="boton-secundario" disabled={ocupado} onClick={() => {
           const administrador = verDetalles;
           void operar(async () => {
             await solicitar(api + '/' + administrador.id + '/' + (administrador.activo ? 'desactivar' : 'reactivar'), { method: 'PATCH' });
             abrirDetalles({ ...administrador, activo: !administrador.activo, estado: administrador.activo ? 'INACTIVO' : 'ACTIVO' });
-          }, 'Estado actualizado.');
+          }, 'Estado actualizado.', cambiarErrorAdministrador);
         }}>{verDetalles.activo ? 'Desactivar administrador' : 'Reactivar administrador'}</Boton>}
         <p>El administrador gestiona su propia contraseña desde Mi cuenta.</p>
       </div> : verDetalles?.rol === 'DOCENTE' ? <div className="grid gap-3">

@@ -1,7 +1,7 @@
 import { existenIntentosActivos, RendicionModule, rutasOpenApiRendicion, tieneSimulacrosPorCerrar } from './modules/rendicion-examen';
 import { ResultadosModule, rutasOpenApiResultados } from './modules/resultados';
 import { BancoPreguntasModule, crearConsultaNombresCursos, crearConsultaRequierePadron, rutasOpenApiBanco } from './modules/banco-preguntas';
-import { AlmacenArchivosLocal, crearApp, crearPoolPostgres, crearClienteRedis, obtenerConfiguracionRedisDesdeEnv } from './compartido/infraestructura';
+import { crearAlmacenArchivosDesdeEnv, crearApp, crearPoolPostgres, crearClienteRedis, obtenerConfiguracionRedisDesdeEnv } from './compartido/infraestructura';
 import { crearConsultaPostulanteHabilitado, crearConsultasCicloParaRendicion, UsuariosModule } from './modules/usuarios';
 import { RankingReportesModule, rutasOpenApiRanking } from './modules/ranking-reportes';
 import { AnaliticaModule, rutasOpenApiAnalitica } from './modules/analitica';
@@ -23,7 +23,7 @@ const usuariosModule = new UsuariosModule({ pool, cacheConsultas, consultarInten
 
 void usuariosModule.consumidorCargaMasiva.ejecutar();
 
-const almacen = new AlmacenArchivosLocal(process.env.ALMACEN_LOCAL_PATH?.trim() || './uploads');
+const almacen = crearAlmacenArchivosDesdeEnv(pool);
 const limiteSeparataMb = Number(process.env.SEPARATA_MAX_MB ?? '20');
 if (!Number.isFinite(limiteSeparataMb) || limiteSeparataMb <= 0) {
   throw new Error('SEPARATA_MAX_MB debe ser positivo.');

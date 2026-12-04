@@ -51,6 +51,16 @@ test('CA-BP11 extrae Word/PDF localmente, persiste texto y no decide la clave co
   expect(entregas.guardarPropuestas).toHaveBeenCalledWith(entrega.id, expect.any(Array), texto);
 });
 
+test('reconoce numeración OCR cuando el punto se pierde o queda en línea separada', () => {
+  const propuestas = proponerPreguntasDesdeTextoLocal(
+    '1 Pregunta sintética uno\nA) uno\nB) dos\nC) tres\nD) cuatro\nE) cinco\n2\nPregunta sintética dos\nA) seis\nB) siete\nC) ocho\nD) nueve\nE) diez',
+    (() => { let id = 0; return () => `ocr-${++id}`; })(),
+  );
+  expect(propuestas).toHaveLength(2);
+  expect(propuestas.map(p => p.contenido.enunciado)).toEqual(['Pregunta sintética uno', 'Pregunta sintética dos']);
+  expect(propuestas.every(p => p.contenido.correcta === null)).toBe(true);
+});
+
 test('CA-BP11 conserva extracción no estructurada para corrección manual sin inventar preguntas', async () => {
   const { caso, entregas, extraer } = preparar();
   extraer.extraer.mockResolvedValue('Texto sintético sin encabezados ni opciones.');

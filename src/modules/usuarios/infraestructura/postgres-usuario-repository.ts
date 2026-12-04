@@ -147,6 +147,7 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
            password_cambio_obligatorio = CASE WHEN password_hash IS DISTINCT FROM $3 THEN false ELSE password_cambio_obligatorio END,
            password_cambio_motivo = CASE WHEN password_hash IS DISTINCT FROM $3 THEN NULL ELSE password_cambio_motivo END,
            activo = $4,
+           version_sesion = version_sesion + CASE WHEN activo IS DISTINCT FROM $4 THEN 1 ELSE 0 END,
            sede_id = $5,
            curso_principal_id = $6,
            actualizado_en = CURRENT_TIMESTAMP

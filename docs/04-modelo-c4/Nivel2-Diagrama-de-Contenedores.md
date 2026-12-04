@@ -33,7 +33,7 @@ El gráfico histórico agrupa Redis. Las tablas muestran la separación aprobada
 
 **Descripción:** Los usuarios acceden mediante una aplicación web que se comunica con la API principal. La API concentra las funcionalidades del monolito modular y utiliza PostgreSQL para la información permanente, Redis para datos temporales, el almacén de archivos para las separatas y RabbitMQ para distribuir tareas.
 
-Los workers procesan eventos de forma asíncrona: uno calcula resultados y rankings, y otro extrae el texto de las separatas y propone preguntas con apoyo del servicio independiente de IA, que también proporciona las recomendaciones académicas.
+Los workers procesan eventos de forma asíncrona: uno calcula resultados y rankings, y otro procesa separatas y entregas confidenciales de preguntas. Para las entregas administrativas PDF, extrae texto digital con PDF-Parse y usa OCR Tesseract local para páginas escaneadas; ese flujo no envía originales a Gemini. La extracción para separatas conserva los permisos y autorizaciones externos descritos por su módulo.
 
 > **Nota:** Los workers son procesos auxiliares independientes que ejecutan puntos de entrada de la misma base de código Node.js/TypeScript. No son microservicios ni módulos de negocio independientes. Acceden a datos mediante los repositorios de cada módulo y respetan la regla de que cada módulo usa solo sus tablas. El Compose local define ocho contenedores permanentes y uno temporal para migraciones; ese conteo Docker no altera los límites lógicos C4.
 
@@ -50,7 +50,7 @@ Los workers procesan eventos de forma asíncrona: uno calcula resultados y ranki
 | **Caché de consultas** | Redis independiente con expulsión LRU. | Cache-Aside con PostgreSQL como fuente definitiva. | Versiones visibles congeladas y catálogos autorizados de temas, cursos y sedes. |
 | **Sistema de mensajería** | RabbitMQ. | Gestiona la comunicación asíncrona entre la API y los procesos en segundo plano. | Mensajes y eventos de exámenes finalizados y separatas subidas. |
 | **Worker de procesamiento** | Proceso auxiliar Node.js 20 + TypeScript, mismo código del backend. | Consume eventos y calcula resultados sin bloquear las solicitudes principales. No es un microservicio. | Exámenes finalizados, puntajes y resultados. |
-| **Worker de documentos** | Proceso auxiliar Node.js 20 + TypeScript, mismo código del backend. | Extrae el texto de las separatas (directo en Word y PDF con texto; con IA en imágenes y PDF escaneados) y genera propuestas de preguntas. No es un microservicio. | Separatas, texto extraído y preguntas propuestas pendientes de aprobación. |
+| **Worker de documentos** | Proceso auxiliar Node.js 20 + TypeScript con PDF-Parse y Tesseract/idioma spa instalados en la imagen runtime. | Procesa separatas y entregas PDF administrativas con colas independientes. Las entregas administrativas usan extracción local, OCR secuencial y propuestas que requieren curso/clave y validación administrativa; el worker conserva el original y no es un microservicio. | Separatas, documentos administrativos, referencias visuales y propuestas pendientes de revisión. |
 | **Almacén de archivos** | Por definir. | Guarda las separatas originales fuera de la base de datos. | Archivos Word, PDF e imágenes subidos por los docentes. |
 
 ### Sistema independiente
@@ -86,6 +86,10 @@ Los workers procesan eventos de forma asíncrona: uno calcula resultados y ranki
 | Servicio de IA | API y Worker de documentos | Devuelve recomendaciones, texto leído y preguntas propuestas. | Respuesta HTTPS/REST (propuesta) |
 
 > Las comunicaciones internas y los protocolos representan el diseño propuesto y deberán confirmarse durante el desarrollo.
+
+### Adenda Sprint 3 · entregas administrativas PDF (2026-12-04)
+
+La tecnología del worker se amplía con Tesseract local para la ruta administrativa de PDF escaneado; no cambia el límite C4 ni crea otro contenedor lógico. PostgreSQL conserva propuestas y estados, RabbitMQ entrega IDs opacos, y `AlmacenArchivos` mantiene el original. Migración 039 y capacidad de la imagen de despliegue aún deben validarse en el entorno de pruebas/deploy autorizado.
 
 ---
 

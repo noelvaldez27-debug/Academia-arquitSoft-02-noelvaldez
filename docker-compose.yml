@@ -91,6 +91,7 @@ services:
     ports:
       - "${PORT:-3000}:3000"
     environment: &entorno-backend
+      ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS: ${ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS:-false}
       NODE_ENV: ${NODE_ENV:-development}
       PORT:     ${PORT:-3000}
       ANALITICA_IA: ${ANALITICA_IA:-local}

@@ -13,6 +13,11 @@ import { ProcesarEntregaPreguntasUseCase } from './aplicacion/procesar-entrega-p
 import { PostgresEntregaPreguntasRepository } from './infraestructura/postgres-entrega-preguntas-repository';
 import { RabbitmqEntregaPreguntasAdapter } from './infraestructura/rabbitmq-entrega-preguntas.adapter';
 import { EntregaPreguntasWorker } from './infraestructura/entrega-preguntas.worker';
+import { PostgresEntregaAdministrativaPdfRepository } from './infraestructura/postgres-entrega-administrativa-pdf.repository';
+import { RabbitmqEntregaAdministrativaPdfAdapter } from './infraestructura/rabbitmq-entrega-administrativa-pdf.adapter';
+import { ProcesarEntregaAdministrativaPdfUseCase } from './aplicacion/procesar-entrega-administrativa-pdf.use-case';
+import { ExtractorPdfAdministrativoAdapter } from './infraestructura/extractor-pdf-administrativo.adapter';
+import { TesseractOcrAdapter } from './infraestructura/tesseract-ocr.adapter';
 
 export function crearWorkerSeparatas(pool: Pool, almacen: AlmacenArchivos, ia: ServicioIA, generarId: () => string) {
   const extraer = new ExtraerTextoUseCase({
@@ -23,6 +28,7 @@ export function crearWorkerSeparatas(pool: Pool, almacen: AlmacenArchivos, ia: S
     new PostgresSeparataRepository(pool), new PostgresPreguntaRepository(pool), almacen, extraer, ia, generarId,
   );
   const separatas = new SeparataWorker(pool, new RabbitmqSeparataAdapter(pool), procesar);
+  const pdfAdministrativoHabilitado = process.env.ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS === 'true';
   const entregas = new EntregaPreguntasWorker(pool, new RabbitmqEntregaPreguntasAdapter(pool),
     new ProcesarEntregaPreguntasUseCase(
       new PostgresEntregaPreguntasRepository(pool), almacen,
@@ -30,7 +36,9 @@ export function crearWorkerSeparatas(pool: Pool, almacen: AlmacenArchivos, ia: S
         'application/pdf': new ExtractorPdfAdapter(),
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document': new ExtractorDocxAdapter(),
       }, generarId,
-    ));
+    ), pdfAdministrativoHabilitado ? new RabbitmqEntregaAdministrativaPdfAdapter(pool) : undefined,
+    pdfAdministrativoHabilitado ? new ProcesarEntregaAdministrativaPdfUseCase(new PostgresEntregaAdministrativaPdfRepository(pool), almacen,
+      new ExtractorPdfAdministrativoAdapter(new TesseractOcrAdapter()), generarId) : undefined);
   return {
     ejecutar: async (): Promise<never> => {
       await Promise.all([separatas.ejecutar(), entregas.ejecutar()]);

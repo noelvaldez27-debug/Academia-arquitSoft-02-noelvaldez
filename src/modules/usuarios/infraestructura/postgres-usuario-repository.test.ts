@@ -153,6 +153,8 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
 
     await repo.actualizar(admin);
 
+    expect(String(mockQuery.mock.calls[0][0])).toContain('UPDATE usuarios');
+    expect(String(mockQuery.mock.calls[0][0])).toContain('version_sesion = version_sesion + CASE WHEN activo IS DISTINCT FROM $4 THEN 1 ELSE 0 END');
     expect(mockQuery).toHaveBeenCalledWith(
       expect.stringContaining('UPDATE usuarios'),
       [

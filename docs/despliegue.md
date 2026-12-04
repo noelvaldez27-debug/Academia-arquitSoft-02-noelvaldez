@@ -261,6 +261,9 @@ Variables adicionales/relevantes en el mismo servicio:
 | `NODE_ENV` | `production` |
 | `PORT` | `10000` (o el puerto configurado para el servicio) |
 | `ALMACEN_LOCAL_PATH` | `/app/uploads` |
+| `ALMACEN_PROVEEDOR` | `local` (predeterminado); `postgres` requiere migración 036 en la misma base de aplicación |
+| `ALMACEN_MAX_ARCHIVO_BYTES` | `20971520` (20 MiB, solo proveedor PostgreSQL) |
+| `ALMACEN_MAX_TOTAL_BYTES` | `268435456` (256 MiB, cuota compartida del proveedor PostgreSQL) |
 | `DB_POOL_MAX_API` | `2` como punto de partida para este perfil compartido |
 | `DB_POOL_MAX_WORKER` | `1` (lo usan separatas y resultados; máximo teórico combinado: 4 conexiones) |
 | `REDIS_CACHE_HOST` | vacío/omitido para deshabilitar la caché de consultas opcional |
@@ -389,3 +392,22 @@ Con la configuración local descrita en esta guía, ejecutar `docker compose up 
 Para desarrollar la SPA con el backend local en el puerto 3000, ejecutar `npm ci --prefix frontend` y `npm --prefix frontend run dev`. Vite reenvía /api/ al backend. Se puede definir FRONTEND_API_LOCAL para un destino local alternativo. Para una compilación, ejecutar `npm --prefix frontend run build`. Las pruebas de componentes se ejecutan con `npm --prefix frontend test -- --runInBand --coverage`. Tras compilar, ejecutar `npm --prefix frontend exec -- playwright install chromium` y `npm --prefix frontend run test:e2e`, o definir PLAYWRIGHT_CHANNEL=msedge si Edge está instalado.
 
 El acceso mantiene el JWT en memoria y una recarga devuelve al inicio de sesión. La interfaz reserva destinos por rol y deriva las contraseñas provisionales a una pantalla restringida. Los formularios de gestión de usuarios, incluido el cambio inicial, pertenecen a la Fase 1.
+
+### OCR local para PDF administrativo
+
+La imagen backend/worker incorpora Tesseract CLI y datos `spa`; no se añade un servicio externo ni dependencia npm. `worker-separatas` utiliza PDF-Parse para texto digital y rasteriza únicamente las páginas escaneadas a 1000 px con la librería ya instalada. El OCR se serializa por página, fija `OMP_THREAD_LIMIT=1`, limita cada imagen a 1,5 MB, cada salida a 1 MB, cada página a 20 s, cada documento a 300 páginas/5 minutos, y visuales extraídos a 4 MB por PDF. Máximo de propuestas: 500. No se requieren nuevas variables de entorno; se reutiliza `SEPARATA_MAX_MB` y el proveedor existente `ALMACEN_PROVEEDOR`.
+
+El despliegue todavía requiere reconstruir la imagen para incluir el ejecutable y el idioma español, y ejecutar migración 039 en un entorno de pruebas antes de cualquier cambio operativo. El archivo efímero de Render no constituye almacenamiento persistente; configurar `ALMACEN_PROVEEDOR=postgres` requiere la migración BYTEA 036 ya validada en local, pero no verificada en Render en esta etapa. No se declara compatibilidad de memoria, tiempo o fidelidad OCR con el plan gratuito; se requiere medirlo con corpus sintético representativo. Originales y páginas se consultan con autenticación y aislamiento por sede.
+
+
+La imagen declara Tesseract CLI y datos spa, pero su construcción y ejecución no se verificaron porque Docker no conectó con el daemon. Antes de desplegar, construir y comprobar el worker en un entorno aislado; no se ha probado Tesseract real ni migración 039 en Render. El procesamiento limita OCR a 1,5 MB por imagen, 1 MB de salida, 20 s/página, 300 páginas/5 min por documento y 4 MB de visuales. Estos topes no prueban compatibilidad con Render gratuito ni extracción fiel de 100 preguntas.
+
+Evidencia adicional del usuario: construcción de `worker-separatas` exitosa en 80,5 s; Tesseract 5.5.1 y `spa` disponibles. Aún falta ejecutar el script sintético de OCR real para validar extracción y recursos. El script `scripts/prueba-ocr-administrativo-docker.cjs` se ejecuta en el contenedor existente con un bind mount, sin arrancar workers ni conectar servicios. No se afirma compatibilidad de Render Free ni rendimiento para 100 preguntas.
+### Preparación de versión estable Render — carga PDF administrativa desactivada
+
+La carga administrativa directa de PDF queda apagada por defecto en frontend, API y worker. En Render fijar `ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS=false`; la UI estable tampoco muestra la modalidad PDF (el código permanece disponible para reactivación posterior). Las rutas administrativas responden 404 y el worker no consume/publica esa cola. El flujo docente, la gestión normal del banco, las correcciones de usuarios/Excel y el almacén BYTEA quedan habilitados.
+
+Para Render PostgreSQL persistente: `ALMACEN_PROVEEDOR=postgres`, `ALMACEN_MAX_ARCHIVO_BYTES=20971520`, `ALMACEN_MAX_TOTAL_BYTES=268435456`; mantener `DB_SSL=true`. Antes del despliegue respaldar la base. Según la última trazabilidad, confirmar si 035 sigue pendiente; el migrador aplica solo migraciones nuevas en orden. Ejecutar `npm run migrar` desde Shell del servicio backend antes de habilitar la aplicación. La 036 es necesaria para BYTEA; 037–039 añaden las tablas del flujo PDF, que permanece deshabilitado. La integración 039 fue aprobada por el usuario (1/1, 4.468 s); no se afirma aplicación en Render.
+
+Limitaciones que siguen abiertas: OCR real del corpus de 100 preguntas y E2E/validación integral de carga administrativa PDF. No convertir resultados fallidos o no ejecutados en aprobaciones.
+Validación de la preparación estable: backend build PASS; rutas HTTP administrativas aisladas PASS, 1 suite/7 pruebas (incluye 404 al deshabilitar); frontend build PASS; `entregas.test.tsx` PASS, 1 suite/6 pruebas, incluyendo el modo PDF solo con prop opt-in y la UI estable oculta por defecto. Esta ejecución emitió advertencias React `act(...)` durante consultas asíncronas, sin fallos de test. No se ejecutó Playwright real ni CI en esta preparación.

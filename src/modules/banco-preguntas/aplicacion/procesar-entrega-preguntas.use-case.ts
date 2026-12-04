@@ -5,11 +5,13 @@ import { ExtractorDeTextoPort } from './extractor-de-texto.port';
 
 export function proponerPreguntasDesdeTextoLocal(texto: string, generarId: () => string): PropuestaEntregaPregunta[] {
   const resultado: PropuestaEntregaPregunta[] = [];
+  let paginaActual: number | undefined;
   let borrador: { enunciado: string[]; alternativas: Partial<Record<'A' | 'B' | 'C' | 'D' | 'E', string>>;
     alternativaActual?: 'A' | 'B' | 'C' | 'D' | 'E';
     visuales: import('../../../compartido/dominio/elementos-visuales').VisualesPregunta;
-    avisosExtraccion: string[] } | null = null;
+    avisosExtraccion: string[]; paginaInicio?: number } | null = null;
   const avisosPrevios: string[] = [];
+  let ignorarClaveSolucion = false;
 
   const guardar = () => {
     if (!borrador) return;
@@ -18,6 +20,7 @@ export function proponerPreguntasDesdeTextoLocal(texto: string, generarId: () =>
     resultado.push({
       id: generarId(), estado: 'PENDIENTE_VALIDACION', contenido: {
         enunciado: borrador.enunciado.join('\n').trim(), alternativas, correcta: null,
+        ...(borrador.paginaInicio !== undefined ? { paginaInicio: borrador.paginaInicio } : {}),
         ...(Object.keys(borrador.visuales).length ? { visuales: borrador.visuales } : {}),
         ...(borrador.avisosExtraccion.length ? { avisosExtraccion: borrador.avisosExtraccion } : {}),
       },
@@ -26,13 +29,32 @@ export function proponerPreguntasDesdeTextoLocal(texto: string, generarId: () =>
 
   for (const original of texto.replace(/\r\n?/g, '\n').split('\n')) {
     const linea = original.trim();
-    const pregunta = /^(?:pregunta\s*)?(\d{1,3})\s*[.)-:]\s*(.*)$/i.exec(linea);
+    const marcadorPagina = /^\[\[EVALUA-REVISION:([A-Za-z0-9+/=]+)\]\]$/.exec(linea);
+    if (marcadorPagina) {
+      try {
+        const visual = JSON.parse(Buffer.from(marcadorPagina[1], 'base64').toString('utf8'));
+        if (visual.tipo === 'pagina' && Number.isInteger(visual.numero) && visual.numero > 0) {
+          paginaActual = visual.numero;
+          continue;
+        }
+      } catch { /* Marcador inválido: no afecta al texto extraído. */ }
+    }
+      // OCR suele perder el punto separador. Solo aceptamos el espacio si sigue
+      // el rótulo explícito "Pregunta/Enunciado", o si el número quedó aislado.
+      const pregunta = /^(?:pregunta\s*)?(\d{1,3})(?:(?:\s*[.)-:]\s*|\s+(?=(?:pregunta|enunciado)\b))(.*)|\s*)$/i.exec(linea);
     if (pregunta) {
       guardar();
+      ignorarClaveSolucion = false;
       borrador = { enunciado: pregunta[2] ? [pregunta[2]] : [], alternativas: {}, visuales: {},
-        avisosExtraccion: avisosPrevios.splice(0) };
+        avisosExtraccion: avisosPrevios.splice(0), paginaInicio: paginaActual };
       continue;
     }
+    if (/^(?:claves?|respuestas?|soluciones?)(?:\s+(?:correct[ao]s?|del\s+(?:examen|simulacro)))?\s*[:=-]?.*$/i.test(linea) ||
+        /^(?:clave|respuesta(?:\s+correcta)?|soluci[oó]n)\s*[:=-]/i.test(linea)) {
+      ignorarClaveSolucion = true;
+      continue;
+    }
+    if (ignorarClaveSolucion) continue;
     const marcador = /^\[\[EVALUA-REVISION:([A-Za-z0-9+/=]+)\]\]$/.exec(linea);
     if (borrador && marcador) {
       try {
@@ -59,7 +81,7 @@ export function proponerPreguntasDesdeTextoLocal(texto: string, generarId: () =>
       } catch { /* Marcadores malformados no se convierten en contenido publicable. */ }
       continue;
     }
-    if (!borrador || !linea || /^(?:clave|respuesta\s+correcta)\s*[:=-]/i.test(linea)) continue;
+    if (!borrador || !linea) continue;
     const opcion = /^([A-E])\s*[).:-]\s*(.*)$/i.exec(linea);
     if (opcion) {
       const clave = opcion[1].toUpperCase() as 'A' | 'B' | 'C' | 'D' | 'E';
@@ -73,6 +95,14 @@ export function proponerPreguntasDesdeTextoLocal(texto: string, generarId: () =>
     }
   }
   guardar();
+  for (const propuesta of resultado) {
+    const alternativas = propuesta.contenido.alternativas as Record<string, string | undefined>;
+    const faltantes = ['A', 'B', 'C', 'D', 'E'].filter(clave => !alternativas[clave]?.trim());
+    if (faltantes.length) {
+      const avisos = propuesta.contenido.avisosExtraccion as string[] | undefined;
+      propuesta.contenido.avisosExtraccion = [...(avisos ?? []), `Faltan alternativas ${faltantes.join(', ')}; completa la revisión desde el original.`];
+    }
+  }
   return resultado;
 }
 

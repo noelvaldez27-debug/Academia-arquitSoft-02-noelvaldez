@@ -43,6 +43,18 @@ beforeEach(() => {
     }
     if (ruta === '/api/banco-preguntas/simulacros/simulacro-sintetico/entregas') return { datos: [], pagina: 1, hayMas: false };
     if (ruta === '/api/banco-preguntas/entregas' && opciones?.method === 'POST') return { id: 'entrega-sintetica' };
+    if (ruta === '/api/banco-preguntas/simulacros/simulacro-sintetico/entregas-administrativas-pdf' && opciones?.method === 'POST') return { id: 'entrega-admin-sintetica' };
+    if (ruta === '/api/banco-preguntas/entregas-administrativas-pdf/entrega-admin-sintetica') return {
+      id: 'entrega-admin-sintetica', sedeId: '4', simulacroId: sim.id, estado: 'PENDIENTE_REVISION', propuestas: [{
+        id: 'propuesta-admin-sintetica', numero: 1, cursoId: null, paginaInicio: 1, estado: 'PENDIENTE_VALIDACION', contenido: {
+          enunciado: 'Pregunta administrativa sintética', correcta: null,
+          alternativas: { A: 'uno', B: 'dos', C: 'tres', D: 'cuatro', E: 'cinco' },
+          visuales: { enunciado: [{ tipo: 'formula', texto: 'x + 1' }] },
+        },
+      }],
+    };
+    if (ruta === '/api/banco-preguntas/entregas-administrativas-pdf/entrega-admin-sintetica/archivo') return new Blob(['%PDF-original-sintetico']);
+    if (ruta.includes('/entregas-administrativas-pdf/entrega-admin-sintetica/propuestas/') && opciones?.method === 'PUT') return { estado: 'VALIDADA' };
     if (ruta === '/api/banco-preguntas/entregas/entrega-sintetica') return {
       id: 'entrega-sintetica', sedeId: '4', cursoId: 'algebra', simulacroId: sim.id,
       docenteId: 'actor-sintetico', mime: 'application/pdf', estado: 'PENDIENTE_REVISION', motivoError: null,
@@ -64,6 +76,7 @@ it('docente envía un documento y aporta explícitamente la clave al validar una
   await user.selectOptions(await screen.findByLabelText('Sede titular'), '4');
   await screen.findByRole('option', { name: /Primer simulacro/ });
   await user.selectOptions(await screen.findByLabelText('Simulacro'), sim.id);
+  expect(screen.getByRole('button', { name: 'Enviar documento' })).toBeDisabled();
   expect((screen.getByLabelText('Simulacro') as HTMLSelectElement).value).toBe(sim.id);
   const archivo = new window.File(['%PDF-1.7 documento sintético'], 'preguntas-sinteticas.pdf', { type: 'application/pdf' });
   const entradaArchivo = screen.getByLabelText('Documento DOCX o PDF') as HTMLInputElement;
@@ -101,6 +114,75 @@ it('docente envía un documento y aporta explícitamente la clave al validar una
           textoAlternativo: 'Gráfico sintético de la pregunta' }] },
     }) }));
   });
+});
+
+it('explica cuando no hay simulacros con cupo configurado para el titular y su sede', async () => {
+  iniciar('docente');
+  solicitar.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/banco-preguntas/mi-curso') return { id: 'algebra', nombre: 'Álgebra' };
+    if (ruta === '/api/banco-preguntas/mi-curso/sedes') return [{ id: '4', nombre: 'Sede sintética' }];
+    if (ruta === '/api/banco-preguntas/mi-curso/simulacros?sedeId=4') return [];
+    return undefined;
+  });
+  const user = userEvent.setup();
+  render(<GestionEntregas />);
+  await screen.findByRole('option', { name: 'Sede sintética' });
+  await user.selectOptions(await screen.findByLabelText('Sede titular'), '4');
+  expect(await screen.findByText(/configure una cantidad requerida para tu curso/)).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Enviar documento' })).toBeDisabled();
+  expect(solicitar).toHaveBeenCalledWith('/api/banco-preguntas/mi-curso/simulacros?sedeId=4', expect.anything());
+});
+
+it('administra un PDF sintético: carga, seguimiento, revisión mult curso, clave manual y original protegido', async () => {
+  const user = userEvent.setup(); iniciar('general'); render(<GestionEntregas cargaPdfAdministrativaHabilitada />);
+  await user.click(screen.getByLabelText('Cargar PDF administrativo'));
+  await user.selectOptions(await screen.findByLabelText('Simulacro no publicado'), sim.id);
+  const archivo = new window.File(['%PDF-1.7 sintético'], 'examen-sintetico.pdf', { type: 'application/pdf' });
+  await user.upload(screen.getByLabelText('PDF del examen'), archivo);
+  fireEvent.submit(screen.getByLabelText('PDF del examen').closest('form')!);
+  expect(await screen.findAllByText('Pregunta administrativa sintética')).toHaveLength(2);
+  expect(screen.getByText('Revisión administrativa pendiente')).toBeVisible();
+  expect(screen.getByText('x + 1')).toBeVisible();
+  await user.selectOptions(screen.getByLabelText('Curso asignado'), 'algebra');
+  await user.selectOptions(screen.getByLabelText('Clave correcta proporcionada por el administrador'), 'C');
+  await user.click(screen.getByRole('button', { name: 'Validar y agregar al banco' }));
+  await waitFor(() => expect(solicitar).toHaveBeenCalledWith(
+    '/api/banco-preguntas/entregas-administrativas-pdf/entrega-admin-sintetica/propuestas/propuesta-admin-sintetica',
+    expect.objectContaining({ method: 'PUT', datos: expect.objectContaining({ cursoId: 'algebra', correcta: 'C',
+      enunciado: 'Pregunta administrativa sintética', alternativas: { A:'uno', B:'dos', C:'tres', D:'cuatro', E:'cinco' } }) }),
+  ));
+  await user.click(screen.getByRole('button', { name: 'Abrir PDF original para revisión' }));
+  await waitFor(() => expect(solicitar).toHaveBeenCalledWith(
+    '/api/banco-preguntas/entregas-administrativas-pdf/entrega-admin-sintetica/archivo', { formato: 'archivo' },
+  ));
+});
+
+it('mantiene oculta por defecto la carga administrativa PDF en la versión estable', () => {
+  iniciar('general'); render(<GestionEntregas />);
+  expect(screen.queryByRole('radio', { name: 'Cargar PDF administrativo' })).not.toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Administrar selección de preguntas' })).toBeInTheDocument();
+});
+
+it('distingue el error de consulta y permite reintentar la lista docente', async () => {
+  iniciar('docente');
+  let falloInicial = true;
+  solicitar.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/banco-preguntas/mi-curso') return { id: 'algebra', nombre: 'Álgebra' };
+    if (ruta === '/api/banco-preguntas/mi-curso/sedes') return [{ id: '4', nombre: 'Sede sintética' }];
+    if (ruta === '/api/banco-preguntas/mi-curso/simulacros?sedeId=4') {
+      if (falloInicial) { falloInicial = false; throw new Error('interno-sintetico-no-visible'); }
+      return [sim];
+    }
+    return undefined;
+  });
+  const user = userEvent.setup();
+  render(<GestionEntregas />);
+  await screen.findByRole('option', { name: 'Sede sintética' });
+  await user.selectOptions(await screen.findByLabelText('Sede titular'), '4');
+  expect(await screen.findByText(/No se pudo consultar la lista de simulacros/)).toBeVisible();
+  expect(screen.queryByText('interno-sintetico-no-visible')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Reintentar simulacros' }));
+  expect(await screen.findByRole('option', { name: /Primer simulacro/ })).toBeVisible();
 });
 
 it('administrador de sede configura el cupo, selecciona exactamente una candidata y publica', async () => {
