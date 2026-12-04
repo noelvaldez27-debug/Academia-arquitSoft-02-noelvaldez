@@ -246,6 +246,35 @@ En Docker Compose local, las tres banderas se pasan con valor predeterminado `fa
 
 La plataforma inicialmente planificada en ADR-013 era AWS/EC2. El despliegue que el usuario está iniciando ahora usa Render y servicios externos; esta adaptación de transporte no modifica la arquitectura del monolito ni actualiza por sí sola el ADR. La decisión y el estado del despliegue deberán reconciliarse en la documentación de Sprint 3 cuando se confirme la topología final.
 
+### API y workers en un único servicio backend de Render
+
+El perfil exclusivo de Render se activa con el comando de inicio `node dist/scripts/iniciar-render.js`, que inicia como procesos Node separados la API (`dist/index.js`), el worker de separatas y el worker de resultados. Si un hijo termina inesperadamente, el supervisor registra el proceso afectado, envía `SIGTERM` a los hermanos y, al vencer 10 segundos, escala a `SIGKILL`; también reenvía `SIGTERM`/`SIGINT` recibidos del servicio. Un `SIGTERM` normal permite que los hijos cierren su proceso: el broker recupera mensajes no confirmados del worker de resultados. No se ha medido una ventana de drenaje para peticiones HTTP en curso.
+
+El `CMD` del Dockerfile permanece en `node dist/index.js`; Docker Compose no se modifica y conserva `backend`, `worker-separatas` y `worker-resultados` en sus contenedores y comandos independientes. En el servicio backend Render selecciona Docker runtime y define explícitamente el comando indicado arriba. La configuración de Compose puede validarse sin levantar servicios con `docker compose config --quiet`.
+
+Configura el servicio backend existente en Render como **Web Service / Docker**: `Root Directory` en la raíz del repositorio, `Dockerfile Path`=`Dockerfile`, `Docker Context`=`.` y **Docker Command**=`node dist/scripts/iniciar-render.js`. Configura el puerto HTTP según el servicio; Render usa `PORT=10000` por defecto y la API escucha el valor de esa variable.
+
+Variables adicionales/relevantes en el mismo servicio:
+
+| Variable | Valor |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `PORT` | `10000` (o el puerto configurado para el servicio) |
+| `ALMACEN_LOCAL_PATH` | `/app/uploads` |
+| `DB_POOL_MAX_API` | `2` como punto de partida para este perfil compartido |
+| `DB_POOL_MAX_WORKER` | `1` (lo usan separatas y resultados; máximo teórico combinado: 4 conexiones) |
+| `REDIS_CACHE_HOST` | vacío/omitido para deshabilitar la caché de consultas opcional |
+| `SEPARATAS_IA_PROVEEDOR` | `simulado` salvo autorización distinta para usar IA real |
+| `DB_SSL`, `REDIS_TLS`, `RABBITMQ_TLS` | `true` para los endpoints externos que requieren TLS |
+
+Mantén las variables ya configuradas de PostgreSQL, Redis activo y CloudAMQP (`DB_HOST/PORT/NAME/USER/PASSWORD`, `REDIS_HOST/PORT/PASSWORD`, `RABBITMQ_HOST/PORT/USER/PASSWORD/VHOST`) con los datos provistos por cada servicio. No copies secretos en archivos ni los compartas en documentación. La recomendación de pool reserva hasta 4 conexiones simultáneas al sumar API y los dos workers; verifica ese total contra el límite contratado de PostgreSQL. Cada proceso tiene su propio pool, no comparten un pool Node.
+
+No configures `REDIS_CACHE_HOST` con el host del Redis activo de Upstash: la caché de consultas es opcional y distinta del Redis que conserva estado temporal de exámenes. Al dejar el host vacío, el adaptador de caché no crea una conexión; la API continúa consultando sus fuentes definitivas. Solo habilita una instancia de caché separada si se configura y valida aparte.
+
+Los tres procesos del mismo contenedor comparten `/app/uploads`, así que el backend y el worker de separatas ven el mismo archivo mientras esa instancia existe. El sistema de archivos de Render es efímero: redeploy, reinicio o suspensión pueden borrar separatas originales. Además, los servicios web gratuitos se suspenden tras 15 minutos sin tráfico entrante y pueden tardar cerca de un minuto en despertar; esto suspende también los workers del contenedor y retrasa el consumo de RabbitMQ. Una tarea en cola puede perder acceso a su archivo local después de reiniciar. El almacenamiento local no es adecuado para conservar originales en este perfil: la solución duradera requiere almacenamiento de objetos compartido (ADR-012) o disco persistente en un plan compatible, fuera de esta implementación.
+
+Los procesos comparten también el límite de CPU y memoria del servicio. En el plan Free, la ficha actual indica 0.1 CPU y 512 MB de RAM; tres runtimes Node pueden superar ese presupuesto según la carga y provocar reinicios por memoria. Esta configuración no se ha perfilado en Render y no garantiza disponibilidad continua ni capacidad productiva. Render Free no ofrece escalado a varias instancias; incluso con un plan escalable, archivos locales no serían compartidos entre instancias. Supervisar métricas y logs tras el despliegue; separar los workers en servicios propios o usar un plan con recursos/durabilidad adecuados si el uso lo requiere.
+
 ### Frontend Docker/Nginx en Render
 
 Para el servicio frontend, selecciona **Web Service** con runtime Docker, `Root Directory: frontend`, `Dockerfile Path: Dockerfile` y `Docker Context: .`; deja el comando de inicio sin sobrescribir para que use el `CMD` de Nginx. Render asigna `PORT=10000` por defecto y la configuración escucha ese valor; si cambias el puerto del servicio, la misma variable debe coincidir.
