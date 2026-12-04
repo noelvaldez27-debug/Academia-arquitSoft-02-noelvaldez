@@ -671,3 +671,11 @@ Seguridad: el registro previo informa un resultado de instalación de PDFKit de 
 
 La matriz de campaña y las decisiones de aprobación/no aprobación quedan en docs/sprint-2.md y specs/validacion-sprint-2/spec.md. AC03, AC06, AC10 y Sprint 2 permanecen abiertos; Sprint 3 no iniciado. No se ejecutaron k6, migraciones, pruebas integrales, despliegues ni cambios de datos.
 Validaciones de consolidación (Codex, 2026-12-03): pruebas focalizadas Node 8/8 PASS; node --check del preparador, resumen seguro, dashboard, verificador y script k6 PASS; AST de los dos runners PowerShell PASS. Tres combinaciones de docker compose config --quiet aprobaron con variables sintéticas temporales de pool/hilos; no arrancaron servicios. No se ejecutaron Jest integral, Playwright, compilaciones, k6 ni campañas en esta consolidación. git diff --check se verificará al cerrar la preparación.
+
+## Preparación de conexiones TLS para Render · 2026-12-03
+
+Se añadieron `DB_SSL`, `REDIS_TLS` y `RABBITMQ_TLS`, opcionales y apagadas por defecto. PostgreSQL y Redis configuran `rejectUnauthorized: true`; RabbitMQ cambia de `amqp` a `amqps`, manteniendo la verificación TLS predeterminada de Node.js. Valores distintos de `true`/`false` se rechazan. Compose propaga las opciones mediante el entorno compartido que heredan API, workers y migraciones; `seed-admin` y el migrador usan el mismo adaptador PostgreSQL.
+
+Evidencia ejecutada por Codex: suites `conexion-postgres.test.ts`, `conexion-redis.test.ts` y `conexion-rabbitmq.test.ts`: 3/3 suites, 40/40 pruebas PASS; `npm run build` PASS; `docker compose config --quiet` PASS (solo validación estática, sin iniciar contenedores). No se conectó a servicios cloud, no se aplicaron migraciones, no se desplegó ni se modificaron datos externos.
+
+La guía de despliegue documenta las variables que Render debe recibir por servicio. La topología Render/servicios administrados indicada por el usuario difiere del destino AWS/EC2 descrito en ADR-013; el ADR no se cambió en esta adaptación de transporte y su reconciliación queda pendiente junto con la confirmación de la topología final. Siguiente paso exacto: configurar en Render los valores provistos por PostgreSQL, Redis y CloudAMQP, verificar conectividad segura y completar el procedimiento de despliegue autorizado. Sin commits ni push.

@@ -228,9 +228,23 @@ Si deseas ejecutar las pruebas unitarias y de integración en tu computadora sin
 
 ---
 
-## 10. Despliegue en la nube (AWS)
+## 10. Conexiones seguras para el despliegue en Render
 
-El despliegue en la nube mediante AWS corresponde a la planificación del Sprint 3 y se encuentra actualmente pendiente de ejecución. Las instrucciones contenidas en este documento aplican exclusivamente al entorno de desarrollo local.
+La configuración de conexiones cifradas queda preparada para el despliegue solicitado con Render y servicios administrados externos. Esta sección documenta las variables, pero no significa que se haya creado o desplegado ningún servicio. Las migraciones externas deben ejecutarse solo mediante un procedimiento aprobado por el usuario.
+
+Configura en el entorno de Render las variables de conexión entregadas por cada proveedor; no copies credenciales reales al repositorio:
+
+| Servicio | Variables requeridas | Cifrado |
+| --- | --- | --- |
+| PostgreSQL administrado | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | `DB_SSL=true` |
+| Redis administrado | `REDIS_HOST`, `REDIS_PORT`, `REDIS_PASSWORD` | `REDIS_TLS=true` cuando el endpoint provisto use TLS |
+| CloudAMQP | `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD`, `RABBITMQ_VHOST` | `RABBITMQ_TLS=true` para usar AMQPS; usa el puerto TLS que indique CloudAMQP |
+
+Las tres banderas aceptan solamente `true` o `false`; si se omiten, el valor es `false`. PostgreSQL y Redis se configuran con `rejectUnauthorized: true`; AMQPS usa la validación TLS predeterminada de Node.js. No desactives la validación del certificado. En Render configura las variables en el servicio API y en cada worker, migrador o tarea de seed que se conecte directamente a esos servicios. El proceso usa los mismos adaptadores compartidos, por lo que los scripts de migración/seed y los workers reciben la misma configuración.
+
+En Docker Compose local, las tres banderas se pasan con valor predeterminado `false`, conservando las conexiones locales existentes. Para proveedores TLS con una autoridad certificadora privada, configura el certificado de confianza siguiendo el mecanismo documentado por el proveedor y Render; no sustituyas la validación por una opción insegura.
+
+La plataforma inicialmente planificada en ADR-013 era AWS/EC2. El despliegue que el usuario está iniciando ahora usa Render y servicios externos; esta adaptación de transporte no modifica la arquitectura del monolito ni actualiza por sí sola el ADR. La decisión y el estado del despliegue deberán reconciliarse en la documentación de Sprint 3 cuando se confirme la topología final.
 
 ## 11. Verificación local de Banco de Preguntas
 

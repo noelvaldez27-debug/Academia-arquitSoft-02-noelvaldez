@@ -34,6 +34,7 @@ describe('Conexión PostgreSQL', () => {
       process.env.DB_NAME = 'db_test';
       process.env.DB_USER = 'usuario_test';
       process.env.DB_PASSWORD = 'password_test';
+      delete process.env.DB_SSL;
 
       const config = obtenerConfiguracionPostgresDesdeEnv();
 
@@ -44,6 +45,30 @@ describe('Conexión PostgreSQL', () => {
         user: 'usuario_test',
         password: 'password_test',
       });
+    });
+
+    it('mantiene SSL apagado por defecto y lo habilita validando el certificado', () => {
+      process.env.DB_HOST = 'postgres.host.local';
+      process.env.DB_PORT = '5432';
+      process.env.DB_NAME = 'db_test';
+      process.env.DB_USER = 'usuario_test';
+      process.env.DB_PASSWORD = 'password_test';
+      expect(obtenerConfiguracionPostgresDesdeEnv()).not.toHaveProperty('ssl');
+
+      process.env.DB_SSL = 'true';
+      expect(obtenerConfiguracionPostgresDesdeEnv().ssl).toEqual({ rejectUnauthorized: true });
+      process.env.DB_SSL = 'false';
+      expect(obtenerConfiguracionPostgresDesdeEnv()).not.toHaveProperty('ssl');
+    });
+
+    it('rechaza valores DB_SSL distintos de true o false', () => {
+      process.env.DB_HOST = 'postgres.host.local';
+      process.env.DB_PORT = '5432';
+      process.env.DB_NAME = 'db_test';
+      process.env.DB_USER = 'usuario_test';
+      process.env.DB_PASSWORD = 'password_test';
+      process.env.DB_SSL = 'require';
+      expect(() => obtenerConfiguracionPostgresDesdeEnv()).toThrow('DB_SSL debe ser "true" o "false".');
     });
 
     it('debe fallar si falta DB_HOST', () => {

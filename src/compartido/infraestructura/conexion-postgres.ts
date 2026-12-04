@@ -8,6 +8,14 @@ function obtenerVariableEntorno(nombre: string): string {
   return valor;
 }
 
+function obtenerOpcionTls(nombre: string): boolean {
+  const valor = process.env[nombre]?.trim().toLowerCase();
+  if (valor === undefined || valor === '') return false;
+  if (valor === 'true') return true;
+  if (valor === 'false') return false;
+  throw new Error(`${nombre} debe ser "true" o "false".`);
+}
+
 export function obtenerConfiguracionPostgresDesdeEnv(): PoolConfig {
   const host = obtenerVariableEntorno('DB_HOST');
   const puertoStr = obtenerVariableEntorno('DB_PORT');
@@ -26,6 +34,7 @@ export function obtenerConfiguracionPostgresDesdeEnv(): PoolConfig {
     database,
     user,
     password,
+    ...(obtenerOpcionTls('DB_SSL') ? { ssl: { rejectUnauthorized: true } } : {}),
   };
 }
 

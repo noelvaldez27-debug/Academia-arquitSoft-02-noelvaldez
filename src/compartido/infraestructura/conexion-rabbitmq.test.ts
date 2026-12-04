@@ -33,6 +33,7 @@ describe('Conexión RabbitMQ', () => {
       process.env.RABBITMQ_USER = 'rabbit_user_test';
       process.env.RABBITMQ_PASSWORD = 'rabbit_pass_test';
       process.env.RABBITMQ_VHOST = '/vhost_test';
+      delete process.env.RABBITMQ_TLS;
 
       const config = obtenerConfiguracionRabbitMQDesdeEnv();
 
@@ -44,6 +45,30 @@ describe('Conexión RabbitMQ', () => {
         password: 'rabbit_pass_test',
         vhost: '/vhost_test',
       });
+    });
+
+    it('mantiene AMQP local por defecto y cambia a AMQPS cuando TLS está habilitado', () => {
+      process.env.RABBITMQ_HOST = 'rabbit.host.local';
+      process.env.RABBITMQ_PORT = '5672';
+      process.env.RABBITMQ_USER = 'rabbit_user_test';
+      process.env.RABBITMQ_PASSWORD = 'rabbit_pass_test';
+      process.env.RABBITMQ_VHOST = '/vhost_test';
+      expect(obtenerConfiguracionRabbitMQDesdeEnv().protocol).toBe('amqp');
+
+      process.env.RABBITMQ_TLS = 'true';
+      expect(obtenerConfiguracionRabbitMQDesdeEnv().protocol).toBe('amqps');
+      process.env.RABBITMQ_TLS = 'false';
+      expect(obtenerConfiguracionRabbitMQDesdeEnv().protocol).toBe('amqp');
+    });
+
+    it('rechaza valores RABBITMQ_TLS distintos de true o false', () => {
+      process.env.RABBITMQ_HOST = 'rabbit.host.local';
+      process.env.RABBITMQ_PORT = '5672';
+      process.env.RABBITMQ_USER = 'rabbit_user_test';
+      process.env.RABBITMQ_PASSWORD = 'rabbit_pass_test';
+      process.env.RABBITMQ_VHOST = '/vhost_test';
+      process.env.RABBITMQ_TLS = '1';
+      expect(() => obtenerConfiguracionRabbitMQDesdeEnv()).toThrow('RABBITMQ_TLS debe ser "true" o "false".');
     });
 
     it('debe fallar si falta RABBITMQ_HOST', () => {

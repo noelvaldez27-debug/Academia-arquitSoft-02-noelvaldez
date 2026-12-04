@@ -100,11 +100,13 @@ services:
       DB_NAME:     ${POSTGRES_DB:-evalua_net}
       DB_USER:     ${POSTGRES_USER:-evalua_user}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-evalua_pass}
+      DB_SSL: ${DB_SSL:-false}
 
       # Redis
       REDIS_HOST:     redis
       REDIS_PORT:     ${REDIS_PORT:-6379}
       REDIS_PASSWORD: ${REDIS_PASSWORD:-redis_pass}
+      REDIS_TLS: ${REDIS_TLS:-false}
 
       # Caché descartable; la API puede arrancar sin este servicio.
       REDIS_CACHE_HOST: ${REDIS_CACHE_HOST-redis-cache}
@@ -116,6 +118,7 @@ services:
       RABBITMQ_USER:     ${RABBITMQ_USER:-rabbit_user}
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-rabbit_pass}
       RABBITMQ_VHOST:    ${RABBITMQ_VHOST:-/}
+      RABBITMQ_TLS: ${RABBITMQ_TLS:-false}
 
       # Clave JWT (AC04: nunca en texto plano en logs)
       JWT_SECRET: ${JWT_SECRET:-cambiar_en_produccion}

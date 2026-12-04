@@ -33,3 +33,7 @@ El proyecto debe encontrarse desplegado y operativo al momento de la presentaci�
 - Debe existir `docs/despliegue.md` con el procedimiento paso a paso, y el repositorio debe arrancar con `docker compose up` y variables de entorno documentadas en `.env.example`.
 - El flujo de la demo debe cruzar los componentes: la aplicación web llama a la API, esta guarda en Redis, publica en RabbitMQ, el worker procesa y escribe en PostgreSQL, y el postulante ve su resultado.
 - Antes de la presentación, verificar que la instancia esté encendida y activar alertas de presupuesto en AWS.
+
+### Adaptación de conexiones para el despliegue en curso
+
+El usuario indicó que el despliegue del Sprint 3 se realizará con Render y PostgreSQL/Redis externos más CloudAMQP. Las conexiones compartidas admiten `DB_SSL`, `REDIS_TLS` y `RABBITMQ_TLS`, con validación de certificados activa; Docker Compose conserva estos valores apagados por defecto. La configuración y variables están descritas en `docs/despliegue.md`. Esto prepara el transporte seguro, pero no acredita que los servicios hayan sido creados, conectados o desplegados. La topología final y su conciliación con ADR-013 quedan pendientes de documentar al cerrar la decisión de plataforma.

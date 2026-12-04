@@ -8,6 +8,14 @@ function obtenerVariableEntorno(nombre: string): string {
   return valor;
 }
 
+function obtenerOpcionTls(nombre: string): boolean {
+  const valor = process.env[nombre]?.trim().toLowerCase();
+  if (valor === undefined || valor === '') return false;
+  if (valor === 'true') return true;
+  if (valor === 'false') return false;
+  throw new Error(`${nombre} debe ser "true" o "false".`);
+}
+
 export function obtenerConfiguracionRedisDesdeEnv(): RedisOptions {
   const host = obtenerVariableEntorno('REDIS_HOST');
   const puertoStr = obtenerVariableEntorno('REDIS_PORT');
@@ -22,6 +30,7 @@ export function obtenerConfiguracionRedisDesdeEnv(): RedisOptions {
     host,
     port,
     password,
+    ...(obtenerOpcionTls('REDIS_TLS') ? { tls: { rejectUnauthorized: true } } : {}),
   };
 }
 

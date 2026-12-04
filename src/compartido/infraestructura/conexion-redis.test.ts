@@ -33,6 +33,7 @@ describe('Conexión Redis', () => {
       process.env.REDIS_HOST = 'redis.host.local';
       process.env.REDIS_PORT = '6379';
       process.env.REDIS_PASSWORD = 'password_redis_test';
+      delete process.env.REDIS_TLS;
 
       const config = obtenerConfiguracionRedisDesdeEnv();
 
@@ -41,6 +42,26 @@ describe('Conexión Redis', () => {
         port: 6379,
         password: 'password_redis_test',
       });
+    });
+
+    it('mantiene TLS apagado por defecto y lo habilita con validación de certificados', () => {
+      process.env.REDIS_HOST = 'redis.host.local';
+      process.env.REDIS_PORT = '6379';
+      process.env.REDIS_PASSWORD = 'password_redis_test';
+      expect(obtenerConfiguracionRedisDesdeEnv()).not.toHaveProperty('tls');
+
+      process.env.REDIS_TLS = 'true';
+      expect(obtenerConfiguracionRedisDesdeEnv().tls).toEqual({ rejectUnauthorized: true });
+      process.env.REDIS_TLS = 'false';
+      expect(obtenerConfiguracionRedisDesdeEnv()).not.toHaveProperty('tls');
+    });
+
+    it('rechaza valores REDIS_TLS distintos de true o false', () => {
+      process.env.REDIS_HOST = 'redis.host.local';
+      process.env.REDIS_PORT = '6379';
+      process.env.REDIS_PASSWORD = 'password_redis_test';
+      process.env.REDIS_TLS = 'yes';
+      expect(() => obtenerConfiguracionRedisDesdeEnv()).toThrow('REDIS_TLS debe ser "true" o "false".');
     });
 
     it('debe fallar si falta REDIS_HOST', () => {
