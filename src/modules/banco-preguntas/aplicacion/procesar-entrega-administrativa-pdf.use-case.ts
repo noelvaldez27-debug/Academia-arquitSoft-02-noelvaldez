@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto';
-import { randomUUID } from 'node:crypto';
+import type { HuellaContenidoPort } from './subir-entrega-preguntas.use-case';
 import type { AlmacenArchivos } from '../../../compartido/aplicacion/almacen-archivos';
 import type { EntregaAdministrativaPdfRepository } from '../dominio/entrega-administrativa-pdf';
 import { proponerPreguntasDesdeTextoLocal } from './procesar-entrega-preguntas.use-case';
@@ -9,7 +8,8 @@ export interface ExtractorPdfAdministrativo { extraer(contenido: Buffer): Promis
 /** Recupera y verifica el original. La extracción se implementa en una etapa posterior. */
 export class ProcesarEntregaAdministrativaPdfUseCase {
   constructor(private readonly repo: EntregaAdministrativaPdfRepository, private readonly almacen: Pick<AlmacenArchivos, 'obtener'>,
-    private readonly extractor?: ExtractorPdfAdministrativo, private readonly generarId: () => string = randomUUID) {}
+    private readonly extractor: ExtractorPdfAdministrativo | undefined, private readonly huella: HuellaContenidoPort,
+    private readonly generarId: () => string) {}
 
   async ejecutar(id: string): Promise<void> {
     const documento = await this.repo.iniciarProceso(id);
@@ -18,7 +18,7 @@ export class ProcesarEntregaAdministrativaPdfUseCase {
       throw new Error('La referencia del documento no corresponde a su sede.');
     }
     const contenido = await this.almacen.obtener(documento.archivo);
-    const sha256 = createHash('sha256').update(contenido).digest('hex');
+    const sha256 = this.huella.sha256(contenido);
     if (sha256 !== documento.sha256) throw new Error('La integridad del documento no coincide.');
     if (!this.extractor) throw new Error('El extractor PDF administrativo no está configurado.');
     const texto = await this.extractor.extraer(contenido);

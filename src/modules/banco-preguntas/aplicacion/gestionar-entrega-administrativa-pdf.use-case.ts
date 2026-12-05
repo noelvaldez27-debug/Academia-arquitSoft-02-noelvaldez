@@ -1,11 +1,10 @@
-import { randomUUID } from 'node:crypto';
 import { ErrorBancoPreguntas } from '../dominio/errores';
 import type { EntregaAdministrativaPdfRepository, PropuestaAdministrativaPdf } from '../dominio/entrega-administrativa-pdf';
 import type { ContenidoPregunta } from '../dominio/pregunta';
 import type { ActorBanco } from './actor-banco';
 
 export class GestionarEntregaAdministrativaPdfUseCase {
-  constructor(private readonly repo: EntregaAdministrativaPdfRepository, private readonly generarId: () => string = randomUUID) {}
+  constructor(private readonly repo: EntregaAdministrativaPdfRepository, private readonly generarId: () => string) {}
 
   async consultar(actor: ActorBanco, id: string) {
     const sedes = this.alcance(actor);

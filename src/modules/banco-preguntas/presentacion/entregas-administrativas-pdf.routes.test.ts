@@ -56,7 +56,8 @@ function servidor(habilitada = true) {
       next();
     },
   } as MiddlewareAutenticacion;
-  const subir = new SubirEntregaAdministrativaPdfUseCase(repo, almacen, 32, () => `entrega-${entregas.size + archivos.size + 1}`);
+  const subir = new SubirEntregaAdministrativaPdfUseCase(repo, almacen, 32,
+    { sha256: () => 'a'.repeat(64) }, () => `entrega-${entregas.size + archivos.size + 1}`);
   const app = express();
   app.use(prefijo, crearRutasEntregaAdministrativaPdf(subir, repo, 32, auth, almacen, undefined, habilitada));
   return { app, repo, almacen, archivos, entregas };

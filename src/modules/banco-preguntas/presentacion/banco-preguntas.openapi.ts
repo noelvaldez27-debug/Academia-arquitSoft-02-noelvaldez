@@ -89,7 +89,7 @@ function listadoBanco(titulo: string, propiedades: object, parametros: string[] 
 const listadoSeparatas = listadoBanco('Consultar separatas según autoría o alcance general', {
   id: texto, cursoId: texto, estado: texto, mime: texto,
 });
-export const rutasOpenApiBanco = {
+const rutasOpenApiBancoCompleto = {
   '/api/banco-preguntas/mi-curso': {
     get: operacionBanco('Consultar el curso oficial principal del docente autenticado', 200, [], undefined, {
       type: 'object', required: ['id', 'nombre'], properties: { id: texto, nombre: texto },
@@ -327,3 +327,15 @@ export const rutasOpenApiBanco = {
       } },
   },
 };
+
+const rutasPdfAdministrativo = [
+  '/api/banco-preguntas/simulacros/{simulacroId}/entregas-administrativas-pdf',
+  '/api/banco-preguntas/entregas-administrativas-pdf/{id}',
+  '/api/banco-preguntas/entregas-administrativas-pdf/{id}/archivo',
+  '/api/banco-preguntas/entregas-administrativas-pdf/{id}/propuestas/{propuestaId}',
+];
+export function crearRutasOpenApiBanco(habilitarPdfAdministrativo = process.env.ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS === 'true') {
+  if (habilitarPdfAdministrativo) return rutasOpenApiBancoCompleto;
+  return Object.fromEntries(Object.entries(rutasOpenApiBancoCompleto).filter(([ruta]) => !rutasPdfAdministrativo.includes(ruta)));
+}
+export const rutasOpenApiBanco = crearRutasOpenApiBanco();

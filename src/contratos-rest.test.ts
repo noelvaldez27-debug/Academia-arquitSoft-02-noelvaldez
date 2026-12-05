@@ -5,7 +5,7 @@ import type { Redis } from 'ioredis';
 import { crearApp } from './compartido/infraestructura/servidor';
 import { especificacionOpenApi } from './compartido/infraestructura/especificacion-openapi';
 import { UsuariosModule } from './modules/usuarios';
-import { BancoPreguntasModule, rutasOpenApiBanco } from './modules/banco-preguntas';
+import { BancoPreguntasModule, crearRutasOpenApiBanco } from './modules/banco-preguntas';
 import { RendicionModule, rutasOpenApiRendicion } from './modules/rendicion-examen';
 import { ResultadosModule, rutasOpenApiResultados } from './modules/resultados';
 import { RankingReportesModule, rutasOpenApiRanking } from './modules/ranking-reportes';
@@ -38,7 +38,7 @@ test('CA-VS05 contrasta las seis familias REST con el Swagger servido y sus esta
   const analitica = new AnaliticaModule(pool, auth,
     { ...resultados.consultas, paraAnalitica: resultados.resultadosParaAnalitica },
     usuarios.servicioConsultaUsuarios.consultarAlcanceDocente.bind(usuarios.servicioConsultaUsuarios));
-  const rutasOpenApiAdicionales = { ...rutasOpenApiBanco, ...rutasOpenApiRendicion, ...rutasOpenApiResultados,
+  const rutasOpenApiAdicionales = { ...crearRutasOpenApiBanco(), ...rutasOpenApiRendicion, ...rutasOpenApiResultados,
     ...rutasOpenApiRanking, ...rutasOpenApiAnalitica };
   const app = crearApp({ rutasUsuarios: usuarios.router, rutasBancoPreguntas: banco.rutas,
     rutasRendicion: rendicion.rutas, rutasResultados: resultados.rutas, rutasRanking: ranking.rutas,

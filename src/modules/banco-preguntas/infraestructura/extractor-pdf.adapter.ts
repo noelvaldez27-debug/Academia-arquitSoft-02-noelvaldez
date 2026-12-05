@@ -36,7 +36,12 @@ export class ExtractorPdfAdapter implements ExtractorDeTextoPort {
             textoAlternativo: `Imagen incrustada en página ${pagina.num}; validar asociación durante la revisión.` };
           return [marcadorExtraccion(visual)];
         });
-        return [contenidoPagina, ...visuales].filter(Boolean).join('\n');
+        // Coloca los visuales junto al encabezado de pregunta, antes de que el
+        // parser suprima claves/soluciones al final de la página.
+        const lineas = contenidoPagina.split('\n');
+        const lineaPregunta = lineas.findIndex(linea => /^(?:pregunta\s*)?\d{1,3}\s*[.)-:]\s*.+$/i.test(linea.trim()));
+        lineas.splice(lineaPregunta + 1, 0, ...visuales);
+        return lineas.join('\n');
       }).filter(Boolean).join('\n\n');
     } finally {
       await parser.destroy();

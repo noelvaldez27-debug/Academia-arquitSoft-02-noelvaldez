@@ -18,6 +18,7 @@ import { RabbitmqEntregaAdministrativaPdfAdapter } from './infraestructura/rabbi
 import { ProcesarEntregaAdministrativaPdfUseCase } from './aplicacion/procesar-entrega-administrativa-pdf.use-case';
 import { ExtractorPdfAdministrativoAdapter } from './infraestructura/extractor-pdf-administrativo.adapter';
 import { TesseractOcrAdapter } from './infraestructura/tesseract-ocr.adapter';
+import { Sha256ContenidoAdapter } from './infraestructura/sha256-contenido.adapter';
 
 export function crearWorkerSeparatas(pool: Pool, almacen: AlmacenArchivos, ia: ServicioIA, generarId: () => string) {
   const extraer = new ExtraerTextoUseCase({
@@ -38,7 +39,7 @@ export function crearWorkerSeparatas(pool: Pool, almacen: AlmacenArchivos, ia: S
       }, generarId,
     ), pdfAdministrativoHabilitado ? new RabbitmqEntregaAdministrativaPdfAdapter(pool) : undefined,
     pdfAdministrativoHabilitado ? new ProcesarEntregaAdministrativaPdfUseCase(new PostgresEntregaAdministrativaPdfRepository(pool), almacen,
-      new ExtractorPdfAdministrativoAdapter(new TesseractOcrAdapter()), generarId) : undefined);
+      new ExtractorPdfAdministrativoAdapter(new TesseractOcrAdapter()), new Sha256ContenidoAdapter(), generarId) : undefined);
   return {
     ejecutar: async (): Promise<never> => {
       await Promise.all([separatas.ejecutar(), entregas.ejecutar()]);

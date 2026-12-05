@@ -34,6 +34,8 @@ pruebaPostgres('CA-BP13 aplica migración 037 y verifica persistencia, idempoten
     `);
     const sql = await readFile(path.resolve(process.cwd(), 'migraciones/037_entregas_administrativas_pdf.sql'), 'utf8');
     await cliente.query(sql);
+    const outbox = await readFile(path.resolve(process.cwd(), 'migraciones/038_outbox_entregas_administrativas_pdf.sql'), 'utf8');
+    await cliente.query(outbox);
     const conexion = {
       query: cliente.query.bind(cliente),
       connect: async () => ({ query: cliente.query.bind(cliente), release: () => undefined }),

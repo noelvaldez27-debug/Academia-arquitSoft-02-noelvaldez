@@ -128,7 +128,7 @@ export class BancoPreguntasModule {
     ));
     const entregasAdmin = new PostgresEntregaAdministrativaPdfRepository(pool);
     this.rutas.use(crearRutasEntregaAdministrativaPdf(
-      new SubirEntregaAdministrativaPdfUseCase(entregasAdmin, almacen, maxBytes, randomUUID), entregasAdmin, maxBytes, auth,
+      new SubirEntregaAdministrativaPdfUseCase(entregasAdmin, almacen, maxBytes, new Sha256ContenidoAdapter(), randomUUID), entregasAdmin, maxBytes, auth,
       almacen, new GestionarEntregaAdministrativaPdfUseCase(entregasAdmin, randomUUID),
       process.env.ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS === 'true',
     ));

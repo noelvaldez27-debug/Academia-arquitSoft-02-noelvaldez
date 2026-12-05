@@ -29,7 +29,8 @@ function contexto(maxBytes = 100) {
     validarPropuesta: jest.fn(),
     iniciarProceso: jest.fn(), marcarPendienteExtraccion: jest.fn(), registrarFalloProcesamiento: jest.fn(),
   };
-  const useCase = new SubirEntregaAdministrativaPdfUseCase(repo, almacen, maxBytes, () => `id-${Math.random()}`);
+  const useCase = new SubirEntregaAdministrativaPdfUseCase(repo, almacen, maxBytes,
+    { sha256: () => 'a'.repeat(64) }, () => `id-${Math.random()}`);
   return { useCase, repo, almacen, archivos, porClave };
 }
 

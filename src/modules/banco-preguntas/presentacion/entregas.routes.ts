@@ -10,10 +10,12 @@ import { parametro, responder } from './responder';
 import { SubirEntregaAdministrativaPdfUseCase } from '../aplicacion/subir-entrega-administrativa-pdf.use-case';
 import type { EntregaAdministrativaPdfRepository } from '../dominio/entrega-administrativa-pdf';
 import { GestionarEntregaAdministrativaPdfUseCase } from '../aplicacion/gestionar-entrega-administrativa-pdf.use-case';
+import { randomUUID } from 'node:crypto';
 
 export function crearRutasEntregaAdministrativaPdf(subir: SubirEntregaAdministrativaPdfUseCase,
   repo: EntregaAdministrativaPdfRepository, maxBytes: number, auth: MiddlewareAutenticacion,
-  almacen: AlmacenArchivos, gestionar = new GestionarEntregaAdministrativaPdfUseCase(repo), habilitada = true) {
+  almacen: AlmacenArchivos, gestionar = new GestionarEntregaAdministrativaPdfUseCase(repo, randomUUID),
+  habilitada = process.env.ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS === 'true') {
   const router=Router(); router.use(auth.autenticar);
   if (!habilitada) return router;
   const recibir=multer({storage:multer.memoryStorage(),limits:{fileSize:maxBytes,files:1,fields:2}}).single('archivo');

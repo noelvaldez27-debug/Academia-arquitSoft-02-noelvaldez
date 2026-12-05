@@ -7,8 +7,8 @@ import { AlmacenArchivosPostgres } from './almacen-archivos-postgres';
 const url = process.env.USUARIOS_TEST_DATABASE_URL;
 if (url) {
   const destino = new URL(url);
-  if (destino.hostname !== 'localhost' || destino.port !== '5434' || destino.pathname !== '/evalua_net_test') {
-    throw new Error('La integración del almacén solo permite localhost:5434/evalua_net_test.');
+  if (!['localhost', '127.0.0.1'].includes(destino.hostname) || !['5432', '5434'].includes(destino.port) || destino.pathname !== '/evalua_net_test') {
+    throw new Error('La integración del almacén solo permite PostgreSQL aislado en localhost:5432 o localhost:5434/evalua_net_test.');
   }
 }
 

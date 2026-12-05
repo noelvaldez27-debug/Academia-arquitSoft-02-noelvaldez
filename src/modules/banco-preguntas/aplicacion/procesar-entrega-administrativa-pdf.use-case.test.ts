@@ -21,7 +21,8 @@ E) cinco`) {
   } as unknown as EntregaAdministrativaPdfRepository;
   const almacen = { obtener: jest.fn().mockResolvedValue(contenido) };
   const extractor = { extraer: jest.fn().mockResolvedValue(texto) };
-  return { repo, almacen, extractor, caso: new ProcesarEntregaAdministrativaPdfUseCase(repo, almacen, extractor, () => 'propuesta-sintetica') };
+  return { repo, almacen, extractor, caso: new ProcesarEntregaAdministrativaPdfUseCase(repo, almacen, extractor,
+    { sha256: contenido => createHash('sha256').update(contenido).digest('hex') }, () => 'propuesta-sintetica') };
 }
 
 test('recupera, verifica SHA-256, extrae y guarda propuesta pendiente sin clave ni datos inventados', async () => {
