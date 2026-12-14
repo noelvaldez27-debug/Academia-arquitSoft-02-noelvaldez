@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { usarSesion } from '../../app/sesion';
 import { GestionUsuarios } from './gestion';
+jest.mock('../../compartido/descargar', () => ({ descargar: jest.fn() }));
 
 jest.mock('../../app/sesion', () => ({ usarSesion: jest.fn() }));
 
@@ -35,6 +36,74 @@ beforeEach(() => {
 
 afterEach(() => { jest.restoreAllMocks(); });
 
+it('permite revisar una vista previa de docentes antes de confirmarla', async () => {
+  const usuario=userEvent.setup();
+  solicitar.mockImplementation(async (ruta:string,opciones?:{method?:string})=>{
+    if(ruta.includes('/docentes/excel/previsualizaciones')&&opciones?.method==='POST')return{id:'carga-sintetica'};
+    if(ruta.includes('/docentes/excel/previsualizaciones/carga-sintetica'))return{id:'carga-sintetica',estado:'PREPARADA',pagina:1,limite:10,totalFilas:1,resumen:{NUEVO:1,VINCULACION:0,EXISTENTE_SIN_CAMBIOS:0,CONFLICTO:0,ERROR:0},filas:[{numeroFila:2,nombre:'Docente Sintético',dni:'90000001',cursoNombre:'Álgebra',sedeNombre:'Sede sintética',tipoAsignacion:'TITULAR_TEORIA',categoriaPrevia:'NUEVO',estado:'PREPARADA'}]};
+    return undefined;
+  });
+  render(<GestionUsuarios seccion="docentes"/>);
+  await usuario.click(await screen.findByRole('button',{name:'Importar Excel'}));
+  expect(document.querySelector('.barra-acciones')).not.toContainElement(screen.queryByRole('button', { name: 'Descargar plantilla Excel' }));
+  const modal=screen.getByRole('dialog',{name:'Importar docentes desde Excel'});
+  expect(within(modal).getByRole('button', { name: 'Descargar plantilla Excel' })).toBeVisible();
+  const file=new File(['contenido sintético'],'docentes-sinteticos.xls',{type:'application/vnd.ms-excel'});
+  const entrada=within(modal).getByLabelText('Archivo Excel de docentes (.xlsx o .xls)') as HTMLInputElement;
+  expect(entrada.accept).toBe('.xlsx,.xls');
+  await usuario.upload(entrada,file);
+  await usuario.click(within(modal).getByRole('button',{name:'Validar y previsualizar'}));
+  expect(await within(modal).findByText('Docente Sintético')).toBeVisible();
+  expect(within(modal).getByText(/NUEVO 1/)).toBeVisible();
+  expect(within(modal).getByRole('button',{name:'Confirmar importación'})).toBeEnabled();
+  expect(solicitar).toHaveBeenCalledWith('/api/usuarios/docentes/excel/previsualizaciones',expect.objectContaining({method:'POST',datos:expect.any(FormData)}));
+});
+
+it('presenta las tres acciones del padrón de estudiantes y navega a la carga existente', async () => {
+  const usuario = userEvent.setup();
+  const navegar = jest.fn();
+  const { descargar } = jest.requireMock('../../compartido/descargar') as { descargar: jest.Mock };
+  descargar.mockClear();
+  solicitar.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Sede sintética' }];
+    if (ruta === '/api/usuarios/ciclos') return [];
+    if (ruta.startsWith('/api/usuarios/estudiantes/opciones')) return { carreras: ['MEDICINA'], ciclos: [] };
+    if (ruta.startsWith('/api/usuarios?')) return { usuarios: [{ ...estudiante, estado: 'ACTIVO', ciclos: [] }], total: 1, pagina: 1, limite: 15 };
+    if (ruta.startsWith('/api/usuarios/exportaciones/estudiantes.xlsx')) return new Blob(['xlsx sintético']);
+    return undefined;
+  });
+  render(<GestionUsuarios seccion="estudiantes" navegar={navegar} />);
+  expect(await screen.findByRole('region', { name: 'Listado de usuarios' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Registrar estudiante' })).toBeVisible();
+  await usuario.click(screen.getByRole('button', { name: 'Importar Excel' }));
+  expect(navegar).toHaveBeenCalledWith('/panel/sede/usuarios/estudiantes/cargas');
+  expect(screen.getAllByRole('button', { name: /Excel/ })).toHaveLength(2);
+  await usuario.click(screen.getByRole('button', { name: 'Exportar Excel' }));
+  await waitFor(() => expect(solicitar).toHaveBeenCalledWith('/api/usuarios/exportaciones/estudiantes.xlsx', { formato: 'archivo', mensajeNoEncontradoSeguro: true }));
+  expect(descargar).toHaveBeenCalledWith(expect.any(Blob), 'padron-estudiantes.xlsx');
+});
+
+it('exporta docentes con los filtros activos sin incluir la página visible', async () => {
+  const usuario = userEvent.setup();
+  const { descargar } = jest.requireMock('../../compartido/descargar') as { descargar: jest.Mock };
+  descargar.mockClear();
+  solicitar.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Sede sintética' }];
+    if (ruta.startsWith('/api/banco-preguntas/cursos')) return { datos: [{ id: 'algebra', nombre: 'Álgebra' }], pagina: 1, hayMas: false };
+    if (ruta.startsWith('/api/usuarios?')) return { usuarios: [], total: 0, pagina: 1, limite: 15 };
+    if (ruta.startsWith('/api/usuarios/exportaciones/docentes.xlsx')) return new Blob(['xlsx sintético']);
+    return undefined;
+  });
+  render(<GestionUsuarios seccion="docentes" />);
+  await screen.findByText('No hay usuarios para estos filtros.');
+  await usuario.selectOptions(screen.getByLabelText('Curso'), 'algebra');
+  await usuario.selectOptions(screen.getByLabelText('Tipo de asignación'), 'TITULAR_TEORIA');
+  await usuario.selectOptions(screen.getByLabelText('Estado de cuenta'), 'ACTIVO');
+  await usuario.click(screen.getByRole('button', { name: 'Exportar Excel' }));
+  await waitFor(() => expect(solicitar).toHaveBeenCalledWith('/api/usuarios/exportaciones/docentes.xlsx?cursoPrincipalId=algebra&tipoAsignacion=TITULAR_TEORIA&estado=ACTIVO', { formato: 'archivo', mensajeNoEncontradoSeguro: true }));
+  expect(descargar).toHaveBeenCalledWith(expect.any(Blob), 'padron-docentes.xlsx');
+});
+
 it('consulta historial vacío y muestra una sola vez el secreto tras confirmar identidad', async () => {
   const usuario = userEvent.setup();
   jest.mocked(usarSesion).mockReturnValue({
@@ -49,7 +118,7 @@ it('consulta historial vacío y muestra una sola vez el secreto tras confirmar i
     }
     return respuestaNormal?.(ruta, opciones);
   });
-  render(<GestionUsuarios seccion="usuarios" />);
+  const vista = render(<GestionUsuarios seccion="usuarios" />);
   const tabla = await screen.findByRole('region', { name: 'Listado de usuarios' });
   const limite = screen.getByLabelText('Registros por página') as HTMLSelectElement;
   expect(limite).toHaveValue('15');
@@ -90,7 +159,9 @@ it('consulta historial vacío y muestra una sola vez el secreto tras confirmar i
   expect(solicitar).toHaveBeenCalledWith('/api/usuarios/estudiantes/21/password/restablecer', {
     method: 'POST', datos: { identidadVerificada: true },
   });
-  await usuario.selectOptions(screen.getByLabelText('Tipo de usuario'), 'DOCENTE');
+  await usuario.click(within(secreto).getByRole('button', { name: 'Cerrar y borrar' }));
+  vista.unmount();
+  render(<GestionUsuarios seccion="docentes" />);
   expect(screen.queryByText('temporal-sintetica-una-vez')).not.toBeInTheDocument();
   expect(screen.queryByRole('dialog', { name: 'Contraseña temporal de Estudiante Sintético' })).not.toBeInTheDocument();
   expect(screen.queryByText('Contraseña temporal generada. Entrégala al estudiante en privado.')).not.toBeInTheDocument();
@@ -131,6 +202,44 @@ it('deriva MATRICULADO al mostrar una membresía y no ofrece condición al regis
   expect(within(registro).getByLabelText('Ciclo académico')).toBeRequired();
 });
 
+it('limita la sección de ciclos del administrador de sede a consulta y no ofrece registros de estudiante', async () => {
+  solicitar.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Sede sintética' }];
+    if (ruta === '/api/usuarios/ciclos') return [{ id: 'ciclo-sintetico', nombre: 'Ciclo sintético', iniciaEl: '2026-12-07', terminaEl: '2026-12-12', cerradoEn: null }];
+    return undefined;
+  });
+  render(<GestionUsuarios seccion="ciclos" />);
+  expect(await screen.findByText('Ciclo sintético')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Registrar estudiante' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Nuevo ciclo' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: 'Registrar o recuperar estudiante' })).not.toBeInTheDocument();
+  expect(solicitar).not.toHaveBeenCalledWith('/api/usuarios/estudiantes', expect.anything());
+});
+
+it('mantiene un único formulario de ciclo general y limpia sus campos al cancelar', async () => {
+  const user = userEvent.setup();
+  jest.mocked(usarSesion).mockReturnValue({
+    solicitar, sesion: { id: '1', sedeId: null, perfil: 'general', nombre: 'Administración general sintética', token: 'token', cambioInicial: false, vence: Date.now() + 60_000 },
+    vencida: false, aviso: '', salir: jest.fn(), completarCambio: jest.fn(), ingresar: jest.fn(), configurarSalida: jest.fn(),
+  });
+  solicitar.mockImplementation(async (ruta: string) => {
+    if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Sede sintética' }];
+    if (ruta === '/api/usuarios/ciclos') return [];
+    return undefined;
+  });
+  render(<GestionUsuarios seccion="ciclos" />);
+  await user.click(await screen.findByRole('button', { name: 'Nuevo ciclo' }));
+  let dialogo = screen.getByRole('dialog', { name: 'Nuevo ciclo académico' });
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+  expect(within(dialogo).queryByLabelText('DNI')).not.toBeInTheDocument();
+  await user.type(within(dialogo).getByLabelText('Nombre'), 'Ciclo temporal');
+  await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+  await user.click(screen.getByRole('button', { name: 'Nuevo ciclo' }));
+  dialogo = screen.getByRole('dialog', { name: 'Nuevo ciclo académico' });
+  expect(within(dialogo).getByLabelText('Nombre')).toHaveValue('');
+  expect(screen.getAllByRole('dialog')).toHaveLength(1);
+});
+
 it('lista administradores con filtros, sede y acciones dentro de Detalles', async () => {
   const usuario = userEvent.setup();
   const administrador = { id: '22', nombre: 'Administradora Sintética', dni: null,
@@ -146,9 +255,8 @@ it('lista administradores con filtros, sede y acciones dentro de Detalles', asyn
     return undefined;
   });
 
-  render(<GestionUsuarios seccion="usuarios" />);
+  render(<GestionUsuarios seccion="administradores" />);
   await screen.findByRole('region', { name: 'Listado de usuarios' });
-  await usuario.selectOptions(screen.getByLabelText('Tipo de usuario'), 'ADMINISTRADOR');
   expect(await screen.findByText('Administradora Sintética')).toBeVisible();
   expect(screen.getByRole('columnheader', { name: 'Sede' })).toBeVisible();
   expect(screen.getByRole('cell', { name: 'Urin' })).toBeVisible();
@@ -181,15 +289,13 @@ it('lista administradores con filtros, sede y acciones dentro de Detalles', asyn
   expect(within(detalle).getByRole('button', { name: 'Reactivar administrador' })).toBeVisible();
 });
 
-it('ofrece accesos a importación Excel e historial desde Estudiantes de sede', async () => {
-  const usuario = userEvent.setup();
+it('evita duplicar los accesos a importación e historial dentro del padrón', async () => {
   const navegar = jest.fn();
   render(<GestionUsuarios seccion="estudiantes" navegar={navegar} />);
   await screen.findByRole('region', { name: 'Listado de usuarios' });
-  await usuario.click(screen.getByRole('button', { name: 'Importar Excel' }));
-  expect(navegar).toHaveBeenCalledWith('/panel/sede/cargas#importar-estudiantes');
-  await usuario.click(screen.getByRole('button', { name: 'Historial de cargas' }));
-  expect(navegar).toHaveBeenCalledWith('/panel/sede/cargas#historial-cargas');
+  expect(screen.getAllByRole('button', { name: 'Importar Excel' })).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: 'Historial de cargas' })).not.toBeInTheDocument();
+  expect(navegar).not.toHaveBeenCalled();
 });
 
 it('registra administradores de sede desde la ventana dedicada', async () => {
@@ -207,8 +313,7 @@ it('registra administradores de sede desde la ventana dedicada', async () => {
     return undefined;
   });
 
-  render(<GestionUsuarios seccion="usuarios" />);
-  await usuario.selectOptions(await screen.findByLabelText('Tipo de usuario'), 'ADMINISTRADOR');
+  render(<GestionUsuarios seccion="administradores" />);
   await usuario.click(await screen.findByRole('button', { name: 'Registrar administrador de sede' }));
   const alta = screen.getByRole('dialog', { name: 'Registrar administrador de sede' });
   await usuario.type(within(alta).getByLabelText('Nombre'), datosAlta.nombre);
@@ -355,7 +460,7 @@ it('filtra docentes por curso y estado y muestra una fila compacta sin datos per
   const fila = within(tabla).getByRole('row', { name: /Profesor Ficticio/ });
   expect(within(fila).getAllByRole('cell')).toHaveLength(6);
   expect(within(fila).getByText('Biología')).toBeVisible();
-  expect(within(fila).getByText('Hana, Urin')).toBeVisible();
+  expect(within(fila).getByText('Hana: Titular de teoría; Urin: Reforzamiento')).toBeVisible();
   expect(within(fila).queryByText('70000001@sofia.edu')).not.toBeInTheDocument();
   expect(within(fila).queryByText('DNI 70000001')).not.toBeInTheDocument();
   expect(within(fila).queryByRole('button', { name: /Desactivar/ })).not.toBeInTheDocument();
@@ -441,7 +546,7 @@ it('muestra detalle accesible de ciclo, filtra por sede y navega al padrón con 
   await waitFor(() => expect(solicitar).toHaveBeenCalledWith('/api/usuarios/ciclos/' + cicloSintetico.id + '/detalle?sedeId=3', expect.anything()));
   expect(within(dialogo).queryByRole('heading', { name: 'Distribución por sede' })).not.toBeInTheDocument();
   await usuario.click(within(dialogo).getByRole('button', { name: 'Abrir padrón de estudiantes' }));
-  expect(navegar).toHaveBeenCalledWith('/panel/general/usuarios?cicloId=' + cicloSintetico.id + '&sedeId=3&rol=POSTULANTE');
+  expect(navegar).toHaveBeenCalledWith('/panel/general/usuarios/estudiantes?cicloId=' + cicloSintetico.id + '&sedeId=3&rol=POSTULANTE');
   expect(screen.queryByRole('dialog', { name: 'Detalle del ciclo académico' })).not.toBeInTheDocument();
 });
 
@@ -472,7 +577,39 @@ it('limita el detalle de ciclos al administrador de sede y oculta las mutaciones
   expect(within(dialogo).getAllByRole('table')).toHaveLength(1);
   expect(solicitar).toHaveBeenCalledWith('/api/usuarios/ciclos/' + cicloSintetico.id + '/detalle', expect.anything());
   await usuario.click(within(dialogo).getByRole('button', { name: 'Abrir padrón de estudiantes' }));
-  expect(navegar).toHaveBeenCalledWith('/panel/sede/estudiantes?cicloId=' + cicloSintetico.id);
+  expect(navegar).toHaveBeenCalledWith('/panel/sede/usuarios/estudiantes?cicloId=' + cicloSintetico.id);
+});
+
+it('registra sedes en modal y conserva el formulario si el guardado falla', async () => {
+  const usuario = userEvent.setup();
+  jest.mocked(usarSesion).mockReturnValue({
+    solicitar, sesion: { id: '9', sedeId: null, perfil: 'general', nombre: 'Administración general sintética', token: 'token', cambioInicial: false, vence: Date.now() + 60_000 },
+    vencida: false, aviso: '', salir: jest.fn(), completarCambio: jest.fn(), ingresar: jest.fn(), configurarSalida: jest.fn(),
+  });
+  let intentos = 0;
+  solicitar.mockImplementation(async (ruta: string, opciones?: { method?: string; datos?: unknown }) => {
+    if (ruta === '/api/usuarios/sedes' && opciones?.method === 'POST') {
+      intentos++;
+      if (intentos === 1) throw new Error('No se pudo registrar la sede.');
+      return { id: '5', nombre: 'Sede nueva sintética' };
+    }
+    if (ruta === '/api/usuarios/sedes') return [{ id: '2', nombre: 'Hana' }];
+    if (ruta === '/api/usuarios/ciclos') return [];
+    return undefined;
+  });
+  render(<GestionUsuarios seccion="sedes" />);
+  await usuario.click(await screen.findByRole('button', { name: 'Nueva sede' }));
+  const dialogo = await screen.findByRole('dialog', { name: 'Registrar sede' });
+  const nombre = within(dialogo).getByLabelText('Nombre');
+  await usuario.type(nombre, 'Sede nueva sintética');
+  await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar registro' }));
+  expect(await within(dialogo).findByRole('alert')).toHaveTextContent('No se pudo registrar la sede.');
+  expect(nombre).toHaveValue('Sede nueva sintética');
+  await usuario.click(within(dialogo).getByRole('button', { name: 'Guardar registro' }));
+  await waitFor(() => expect(solicitar).toHaveBeenCalledWith('/api/usuarios/sedes', {
+    method: 'POST', datos: { nombre: 'Sede nueva sintética' },
+  }));
+  expect(screen.queryByRole('dialog', { name: 'Registrar sede' })).not.toBeInTheDocument();
 });
 
 it('aplica ciclo y sede recibidos al abrir Usuarios como administrador general', async () => {
@@ -507,25 +644,28 @@ it('permite al administrador general registrar un ciclo aunque no existan ciclos
   });
 
   render(<GestionUsuarios seccion="ciclos" />);
-  const fechaInicio = await screen.findByLabelText('Fecha de inicio');
+  await usuario.click(await screen.findByRole('button', { name: 'Nuevo ciclo' }));
+  const dialogo = await screen.findByRole('dialog', { name: 'Nuevo ciclo académico' });
+  const dentroDelFormulario = within(dialogo);
+  const fechaInicio = dentroDelFormulario.getByLabelText('Fecha de inicio');
   const formulario = fechaInicio.closest('form');
   expect(formulario).not.toBeNull();
-  const dentroDelFormulario = within(formulario as HTMLFormElement);
-  const nombre = dentroDelFormulario.getByRole('textbox');
-  const fechaFin = dentroDelFormulario.getByLabelText('Fecha de fin');
+  const campos = within(formulario as HTMLFormElement);
+  const nombre = campos.getByRole('textbox');
+  const fechaFin = campos.getByLabelText('Fecha de fin');
   await usuario.type(nombre, 'Ciclo Intensivo 2026-II');
   fireEvent.change(fechaInicio, { target: { value: '2026-12-07' } });
-  fireEvent.change(fechaFin, { target: { value: '2026-12-31' } });
+  fireEvent.change(fechaFin, { target: { value: '2026-12-12' } });
 
-  const guardar = dentroDelFormulario.getByRole('button', { name: 'Guardar registro' });
+  const guardar = campos.getByRole('button', { name: 'Guardar registro' });
   expect(guardar).toBeEnabled();
   expect(fechaInicio).toHaveValue('2026-12-07');
-  expect(fechaFin).toHaveValue('2026-12-31');
+  expect(fechaFin).toHaveValue('2026-12-12');
   await usuario.click(guardar);
 
   await waitFor(() => expect(solicitar).toHaveBeenCalledWith('/api/usuarios/ciclos', expect.objectContaining({
     method: 'POST',
-    datos: { nombre: 'Ciclo Intensivo 2026-II', iniciaEl: '2026-12-07', terminaEl: '2026-12-31' },
+    datos: { nombre: 'Ciclo Intensivo 2026-II', iniciaEl: '2026-12-07', terminaEl: '2026-12-12' },
   })));
   expect(await screen.findByText('Registro guardado.')).toBeVisible();
 });

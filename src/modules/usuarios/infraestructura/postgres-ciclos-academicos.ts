@@ -15,6 +15,18 @@ export class PostgresCiclosAcademicos implements ConsultarDetalleCicloPort {
     return rows;
   }
 
+  async consultarParaPlanificacion(id: string) {
+    const { rows } = await this.bd.query(`SELECT id::text AS id, nombre, inicia_el::text AS "iniciaEl",
+      termina_el::text AS "terminaEl", cerrado_en AS "cerradoEn" FROM ciclos_academicos WHERE id = $1::uuid`, [id]);
+    return rows[0] ?? null;
+  }
+
+  async consultarCicloMatricula(postulanteId: string): Promise<string | null> {
+    const { rows: [row] } = await this.bd.query<{ cicloId: string }>(`SELECT ciclo_id::text AS "cicloId"
+      FROM postulantes_ciclo WHERE postulante_id=$1::integer AND desvinculado_en IS NULL`,[Number(postulanteId)]);
+    return row?.cicloId ?? null;
+  }
+
   async consultar(id: string, sedeId?: string): Promise<DetalleCiclo | null> {
     const { rows: [detalle] } = await this.bd.query<{
       id: string; nombre: string; iniciaEl: string; terminaEl: string; cerradoEn: string | null;

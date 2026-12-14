@@ -47,8 +47,10 @@ it('CA-RR03–CA-RR04 aplica los mismos filtros y permisos en JSON y Excel', asy
   const libro = new ExcelJS.Workbook();
   await libro.xlsx.load(archivo.body);
   const fila = libro.worksheets[0].getRow(2);
-  expect(Object.values(meritos.body.filas[0]).map((_valor, i) => fila.getCell(i + 1).value))
-    .toEqual(Object.values(meritos.body.filas[0]));
+  expect(fila.getCell(1).value).toBe('s');
+  expect(fila.getCell(2).value).toBe('REAL');
+  expect(Object.values(meritos.body.filas[0]).slice(1).map((_valor, i) => fila.getCell(i + 3).value))
+    .toEqual(Object.values(meritos.body.filas[0]).slice(1));
   await http.get(base + '/meritos?sedeId=2&formato=xlsx').expect(403);
   await http.get(base + '/resultados?condicion=otra').expect(400);
   await http.get(base + '/resultados?desde=ayer').expect(400);

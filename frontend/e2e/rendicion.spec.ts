@@ -39,7 +39,8 @@ test('inicia una vez y reanuda el intento propio en ficha impresa', async ({ pag
   await page.getByLabel('Correo institucional').fill('postulante@example.test');
   await page.getByLabel('Contraseña', { exact: true }).fill('clave de prueba');
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Simulacros' }).click();
+  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Rendición de examen' }).click();
+  await page.getByRole('navigation', { name: 'Secciones de Rendición de examen' }).getByRole('link', { name: 'Rendir examen' }).click();
   await expect(page.getByText('Simulacro sintético')).toBeVisible();
   await page.getByRole('button', { name: 'Ver instrucciones' }).click();
   await page.getByRole('button', { name: 'Comenzar simulacro' }).click();
@@ -90,7 +91,8 @@ test('guarda cambios sin conexión, reenvía el mismo ID tras perder la confirma
   await page.getByLabel('Correo institucional').fill('postulante@example.test');
   await page.getByLabel('Contraseña', { exact: true }).fill('clave de prueba');
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Simulacros' }).click();
+  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Rendición de examen' }).click();
+  await page.getByRole('navigation', { name: 'Secciones de Rendición de examen' }).getByRole('link', { name: 'Rendir examen' }).click();
   await page.getByRole('button', { name: 'Reanudar intento' }).click();
   await page.getByRole('button', { name: 'Abrir intento' }).click();
   await expect(page.getByRole('radio', { name: 'A · Uno' })).toBeEnabled();
@@ -138,7 +140,8 @@ test('bloquea marcas al vencer y espera el cierre efectivo sin enviar un cierre 
   await page.getByLabel('Correo institucional').fill('postulante@example.test');
   await page.getByLabel('Contraseña', { exact: true }).fill('clave de prueba');
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Simulacros' }).click();
+  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Rendición de examen' }).click();
+  await page.getByRole('navigation', { name: 'Secciones de Rendición de examen' }).getByRole('link', { name: 'Rendir examen' }).click();
   await page.getByRole('button', { name: 'Reanudar intento' }).click();
   await page.getByRole('button', { name: 'Abrir intento' }).click();
   await expect(page.getByRole('radio', { name: 'A · Uno' })).toBeDisabled();
@@ -168,7 +171,8 @@ test('una revisión ajena conserva la marca del servidor hasta que el usuario de
   await page.getByLabel('Correo institucional').fill('postulante@example.test');
   await page.getByLabel('Contraseña', { exact: true }).fill('clave de prueba');
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Simulacros' }).click();
+  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Rendición de examen' }).click();
+  await page.getByRole('navigation', { name: 'Secciones de Rendición de examen' }).getByRole('link', { name: 'Rendir examen' }).click();
   await page.getByRole('button', { name: 'Reanudar intento' }).click();
   await page.getByRole('button', { name: 'Abrir intento' }).click();
   await expect(page.getByRole('radio', { name: 'A · Uno' })).toBeEnabled();

@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test';
 
+async function abrirEstudiantes(page: import('@playwright/test').Page) {
+  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Gestión de usuarios' }).click();
+  await page.getByRole('navigation', { name: 'Secciones de Gestión de usuarios' }).getByRole('link', { name: 'Estudiantes' }).click();
+}
+
+async function abrirCargasExcel(page: import('@playwright/test').Page) {
+  await abrirEstudiantes(page);
+  await page.getByRole('navigation', { name: 'Acciones de estudiantes' }).getByRole('link', { name: 'Importar Excel e historial' }).click();
+}
+
 test('consulta credenciales y restablece la clave una sola vez con identidad confirmada', async ({ page }) => {
   const token = 'cabecera.' + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 90 })).toString('base64url') + '.firma';
   const estudiante = { id: '21', nombre: 'Estudiante Sintético', dni: '12345678', correo: '12345678@sofia.edu',
@@ -38,7 +48,7 @@ test('consulta credenciales y restablece la clave una sola vez con identidad con
   await page.getByLabel('Correo institucional').fill('admin@example.test');
   await page.getByLabel('Contraseña', { exact: true }).fill('clave ficticia');
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  await page.getByRole('navigation').getByRole('link', { name: 'Estudiantes' }).click();
+  await abrirEstudiantes(page);
   await page.getByRole('button', { name: 'Detalles' }).click();
   const detalle = page.getByRole('dialog', { name: 'Detalles del estudiante' });
   const abrirHistorial = detalle.getByRole('button', { name: 'Historial de credenciales' });
@@ -103,7 +113,7 @@ test('el administrador de sede registra, cambia condición y archiva en su sede'
   await page.getByLabel('Correo institucional').fill('sede@example.test');
   await page.getByLabel('Contraseña', { exact: true }).fill('clave de prueba');
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  await page.getByRole('navigation').getByRole('link', { name: 'Estudiantes' }).click();
+  await abrirEstudiantes(page);
   await expect(page.getByLabel('Tipo de usuario')).toHaveCount(0);
   await page.getByRole('button', { name: 'Registrar estudiante' }).click();
   const registro = page.getByRole('dialog', { name: 'Registrar o recuperar estudiante' });
@@ -160,7 +170,7 @@ test('la carga Excel muestra progreso real y permite elegir el historial', async
   await page.getByLabel('Correo institucional').fill('admin@example.test');
   await page.getByLabel('Contraseña', { exact: true }).fill('clave de prueba');
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  await page.getByRole('navigation').getByRole('link', { name: 'Cargas Excel' }).click();
+  await abrirCargasExcel(page);
   await page.getByLabel('Archivo Excel (.xlsx)').setInputFiles({
     name: 'sintetico.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from('respuesta simulada'),
   });

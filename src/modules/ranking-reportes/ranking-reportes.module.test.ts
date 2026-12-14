@@ -42,7 +42,7 @@ it('CA-RR02 y CA-RR03 conectan las fuentes históricas, la transacción y la con
   expect(query).toHaveBeenCalledWith('COMMIT');
   expect(release).toHaveBeenCalledTimes(1);
   const respuesta = await api.get('/api/v1/rankings/s/propio').expect(200);
-  expect(respuesta.body).toEqual({ simulacroId: 's', definitiva: true, puntaje: 1000,
+  expect(respuesta.body).toEqual({ simulacroId: 's', definitiva: true, esDemostracion: false, puntaje: 1000,
     general: { puesto: 1, participantes: 1 }, sede: null, carrera: null });
   const swagger = await api.get('/api-docs/swagger-ui-init.js').expect(200);
   expect(swagger.text).toContain('/api/v1/rankings/{simulacroId}');

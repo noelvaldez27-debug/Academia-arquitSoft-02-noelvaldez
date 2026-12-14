@@ -48,7 +48,7 @@ export function crearCatalogosBanco(bd: Pick<Pool, 'query'>, cache?: CacheConsul
       return (await bd.query<ConfiguracionSimulacro>(
         `SELECT id, nombre, duracion_minutos AS "duracionMinutos", preguntas, sede_id::text AS "sedeId",
                 inicio_programado AS "inicioProgramado", fin_programado AS "finProgramado"
-        FROM configuraciones_simulacro WHERE $1 = '' OR strpos(id, $1) > 0
+          FROM configuraciones_simulacro WHERE eliminado_en IS NULL AND ($1 = '' OR strpos(id, $1) > 0)
         ORDER BY id LIMIT $2 OFFSET $3`, parametros(opciones),
       )).rows;
     },
@@ -59,7 +59,7 @@ export function crearCatalogosBanco(bd: Pick<Pool, 'query'>, cache?: CacheConsul
          FROM configuraciones_simulacro c
          CROSS JOIN LATERAL jsonb_array_elements_text(c.preguntas) seleccion(pregunta_id)
          JOIN preguntas_banco p ON p.id = seleccion.pregunta_id AND p.curso_id = $1
-         WHERE $2 = '' OR strpos(lower(c.nombre), lower($2)) > 0
+           WHERE c.eliminado_en IS NULL AND ($2 = '' OR strpos(lower(c.nombre), lower($2)) > 0)
          GROUP BY c.id
          ORDER BY c.nombre, c.id LIMIT $3 OFFSET $4`, [cursoId, opciones.q, limite, desplazamiento],
       )).rows;
@@ -67,19 +67,32 @@ export function crearCatalogosBanco(bd: Pick<Pool, 'query'>, cache?: CacheConsul
     async simulacrosOpciones(opciones: OpcionesPagina, sedeId?: string) {
       const args = parametros(opciones);
       return (await bd.query<{ id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number; sedeId: string;
-        inicioProgramado: Date | null; finProgramado: Date | null }>(
+          inicioProgramado: Date | null; finProgramado: Date | null; cicloId: string | null; semana: number | null;
+          puedeEditar: boolean; puedeEliminar: boolean }>(
         `SELECT id, nombre, sede_id::text AS "sedeId", duracion_minutos AS "duracionMinutos",
                 inicio_programado AS "inicioProgramado", fin_programado AS "finProgramado",
-                jsonb_array_length(preguntas)::integer AS "cantidadPreguntas"
+                  ciclo_id::text AS "cicloId", semana, jsonb_array_length(preguntas)::integer AS "cantidadPreguntas",
+                  (NOT EXISTS(SELECT 1 FROM versiones_simulacro v WHERE v.id=configuraciones_simulacro.id)
+                   AND NOT EXISTS(SELECT 1 FROM examenes_rendicion e WHERE e.simulacro_id=configuraciones_simulacro.id)
+                   AND NOT EXISTS(SELECT 1 FROM resultados_examen r WHERE r.simulacro_id=configuraciones_simulacro.id)
+                   AND NOT EXISTS(SELECT 1 FROM solicitudes_seleccion_simulacro s WHERE s.simulacro_id=configuraciones_simulacro.id AND s.estado IN ('PENDIENTE','PROCESANDO'))
+                   AND NOT EXISTS(SELECT 1 FROM importaciones_examen_integral_pdf i WHERE i.simulacro_id=configuraciones_simulacro.id AND i.estado IN ('RECIBIDA','EN_PROCESO','PENDIENTE_REVISION'))
+                   AND (inicio_programado IS NULL OR inicio_programado>statement_timestamp())) AS "puedeEditar",
+                  (NOT EXISTS(SELECT 1 FROM versiones_simulacro v WHERE v.id=configuraciones_simulacro.id)
+                   AND NOT EXISTS(SELECT 1 FROM examenes_rendicion e WHERE e.simulacro_id=configuraciones_simulacro.id)
+                   AND NOT EXISTS(SELECT 1 FROM resultados_examen r WHERE r.simulacro_id=configuraciones_simulacro.id)
+                   AND NOT EXISTS(SELECT 1 FROM solicitudes_seleccion_simulacro s WHERE s.simulacro_id=configuraciones_simulacro.id AND s.estado IN ('PENDIENTE','PROCESANDO'))
+                   AND NOT EXISTS(SELECT 1 FROM importaciones_examen_integral_pdf i WHERE i.simulacro_id=configuraciones_simulacro.id AND i.estado IN ('RECIBIDA','EN_PROCESO','PENDIENTE_REVISION'))
+                   AND (inicio_programado IS NULL OR inicio_programado>statement_timestamp())) AS "puedeEliminar"
            FROM configuraciones_simulacro
-          WHERE ($1 = '' OR strpos(lower(nombre), lower($1)) > 0) AND sede_id IS NOT NULL
+            WHERE eliminado_en IS NULL AND ($1 = '' OR strpos(lower(nombre), lower($1)) > 0) AND sede_id IS NOT NULL
             AND ($4::integer IS NULL OR sede_id = $4)
           ORDER BY nombre, id LIMIT $2 OFFSET $3`, [...args, sedeId ? Number(sedeId) : null])).rows;
     },
     async nombresSimulacros(ids: string[]) {
       if (!ids.length) return [];
       return (await bd.query<{ id: string; nombre: string }>(
-        'SELECT id, nombre FROM configuraciones_simulacro WHERE id = ANY($1::text[])', [ids],
+        'SELECT id, nombre FROM configuraciones_simulacro WHERE eliminado_en IS NULL AND id = ANY($1::text[])', [ids],
       )).rows;
     },
     async programacionesSimulacro(ids: string[]) {
@@ -88,7 +101,7 @@ export function crearCatalogosBanco(bd: Pick<Pool, 'query'>, cache?: CacheConsul
         `SELECT id, sede_id::text AS "sedeId", inicio_programado AS "inicioProgramado",
                 fin_programado AS "finProgramado"
            FROM configuraciones_simulacro WHERE id = ANY($1::text[])
-             AND sede_id IS NOT NULL AND inicio_programado IS NOT NULL AND fin_programado IS NOT NULL`, [ids],
+             AND eliminado_en IS NULL AND sede_id IS NOT NULL AND inicio_programado IS NOT NULL AND fin_programado IS NOT NULL`, [ids],
       )).rows;
     },
     async temasDocente(cursoId: string) {

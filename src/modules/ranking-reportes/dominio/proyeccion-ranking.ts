@@ -9,6 +9,7 @@ export interface IntentoRanking {
   condicion: 'MATRICULADO' | 'LIBRE' | null;
   inicio: string;
   cierre: string | null;
+  esDemostracion?: boolean;
 }
 
 export interface CalificacionRanking {
@@ -20,6 +21,7 @@ export interface CalificacionRanking {
   incorrectas: number;
   omitidas: number;
   porCurso: { cursoId: string; correctas: number; incorrectas: number; omitidas: number }[];
+  esDemostracion?: boolean;
 }
 
 export interface FilaRanking extends ParticipanteRanking {
@@ -29,6 +31,7 @@ export interface FilaRanking extends ParticipanteRanking {
 
 export interface ProyeccionRanking {
   definitiva: boolean;
+  esDemostracion?: boolean;
   intentos: IntentoRanking[];
   calificaciones: CalificacionRanking[];
   ambitos: { carrera: string | null; sedeId: string | null; filas: FilaRanking[] }[];
@@ -67,5 +70,6 @@ export function proyectarRanking(
 
   for (const grupo of grupos.values()) grupo.filas = clasificar(grupo.filas);
   return { definitiva: cerrado && calificaciones.length === intentos.length,
+    esDemostracion: intentos.some(intento => intento.esDemostracion) || calificaciones.some(nota => nota.esDemostracion),
     intentos, calificaciones, ambitos: [...grupos.values()] };
 }

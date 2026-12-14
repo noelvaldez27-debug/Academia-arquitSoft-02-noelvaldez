@@ -3,6 +3,7 @@ import { usarSesion } from '../../app/sesion';
 import { Boton, Estado } from '../../compartido/controles';
 import { Selector } from '../usuarios/gestion';
 import { descargar } from '../../compartido/descargar';
+import { Solucionario } from '../resultados/solucionario';
 import { textoFallo, usarLectura, type Curso } from '../banco-preguntas/lecturas';
 import { Consulta, ElegirSimulacro, FiltrosRanking, Publicacion, RankingAdministrativo, TablaPuestos, rutaRanking,
   type FilaRanking } from './ranking';
@@ -16,6 +17,7 @@ const indicadores = [
 type Participacion = Record<typeof indicadores[number][0], number | null>;
 interface Reporte {
   estado: 'PROVISIONAL' | 'DEFINITIVO';
+  esDemostracion?: boolean;
   resumen?: Participacion;
   filas?: (FilaRanking & { correctas: number; incorrectas: number; omitidas: number })[];
 }
@@ -49,6 +51,7 @@ function ReporteAdministrador({ ruta, tipo }: { ruta: string; tipo: TipoReporte 
   const datos = consulta?.datos;
   return <Consulta carga={consulta}>{datos && <section className="panel-acceso grid gap-4" aria-label="Informe del simulacro">
     <Publicacion definitiva={datos.estado === 'DEFINITIVO'} />
+    {datos.esDemostracion && <p role="status" className="text-sm font-semibold text-amber-900">REPORTE DE DEMOSTRACIÓN · No corresponde a una evaluación real</p>}
     {datos.resumen && <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {indicadores.map(([clave, titulo]) => {
         const valor = datos.resumen?.[clave];
@@ -60,7 +63,7 @@ function ReporteAdministrador({ ruta, tipo }: { ruta: string; tipo: TipoReporte 
     </dl>}
     {datos.filas && <TablaPuestos filas={datos.filas} titulo={tipo === 'meritos' ? 'Cuadro de mérito' : 'Resultados'} detalle />}
     {error && <Estado tipo="error">{error}</Estado>}
-    <Boton className="w-fit boton-secundario" disabled={descargando} onClick={() => void exportar()}>
+    <Boton icono="descargar" className="w-fit boton-secundario" disabled={descargando} onClick={() => void exportar()}>
       {descargando ? 'Descargando…' : 'Exportar Excel'}
     </Boton>
   </section>}</Consulta>;
@@ -102,11 +105,11 @@ export function DesempenoDocente() {
   </div>;
 }
 
-export function PanelRanking({ general }: { general: boolean }) {
+export function PanelRanking({ general, vistaInicial = 'ranking' }: { general: boolean; vistaInicial?: 'ranking' | TipoReporte }) {
   const [id, elegir] = useState('');
   const [nombreSimulacro, elegirNombre] = useState('');
   const [query, filtrar] = useState('');
-  const [vista, abrir] = useState<'ranking' | TipoReporte>('ranking');
+  const [vista, abrir] = useState<'ranking' | TipoReporte>(vistaInicial);
   const base = rutaRanking(id) + (vista === 'ranking' ? '' : '/reportes/' + vista) + (query ? '?' + query : '');
   const vistas = [['ranking', 'Ranking'], ['participacion', 'Participación'], ['resultados', 'Resultados'], ['meritos', 'Cuadro de mérito']] as const;
   return <div className="mt-6 grid gap-5">
@@ -118,7 +121,10 @@ export function PanelRanking({ general }: { general: boolean }) {
           className={vista === clave ? '' : 'boton-secundario'} onClick={() => { abrir(clave); filtrar(''); }}>{titulo}</Boton>)}
       </div>
       <FiltrosRanking key={vista} general={general} reporte={vista !== 'ranking'} aplicar={filtrar} />
-      {vista === 'ranking' ? <RankingAdministrativo ruta={base} /> : <ReporteAdministrador key={base} ruta={base} tipo={vista} />}
+      {vista === 'ranking' ? <RankingAdministrativo ruta={base} /> : <>
+        <ReporteAdministrador key={base} ruta={base} tipo={vista} />
+        {vista === 'resultados' && <Solucionario simulacroId={id} nombreSimulacro={nombreSimulacro || id} />}
+      </>}
     </>}
   </div>;
 }

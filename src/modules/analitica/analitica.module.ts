@@ -10,6 +10,7 @@ import { ConsultarEstadisticasUseCase } from './aplicacion/consultar-estadistica
 import { GenerarRecomendacionUseCase } from './aplicacion/generar-recomendacion.use-case';
 import { PostgresRecomendacionRepository } from './infraestructura/postgres-recomendacion-repository';
 import { crearRutasAnalitica } from './presentacion/analitica.routes';
+import type { ProveedorRecomendacion } from './aplicacion/generar-recomendacion.use-case';
 
 import type { CacheConsultas } from '../../compartido/aplicacion/cache-consultas.port';
 import type { ServicioConsultaUsuarios } from '../usuarios';
@@ -21,7 +22,8 @@ export class AnaliticaModule {
     resultados: ConsultaResultadosInterna & { paraAnalitica: ConstructorParameters<typeof ConsultarEstadisticasUseCase>[0] },
     consultarAlcanceDocente: ServicioConsultaUsuarios['consultarAlcanceDocente'],
     ia?: Pick<ServicioIA, 'recomendar'>, cacheConsultas?: CacheConsultas,
-    nombresSimulacros: (ids: string[]) => Promise<{ id: string; nombre: string }[]> = async () => []) {
+    nombresSimulacros: (ids: string[]) => Promise<{ id: string; nombre: string }[]> = async () => [],
+    proveedorRecomendacion: ProveedorRecomendacion = 'DESCONOCIDO') {
     const intentos = crearConsultaIntentosCerrados(pool);
     const preguntas = crearConsultaPreguntasHistoricas(pool);
     const historial = new ConsultarHistorialUseCase(resultados.porPostulante, intentos, nombresSimulacros);
@@ -32,6 +34,7 @@ export class AnaliticaModule {
       ia && (cursos => ia.recomendar(cursos.map(curso => curso.nombre),
         cursos.map(({ desempeno, temas }) => ({ desempeno, temas })))),
       () => console.error('Fallo del proveedor de recomendaciones de Analitica.'),
+      proveedorRecomendacion,
     );
     const estadisticas = new ConsultarEstadisticasUseCase(resultados.paraAnalitica, intentos, preguntas, consultarAlcanceDocente);
     this.rutas = crearRutasAnalitica(auth, historial, recomendacion, estadisticas);

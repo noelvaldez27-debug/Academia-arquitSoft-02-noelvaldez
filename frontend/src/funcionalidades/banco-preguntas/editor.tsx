@@ -50,8 +50,8 @@ export function EditorPregunta({ inicial, temas, habilitada, guardar, cancelar }
         ...temas.map(t => ({ valor: t.id, texto: t.nombre })),
       ]} />
     {habilitada !== undefined && <label className="flex gap-2"><input type="checkbox" name="habilitada" defaultChecked={habilitada} /> Habilitada</label>}
-    <div className="flex flex-wrap gap-3"><Boton disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar pregunta'}</Boton>
-      {cancelar && <Boton type="button" className="boton-secundario" onClick={cancelar}>Cancelar</Boton>}
+    <div className="flex flex-wrap gap-3"><Boton icono="guardar" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar pregunta'}</Boton>
+      {cancelar && <Boton icono="cancelar" type="button" className="boton-secundario" onClick={cancelar}>Cancelar</Boton>}
     </div>
   </form>;
 }

@@ -24,7 +24,8 @@ export interface EntregaAdministrativaPdfRepository {
   iniciarProceso(id: string): Promise<{ archivo: string; sha256: string; sedeId: string } | null>;
   marcarPendienteExtraccion(id: string): Promise<void>;
   registrarFalloProcesamiento(id: string): Promise<void>;
-  guardarPropuestasExtraccion(id: string, propuestas: { id: string; numero: number; paginaInicio?: number; contenido: Record<string, unknown> }[]): Promise<void>;
+  guardarPropuestasExtraccion(id: string, propuestas: { id: string; numero: number; paginaInicio?: number; numeroDocumento?: number;
+    claveDetectada?: 'A'|'B'|'C'|'D'|'E'|null; contenido: Record<string, unknown> }[]): Promise<void>;
   consultarPropuestas(id: string, sedeIds: string[] | null): Promise<PropuestaAdministrativaPdf[]>;
   validarPropuesta(id: string, propuestaId: string, sedeIds: string[] | null, administradorId: string,
     cursoId: string, contenido: import('./pregunta').ContenidoPregunta, preguntaId: string): Promise<void>;
@@ -32,5 +33,6 @@ export interface EntregaAdministrativaPdfRepository {
 
 export interface PropuestaAdministrativaPdf {
   id: string; numero: number; cursoId: string | null; paginaInicio: number | null;
+  claveDetectada?: 'A'|'B'|'C'|'D'|'E'|null;
   estado: 'PENDIENTE_VALIDACION' | 'VALIDADA' | 'RECHAZADA'; contenido: Record<string, unknown>;
 }

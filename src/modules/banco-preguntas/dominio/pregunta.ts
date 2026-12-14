@@ -121,4 +121,6 @@ export interface ConfiguracionSimulacro {
   sedeId?: string | null;
   inicioProgramado?: Date | null;
   finProgramado?: Date | null;
+  cicloId?: string | null;
+  semana?: number | null;
 }

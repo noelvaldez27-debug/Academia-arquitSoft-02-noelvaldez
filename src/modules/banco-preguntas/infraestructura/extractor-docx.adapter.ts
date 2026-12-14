@@ -8,12 +8,16 @@ export class ExtractorDocxAdapter implements ExtractorDeTextoPort {
   }
 
   async extraerParaPreguntas(buffer: Buffer): Promise<string> {
+    let bytesVisibles=0;
     const html = (await mammoth.convertToHtml({ buffer }, {
       externalFileAccess: false,
-      convertImage: mammoth.images.imgElement(async imagen => ({
-        src: `data:${imagen.contentType};base64,${await imagen.read('base64')}`,
-      })),
+      convertImage: mammoth.images.imgElement(async imagen => {
+        const base64=await imagen.read('base64');const bytes=Buffer.byteLength(base64,'base64');
+        if(bytesVisibles+bytes>4_000_000)return {src:'data:application/x-evalua-image-limit;base64,'};
+        bytesVisibles+=bytes;return {src:`data:${imagen.contentType};base64,${base64}`};
+      }),
     })).value;
+    if(Buffer.byteLength(html,'utf8')>10_000_000)throw new Error('La extracción DOCX supera el límite de memoria de salida.');
     let estructura = html.replace(/<img\b([^>]*)>/gi, (_tag, atributos: string) => {
         const fuente = /\bsrc=["']([^"']+)["']/i.exec(atributos)?.[1] ?? '';
         const mime = /^data:(image\/(?:png|jpeg));base64,/i.exec(fuente)?.[1]?.toLowerCase();

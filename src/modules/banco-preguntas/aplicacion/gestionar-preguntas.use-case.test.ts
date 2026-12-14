@@ -38,7 +38,8 @@ test('CA-BP01 edita preguntas manuales y mantiene el curso y el estado si se omi
   const guardar = jest.fn();
   const actual = { ...contenido, id: 'p', cursoId: 'c', propuestaId: null, habilitada: false };
   const repo = {
-    guardar, buscar: async (id: string) => id === 'p' ? actual : null, listar: async () => [actual],
+    guardar, buscar: async (id: string) => id === 'p' ? actual : null,
+    listar: async () => ({ datos: [actual], pagina: 1, limite: 20, total: 1, hayMas: false }),
     curso: async () => null,
   } as unknown as PreguntaRepository;
   const casos = new GestionarPreguntasUseCase(repo, () => 'p');
@@ -48,8 +49,21 @@ test('CA-BP01 edita preguntas manuales y mantiene el curso y el estado si se omi
     .resolves.toMatchObject({ habilitada: true });
   await expect(casos.editar(general, 'ausente', contenido)).rejects.toThrow('no encontrada');
   await expect(casos.crear(general, 'ausente', contenido)).rejects.toThrow('Curso no encontrado');
-  await expect(casos.listar(general, 'c')).resolves.toEqual([actual]);
+  await expect(casos.listar(general, 'c', { pagina: 1, limite: 20, q: '' })).resolves.toMatchObject({ datos: [actual], total: 1 });
   expect(guardar).toHaveBeenCalledTimes(2);
+});
+
+test('RF41/CA-BP10 aplica la sede autenticada al listado AS y conserva AG global y docente restringido', async () => {
+  const listar = jest.fn().mockResolvedValue({ datos: [], pagina: 1, limite: 20, total: 0, hayMas: false });
+  const casos = new GestionarPreguntasUseCase({ listar } as unknown as PreguntaRepository, () => 'p');
+  const filtros = { pagina: 2, limite: 10, q: 'fracción', temaId: 'tema-1', habilitada: true };
+  await casos.listar({ id: 'as', permiso: 'sede', sedeId: '4' }, 'aritmetica', filtros);
+  expect(listar).toHaveBeenCalledWith('aritmetica', { ...filtros, sedeId: '4' });
+  await casos.listar(general, 'aritmetica', filtros);
+  expect(listar).toHaveBeenLastCalledWith('aritmetica', filtros);
+  await expect(casos.listar({ id: 'as', permiso: 'sede' }, 'aritmetica', filtros)).rejects.toMatchObject({ tipo: 'acceso' });
+  await expect(casos.listar({ id: 'docente', permiso: 'docente' }, 'aritmetica', filtros)).rejects.toMatchObject({ tipo: 'acceso' });
+  expect(listar).toHaveBeenCalledTimes(2);
 });
 
 test('la edición heredada no puede sobrescribir una pregunta versionada por sede', async () => {

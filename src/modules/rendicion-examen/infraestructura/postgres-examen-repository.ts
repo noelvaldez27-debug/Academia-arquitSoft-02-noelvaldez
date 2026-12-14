@@ -16,11 +16,14 @@ interface FilaExamen {
 }
 
 const columnas = `id, postulante_id AS "postulanteId", simulacro_id AS "simulacroId", inicio, vence, cierre,
-  carrera_inicial AS carrera, sede_inicial AS "sedeId", condicion_inicial AS condicion`;
+  carrera_inicial AS carrera, sede_inicial AS "sedeId", condicion_inicial AS condicion,
+  es_demostracion AS "esDemostracion"`;
 
 export async function existenIntentosActivos(bd: Pick<Pool, 'query'>, postulantes: string[]) {
   const { rows } = await bd.query(
-    'SELECT 1 FROM examenes_rendicion WHERE postulante_id = ANY($1::text[]) AND cierre IS NULL LIMIT 1',
+    `SELECT 1 FROM examenes_rendicion e WHERE postulante_id = ANY($1::text[]) AND cierre IS NULL
+     AND NOT EXISTS (SELECT 1 FROM transferencias_simulacro_demostracion t
+      WHERE t.destino_simulacro_id=e.simulacro_id AND t.estado='OCULTA') LIMIT 1`,
     [postulantes],
   );
   return rows.length > 0;
@@ -34,9 +37,11 @@ export function crearConsultaIntentosCerrados(bd: Pick<Pool, 'query'>) {
     if (!ids.length) return [];
     const { rows } = await bd.query<IntentoCerradoParaAnalitica>(
       `SELECT id, postulante_id AS "postulanteId", simulacro_id AS "simulacroId",
-              sede_inicial AS "sedeId", cierre
+              sede_inicial AS "sedeId", cierre, es_demostracion AS "esDemostracion"
        FROM examenes_rendicion
        WHERE id = ANY($1::text[]) AND cierre IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM transferencias_simulacro_demostracion t
+          WHERE t.destino_simulacro_id=examenes_rendicion.simulacro_id AND t.estado='OCULTA')
          AND ($2::text IS NULL OR postulante_id = $2)`,
       [ids, postulanteId ?? null],
     );
@@ -62,7 +67,8 @@ export class PostgresExamenRepository implements ExamenRepository {
     const { rows } = await this.bd.query<{ id: string; intentos: number; finalizados: number; cerrado: boolean }>(
       `WITH intentos AS (
          SELECT simulacro_id, count(*)::int AS total, count(cierre)::int AS finalizados
-         FROM examenes_rendicion GROUP BY simulacro_id
+         FROM examenes_rendicion e WHERE NOT EXISTS (SELECT 1 FROM transferencias_simulacro_demostracion t
+          WHERE t.destino_simulacro_id=e.simulacro_id AND t.estado='OCULTA') GROUP BY simulacro_id
        )
        SELECT simulacro_id AS id, coalesce(total, 0) AS intentos,
          coalesce(finalizados, 0) AS finalizados, cerrado_en IS NOT NULL AS cerrado
@@ -73,31 +79,39 @@ export class PostgresExamenRepository implements ExamenRepository {
 
   async listarParaReportes(simulacroId: string, despues: string | null = null): Promise<IntentoParaReportes[]> {
     const { rows } = await this.bd.query<IntentoParaReportes>(
-      `SELECT ${columnas} FROM examenes_rendicion
-       WHERE simulacro_id = $1 AND ($2::text IS NULL OR id > $2) ORDER BY id LIMIT 100`,
+      `SELECT ${columnas} FROM examenes_rendicion e
+       WHERE simulacro_id = $1 AND ($2::text IS NULL OR id > $2)
+         AND NOT EXISTS (SELECT 1 FROM transferencias_simulacro_demostracion t
+          WHERE t.destino_simulacro_id=e.simulacro_id AND t.estado='OCULTA') ORDER BY id LIMIT 100`,
       [simulacroId, despues],
     );
-    return rows.map(({ id, postulanteId, inicio, cierre, carrera, sedeId, condicion }) =>
-      ({ id, postulanteId, simulacroId, inicio, cierre, carrera, sedeId, condicion }));
+    return rows.map(({ id, postulanteId, inicio, cierre, carrera, sedeId, condicion, esDemostracion }) =>
+      ({ id, postulanteId, simulacroId, inicio, cierre, carrera, sedeId, condicion, esDemostracion }));
   }
 
   async buscar(id: string): Promise<Examen | null> {
     const { rows } = await this.bd.query<FilaExamen>(
-      `SELECT ${columnas} FROM examenes_rendicion WHERE id = $1 FOR UPDATE`, [id],
+      `SELECT ${columnas} FROM examenes_rendicion e WHERE id = $1
+       AND NOT EXISTS (SELECT 1 FROM transferencias_simulacro_demostracion t
+        WHERE t.destino_simulacro_id=e.simulacro_id AND t.estado='OCULTA') FOR UPDATE`, [id],
     );
     return cargar(rows[0]);
   }
 
   async buscarParaLectura(id: string): Promise<Examen | null> {
     const { rows } = await this.bd.query<FilaExamen>(
-      `SELECT ${columnas} FROM examenes_rendicion WHERE id = $1`, [id],
+      `SELECT ${columnas} FROM examenes_rendicion e WHERE id = $1
+       AND NOT EXISTS (SELECT 1 FROM transferencias_simulacro_demostracion t
+        WHERE t.destino_simulacro_id=e.simulacro_id AND t.estado='OCULTA')`, [id],
     );
     return cargar(rows[0]);
   }
 
   async buscarIntento(postulanteId: string, simulacroId: string): Promise<Examen | null> {
     const { rows } = await this.bd.query<FilaExamen>(
-      `SELECT ${columnas} FROM examenes_rendicion WHERE postulante_id = $1 AND simulacro_id = $2 FOR UPDATE`,
+      `SELECT ${columnas} FROM examenes_rendicion e WHERE postulante_id = $1 AND simulacro_id = $2
+       AND NOT EXISTS (SELECT 1 FROM transferencias_simulacro_demostracion t
+        WHERE t.destino_simulacro_id=e.simulacro_id AND t.estado='OCULTA') FOR UPDATE`,
       [postulanteId, simulacroId],
     );
     return cargar(rows[0]);
@@ -130,15 +144,19 @@ export class PostgresExamenRepository implements ExamenRepository {
   async consultarFinalizado(id: string): Promise<ExamenFinalizado | null> {
     const { rows } = await this.bd.query<ExamenFinalizado>(
       `SELECT id AS "examenId", postulante_id AS "postulanteId", simulacro_id AS "simulacroId",
-              sede_inicial AS "sedeId", respuestas
-       FROM examenes_rendicion WHERE id = $1 AND cierre IS NOT NULL`, [id],
+              sede_inicial AS "sedeId", respuestas, es_demostracion AS "esDemostracion"
+       FROM examenes_rendicion e WHERE id = $1 AND cierre IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM transferencias_simulacro_demostracion t
+          WHERE t.destino_simulacro_id=e.simulacro_id AND t.estado='OCULTA')`, [id],
     );
     return rows[0] ?? null;
   }
 
   async buscarVencidos(ahora: Date, limite: number): Promise<string[]> {
     const { rows } = await this.bd.query<{ id: string }>(
-      `SELECT id FROM examenes_rendicion WHERE cierre IS NULL AND vence <= $1 ORDER BY vence, id LIMIT $2`,
+      `SELECT id FROM examenes_rendicion e WHERE cierre IS NULL AND vence <= $1
+       AND NOT EXISTS (SELECT 1 FROM transferencias_simulacro_demostracion t
+        WHERE t.destino_simulacro_id=e.simulacro_id AND t.estado='OCULTA') ORDER BY vence, id LIMIT $2`,
       [ahora, limite],
     );
     return rows.map(({ id }) => id);

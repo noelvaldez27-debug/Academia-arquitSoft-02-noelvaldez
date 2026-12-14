@@ -19,3 +19,7 @@
 ## Driver DA13 · confidencialidad y trazabilidad de evaluaciones por sede
 
 El sistema debe mantener separadas las entregas confidenciales, preguntas, configuraciones, versiones de examen y resultados por sede y simulacro, preservando la trazabilidad de autoría, revisión y publicación. La implementación debe usar los módulos, PostgreSQL central, puertos públicos y RabbitMQ existentes, y aplicar autorización de servidor. Sin procedencia verificable, los datos históricos no se asignan a una sede arbitrariamente. La fidelidad de extracción y la exportación sin claves son decisiones críticas de aceptación (AC04/AC10).
+
+## DA14 · Planificación semanal y trazabilidad académica
+
+El sistema debe relacionar planificación, material docente, propuestas, preguntas seleccionadas, simulacro y resultado con sede/ciclo/semana/curso/tema y versiones verificables. Influye en el modelo de Banco, los contratos públicos entre módulos, procesamiento asíncrono y preservación de la historia; no justifica un módulo o servicio nuevo. Trazabilidad y datos derivados deben respetar permisos y no inferirse desde salón/asistencia.

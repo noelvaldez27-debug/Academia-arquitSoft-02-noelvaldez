@@ -31,6 +31,10 @@ test('CA-AE04 las consultas personales solo usan el postulante autenticado', asy
   await request(app).post('/mi-recomendacion?postulanteId=p2').set('Authorization', 'postulante').expect(200);
   expect(historial.ejecutar).toHaveBeenCalledWith('p1');
   expect(recomendacion.ejecutar).toHaveBeenCalledWith('p1');
+  recomendacion.ejecutar.mockResolvedValueOnce({ estado: 'vigente', esDemostracion: true, origen: 'local', proveedor: 'LOCAL' });
+  await request(app).post('/mi-recomendacion/demostracion/demo-01').set('Authorization', 'postulante')
+    .expect(200).expect('Cache-Control', 'no-store, private');
+  expect(recomendacion.ejecutar).toHaveBeenLastCalledWith('p1', 'demo-01');
   await request(app).get('/estadisticas').set('Authorization', 'postulante').expect(403);
   await request(app).get('/estadisticas?cursoId=c1&cursoId=c2').set('Authorization', 'docente').expect(400);
   await request(app).get('/estadisticas?temaId=sin-clasificar').set('Authorization', 'docente').expect(200);

@@ -22,9 +22,14 @@ export class GestionarPreguntasUseCase {
     return curso;
   }
 
-  async listar(actor: ActorBanco, cursoId: string) {
-    requerirGeneral(actor);
-    return this.preguntas.listar(cursoId);
+  async listar(actor: ActorBanco, cursoId: string, filtros: {
+    pagina: number; limite: number; q: string; temaId?: string; habilitada?: boolean;
+  }) {
+    if (actor.permiso === 'general') return this.preguntas.listar(cursoId, filtros);
+    if (actor.permiso === 'sede' && actor.sedeId && /^\d+$/.test(actor.sedeId)) {
+      return this.preguntas.listar(cursoId, { ...filtros, sedeId: actor.sedeId });
+    }
+    throw new ErrorBancoPreguntas('acceso', 'No tiene acceso a las preguntas de este curso.');
   }
 
   async crear(actor: ActorBanco, cursoId: string, contenido: ContenidoPregunta): Promise<Pregunta> {

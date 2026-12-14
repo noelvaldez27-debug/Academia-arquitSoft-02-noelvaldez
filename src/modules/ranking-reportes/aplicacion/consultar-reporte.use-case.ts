@@ -22,6 +22,7 @@ interface MiembroPadron {
   sedeId: string;
   carrera: string;
   condicion: string | null;
+  esDemostracion?: boolean;
 }
 
 export class ConsultarReporteUseCase {
@@ -49,7 +50,7 @@ export class ConsultarReporteUseCase {
         correctas: nota.correctas, incorrectas: nota.incorrectas, omitidas: nota.omitidas, puesto: fila.puesto, estado,
       }];
     });
-    return { simulacroId, estado, filas };
+    return { simulacroId, estado, esDemostracion: proyeccion.esDemostracion ?? false, filas };
   }
 
   private async participacion(simulacroId: string, filtros: FiltrosReporte) {
@@ -68,7 +69,8 @@ export class ConsultarReporteUseCase {
     const participantes = intentos.length;
     const finalizados = intentos.filter(intento => intento.cierre !== null).length;
     const calificaciones = new Set(proyeccion?.calificaciones.map(nota => nota.examenId));
-    return { simulacroId, estado: proyeccion?.definitiva ? 'DEFINITIVO' : 'PROVISIONAL', resumen: {
+    return { simulacroId, estado: proyeccion?.definitiva ? 'DEFINITIVO' : 'PROVISIONAL',
+      esDemostracion: proyeccion?.esDemostracion ?? padron?.some(fila => fila.esDemostracion) ?? false, resumen: {
       inscritos, participantes, noParticipantes: inscritos === null ? null : inscritos - participantes,
       porcentajeParticipacion: inscritos ? Math.round(participantes * 10000 / inscritos) / 100 : null,
       enCurso: participantes - finalizados, finalizados,

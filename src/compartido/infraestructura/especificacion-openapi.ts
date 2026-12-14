@@ -53,6 +53,20 @@ export const especificacionOpenApi = {
     },
   },
   paths: {
+    '/api/usuarios/exportaciones/estudiantes.xlsx': {
+      get: { tags: ['Usuarios'], summary: 'Exportar todos los estudiantes que coinciden con los filtros', description: 'El administrador general exporta su alcance autorizado y el administrador de sede únicamente su sede autenticada. La exportación aplica los filtros recibidos e incluye todos los resultados, sin credenciales.', security: [{ bearerAuth: [] }], parameters: [
+        { name: 'sedeId', in: 'query', schema: { type: 'string', pattern: '^[1-9][0-9]*$' } }, { name: 'q', in: 'query', schema: { type: 'string', maxLength: 160 } },
+        { name: 'carrera', in: 'query', schema: { type: 'string', maxLength: 100 } }, { name: 'cicloId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+        { name: 'estado', in: 'query', schema: { type: 'string', enum: ['ACTIVO', 'ARCHIVADO', 'INACTIVO'] } },
+      ], responses: { '200': { description: 'Padrón de estudiantes XLSX', content: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': { schema: { type: 'string', format: 'binary' } } } }, '400': { description: 'Filtros inválidos' }, '401': { description: 'Sesión inválida o ausente' }, '403': { description: 'Fuera del alcance autorizado' }, '404': { description: 'No existen registros para los filtros' }, '500': { description: 'No se pudo exportar el padrón' } } },
+    },
+    '/api/usuarios/exportaciones/docentes.xlsx': {
+      get: { tags: ['Usuarios'], summary: 'Exportar todos los docentes y sus vínculos por sede', description: 'Exporta todos los resultados filtrados, con una fila por vínculo docente-sede. Respeta el alcance del actor y no incluye credenciales.', security: [{ bearerAuth: [] }], parameters: [
+        { name: 'sedeId', in: 'query', schema: { type: 'string', pattern: '^[1-9][0-9]*$' } }, { name: 'q', in: 'query', schema: { type: 'string', maxLength: 160 } },
+        { name: 'cursoPrincipalId', in: 'query', schema: { type: 'string', maxLength: 100 } }, { name: 'tipoAsignacion', in: 'query', schema: { type: 'string', enum: ['TITULAR_TEORIA', 'SEMINARIO_REFUERZO', 'PENDIENTE_CLASIFICACION'] } },
+        { name: 'estado', in: 'query', schema: { type: 'string', enum: ['ACTIVO', 'INACTIVO'] } },
+      ], responses: { '200': { description: 'Padrón docente XLSX', content: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': { schema: { type: 'string', format: 'binary' } } } }, '400': { description: 'Filtros inválidos' }, '401': { description: 'Sesión inválida o ausente' }, '403': { description: 'Fuera del alcance autorizado' }, '404': { description: 'No existen registros para los filtros' }, '500': { description: 'No se pudo exportar el padrón' } } },
+    },
     '/api/usuarios/ciclos/{id}/detalle': {
       get: {
         summary: 'Consultar detalle y agregados históricos del ciclo dentro del alcance autorizado',
@@ -122,6 +136,10 @@ export const especificacionOpenApi = {
           503: { description: 'Ciclos temporalmente no disponibles' },
         },
       },
+    },
+    '/api/usuarios/ciclos/consulta': {
+      get: { tags: ['Gestión de Usuarios'], summary: 'Consultar nombres y fechas de ciclos para planificación académica', security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Ciclos académicos, sin datos de matrícula' }, 401: { description: 'Sesión inválida' }, 403: { description: 'Rol sin acceso' } } },
     },
     '/api/usuarios/estudiantes/archivar': {
       post: {
@@ -217,7 +235,7 @@ export const especificacionOpenApi = {
       },
       post: {
         tags: ['Usuarios'],
-        summary: 'Aceptar un Excel para registro masivo en segundo plano',
+        summary: 'Aceptar un archivo XLSX o XLS para registro masivo en segundo plano',
         description: 'Requiere un ciclo académico abierto de destino. Clasifica cada DNI como alta, recuperación elegible, vínculo, existente en el ciclo o rechazo. Busca encabezados equivalentes en las primeras 20 filas; omite filas vacías y columnas adicionales. El administrador general requiere sede; el administrador de sede puede omitirla y se usa su sede autenticada. El DNI debe representar exactamente ocho dígitos.',
         parameters: [{ name: 'cicloId', in: 'query', required: true, schema: { type: 'string', format: 'uuid' },
           description: 'Ciclo académico abierto de destino.' }],
@@ -226,7 +244,7 @@ export const especificacionOpenApi = {
           required: true,
           content: { 'multipart/form-data': { schema: {
             type: 'object', required: ['archivo'],
-            properties: { archivo: { type: 'string', format: 'binary' } },
+            properties: { archivo: { type: 'string', format: 'binary', description: 'Libro real .xlsx o .xls; máximo según configuración de carga.' } },
           } } },
         },
         responses: {
@@ -238,7 +256,7 @@ export const especificacionOpenApi = {
               properties: { id: { type: 'string', format: 'uuid' } },
             } } },
           },
-          '400': { description: 'Archivo XLSX inválido, encabezados faltantes/ambiguos o archivo fuera de los límites', content: { 'application/json': { schema: { type: 'object', required: ['error'], properties: { error: { type: 'string', description: 'Mensaje seguro de validación' } } } } } },
+          '400': { description: 'Extensión no admitida, libro XLSX/XLS inválido, encabezados faltantes/ambiguos o archivo fuera de los límites', content: { 'application/json': { schema: { type: 'object', required: ['error'], properties: { error: { type: 'string', description: 'Mensaje seguro de validación' } } } } } },
           '401': { description: 'Sesión inválida o ausente' },
           '403': { description: 'Se requiere rol de administrador' },
           '404': { description: 'Ciclo no encontrado' },
@@ -523,6 +541,10 @@ export const especificacionOpenApi = {
         },
       },
     },
+    '/api/usuarios/docentes/excel/plantilla': { get: { summary: 'Descargar plantilla Excel de docentes por alcance administrativo', security: [{ bearerAuth: [] }], responses: { '200': { description: 'Libro XLSX con las columnas requeridas para AG o AS', content: { 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': { schema: { type: 'string', format: 'binary' } } } }, '401': { description: 'Sesión inválida o ausente' }, '403': { description: 'Solo administradores activos' } } } },
+    '/api/usuarios/docentes/excel/previsualizaciones': { post: { summary: 'Validar archivo XLSX o XLS y crear vista previa de docentes', description: 'No registra ni modifica cuentas. Acepta libros reales .xlsx o .xls (formatos OOXML/BIFF); no depende del MIME del cliente. Revalida permisos, curso, DNI, tipo de vínculo, sede y conflictos al confirmar.', security: [{ bearerAuth: [] }], requestBody: { required: true, content: { 'multipart/form-data': { schema: { type: 'object', required: ['archivo'], properties: { archivo: { type: 'string', format: 'binary', description: 'Libro .xlsx o .xls, máximo según configuración del endpoint.' } } } } } }, responses: { '201': { description: 'Vista previa clasificada y paginable' }, '400': { description: 'Extensión no admitida, libro inválido o datos incorrectos' }, '401': { description: 'Sesión inválida o ausente' }, '403': { description: 'Fuera del alcance de sede' } } } },
+    '/api/usuarios/docentes/excel/previsualizaciones/{id}': { get: { summary: 'Consultar página de vista previa y estado de carga docente', security: [{ bearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }, { name: 'pagina', in: 'query', schema: { type: 'integer', minimum: 1 } }, { name: 'limite', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100 } }], responses: { '200': { description: 'Estado, conteos y filas paginadas' }, '401': { description: 'Sesión inválida o ausente' }, '403': { description: 'Carga fuera del alcance de sede' }, '404': { description: 'Carga no encontrada' } } } },
+    '/api/usuarios/docentes/excel/previsualizaciones/{id}/confirmar': { post: { summary: 'Confirmar importación de docentes', description: 'Operación idempotente; revalida filas y publica procesamiento asíncrono en RabbitMQ.', security: [{ bearerAuth: [] }], parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } }], responses: { '202': { description: 'Carga confirmada para procesamiento' }, '401': { description: 'Sesión inválida o ausente' }, '403': { description: 'Carga fuera del alcance de sede' }, '409': { description: 'Vista previa vencida o conflicto' } } } },
     '/api/usuarios/docentes/mis-sedes': {
       get: {
         summary: 'Consultar sedes vigentes propias del docente autenticado',

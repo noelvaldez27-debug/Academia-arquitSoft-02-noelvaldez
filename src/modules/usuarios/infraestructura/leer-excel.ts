@@ -1,6 +1,7 @@
 import ExcelJS from 'exceljs';
 import { ErrorValidacion } from '../dominio/errores';
 import type { FilaExcelValidada, LectorExcel } from '../aplicacion/lector-excel.port';
+import { leerLibroExcel } from '../../../compartido/infraestructura/leer-libro-excel';
 
 /** Límite de tamaño descomprimido en bytes para proteger contra zip bombs */
 const MAX_BYTES_DESCOMPRIMIDO_DEFAULT = 10 * 1024 * 1024; // 10 MB
@@ -59,23 +60,8 @@ function encontrarCabecera(hoja: ExcelJS.Worksheet): { fila: number; columnas: R
 }
 
 /**
- * Verifica que el buffer comience con la firma "PK" (ZIP/XLSX).
- * Protege contra extensión falsificada y rechaza .xlsm implícitamente
- * comparando también que no haya "macros" en las primeras firmas de OLE2.
- */
-function verificarFirmaXlsx(buffer: Buffer | ArrayBuffer): void {
-  const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(buffer);
-  // .xlsx es un ZIP → firma PK (0x50, 0x4B)
-  if (buf.length < 4 || buf[0] !== 0x50 || buf[1] !== 0x4B) {
-    throw new ErrorValidacion(
-      'El archivo no tiene la firma de un archivo .xlsx válido (se esperaba formato ZIP/PK).'
-    );
-  }
-}
-
-/**
- * Lee y valida un buffer de archivo .xlsx.
- * - Verifica firma PK.
+ * Lee y valida un buffer de archivo .xlsx o .xls.
+ * - Detecta el formato por su firma binaria.
  * - Verifica límite de tamaño descomprimido.
  * - Lee solo la primera hoja.
  * - Valida columnas Nombre, DNI, Sede, Carrera.
@@ -89,22 +75,19 @@ export const leerYValidarExcel: LectorExcel = async (buffer, opciones) => {
   const maxFilas = opciones?.maxFilas ?? MAX_FILAS_DEFAULT;
   const sedeAdmin = opciones?.sedeAdminNombre ?? null;
 
-  // 1. Verificar firma
-  verificarFirmaXlsx(buf);
-
-  // 2. Verificar tamaño (el buffer ya está en memoria, se usa como aproximación del descomprimido)
+  // 1. Verificar tamaño antes de analizar el contenedor.
   if (buf.length > maxBytes) {
     throw new ErrorValidacion(
       `El archivo supera el límite de tamaño de ${maxBytes / (1024 * 1024)} MB.`
     );
   }
 
-  // 3. Leer con ExcelJS
-  const workbook = new ExcelJS.Workbook();
+  // 2. Leer XLSX de terceros y convertir XLS legado a un modelo común.
+  let workbook: ExcelJS.Workbook;
   try {
-    await workbook.xlsx.load(buf as unknown as ArrayBuffer);
-  } catch {
-    throw new ErrorValidacion('El archivo no es un .xlsx válido.');
+    workbook = await leerLibroExcel(buf);
+  } catch (error) {
+    throw new ErrorValidacion(error instanceof Error ? error.message : 'El archivo Excel no es válido.');
   }
 
   const hoja = workbook.worksheets[0];

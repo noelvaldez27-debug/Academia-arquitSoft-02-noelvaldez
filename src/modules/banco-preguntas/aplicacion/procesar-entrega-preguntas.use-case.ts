@@ -7,6 +7,8 @@ export function proponerPreguntasDesdeTextoLocal(texto: string, generarId: () =>
   const resultado: PropuestaEntregaPregunta[] = [];
   let paginaActual: number | undefined;
   let borrador: { enunciado: string[]; alternativas: Partial<Record<'A' | 'B' | 'C' | 'D' | 'E', string>>;
+    numeroDocumento?: number;
+    marcadoresAlternativaNoReconocidos: number;
     alternativaActual?: 'A' | 'B' | 'C' | 'D' | 'E';
     visuales: import('../../../compartido/dominio/elementos-visuales').VisualesPregunta;
     avisosExtraccion: string[]; paginaInicio?: number } | null = null;
@@ -18,7 +20,7 @@ export function proponerPreguntasDesdeTextoLocal(texto: string, generarId: () =>
     const alternativas = Object.fromEntries(Object.entries(borrador.alternativas)
       .map(([clave, valor]) => [clave, valor?.trim()])) as Record<string, string | undefined>;
     resultado.push({
-      id: generarId(), estado: 'PENDIENTE_VALIDACION', contenido: {
+      id: generarId(), numeroDocumento: borrador.numeroDocumento, estado: 'PENDIENTE_VALIDACION', contenido: {
         enunciado: borrador.enunciado.join('\n').trim(), alternativas, correcta: null,
         ...(borrador.paginaInicio !== undefined ? { paginaInicio: borrador.paginaInicio } : {}),
         ...(Object.keys(borrador.visuales).length ? { visuales: borrador.visuales } : {}),
@@ -41,13 +43,26 @@ export function proponerPreguntasDesdeTextoLocal(texto: string, generarId: () =>
     }
       // OCR suele perder el punto separador. Solo aceptamos el espacio si sigue
       // el rótulo explícito "Pregunta/Enunciado", o si el número quedó aislado.
-      const pregunta = /^(?:pregunta\s*)?(\d{1,3})(?:(?:\s*[.)-:]\s*|\s+(?=(?:pregunta|enunciado)\b))(.*)|\s*)$/i.exec(linea);
+    const pregunta = /^(?:pregunta\s*)?(\d{1,3})(?:(?:\s*[.)-:]\s*|\s+(?=(?:pregunta|enunciado)\b))(.*)|\s*)$/i.exec(linea);
     if (pregunta) {
-      guardar();
-      ignorarClaveSolucion = false;
-      borrador = { enunciado: pregunta[2] ? [pregunta[2]] : [], alternativas: {}, visuales: {},
-        avisosExtraccion: avisosPrevios.splice(0), paginaInicio: paginaActual };
-      continue;
+      const numero = Number(pregunta[1]);
+      const alternativasReconocidas = borrador ? Object.keys(borrador.alternativas).length : 0;
+      // Los OCR de alternativas suelen convertir B) en 8) y D) en 0). Un
+      // encabezado numérico solo cierra la pregunta cuando ya hay una estructura
+      // de opciones suficiente y el número avanza; así no se crean preguntas a
+      // partir de valores que encabezan una alternativa.
+      const esEncabezado = numero >= 1 && numero <= 100 && (!borrador ||
+        (numero > (borrador.numeroDocumento ?? 0) && (borrador.alternativaActual === 'E' ||
+          (numero !== 8 && alternativasReconocidas + borrador.marcadoresAlternativaNoReconocidos >= 2 &&
+            numero - (borrador.numeroDocumento ?? 0) <= 3))));
+      if (esEncabezado) {
+        guardar();
+        ignorarClaveSolucion = false;
+        borrador = { numeroDocumento: numero, enunciado: pregunta[2] ? [pregunta[2]] : [], alternativas: {}, visuales: {},
+          marcadoresAlternativaNoReconocidos: 0,
+          avisosExtraccion: avisosPrevios.splice(0), paginaInicio: paginaActual };
+        continue;
+      }
     }
     if (/^(?:claves?|respuestas?|soluciones?)(?:\s+(?:correct[ao]s?|del\s+(?:examen|simulacro)))?\s*[:=-]?.*$/i.test(linea) ||
         /^(?:clave|respuesta(?:\s+correcta)?|soluci[oó]n)\s*[:=-]/i.test(linea)) {
@@ -88,6 +103,7 @@ export function proponerPreguntasDesdeTextoLocal(texto: string, generarId: () =>
       borrador.alternativas[clave] = opcion[2].trim();
       borrador.alternativaActual = clave;
     } else if (borrador.alternativaActual) {
+      if (/^\d{1,2}\s*[).:-]\s*\S/.test(linea)) borrador.marcadoresAlternativaNoReconocidos += 1;
       const clave = borrador.alternativaActual;
       borrador.alternativas[clave] = [borrador.alternativas[clave], linea].filter(Boolean).join('\n');
     } else {

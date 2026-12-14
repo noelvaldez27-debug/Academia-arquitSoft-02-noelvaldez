@@ -161,4 +161,11 @@ flowchart TB
 4. La comunicación entre módulos se realiza mediante sus interfaces públicas.
 5. Las tareas de procesamiento asíncrono se ejecutan mediante RabbitMQ y workers independientes.
 6. El servicio de inteligencia artificial se mantiene separado del backend principal.
-7. Las separatas de los docentes se guardan fuera de la base de datos y su texto se extrae en segundo plano; la IA solo propone preguntas y el docente las aprueba.  
+7. Las separatas de los docentes se guardan fuera de la base de datos y su texto se extrae en segundo plano; la IA solo propone preguntas y el docente las aprueba.
+
+### Adenda de flujo académico semanal · 2026-12-06
+
+La planificación semanal, los materiales de titulares/refuerzo, la extracción y los borradores viven en Banco. Rendición conserva programación e intentos; Resultados conserva calificación/solucionario; Ranking y Analítica usan los mismos snapshots; Usuarios es autoridad para ciclos, sedes, cursos y vínculos. Se reutilizan las interfaces, RabbitMQ, `AlmacenArchivos`, `ServicioIA` y PostgreSQL actuales. No se añade módulo o servicio. Esta adenda supersede descripciones incompatibles del rol docente sin borrar su registro histórico.
+
+## Etapa 4 · extracción automática de materiales semanales (alcance aprobado 2026-12-09)
+Análisis/decisión registrados en RF y SDD de Banco. Se reutilizan material versionado 043/044, `AlmacenArchivos`, extractores PDF-Parse/Mammoth, Tesseract español y el worker Banco/RabbitMQ. La tarea nueva se registrará por cada versión dentro de la transacción de publicación/reemplazo. Estado de extracción separado del estado público; propuesta privada por sitio/fuente. Sin Gemini, simulacros, cambios a 043/044 ni operación de producción.

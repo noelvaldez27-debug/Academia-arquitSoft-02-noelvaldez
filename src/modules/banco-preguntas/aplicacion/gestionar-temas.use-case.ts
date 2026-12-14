@@ -12,8 +12,11 @@ export class GestionarTemasUseCase {
   ) {}
 
   async listar(actor: ActorBanco, cursoId: string) {
-    if (actor.permiso !== 'general' &&
-        (actor.permiso !== 'docente' || !(await this.cursosAsignados(actor.id)).includes(cursoId))) {
+    if (actor.permiso === 'general' || (actor.permiso === 'sede' && Boolean(actor.sedeId))) {
+      await this.verificarCurso(cursoId);
+      return this.temas.listar(cursoId);
+    }
+    if (actor.permiso !== 'docente' || !(await this.cursosAsignados(actor.id)).includes(cursoId)) {
       throw new ErrorBancoPreguntas('acceso', 'No tiene acceso a los temas de este curso.');
     }
     await this.verificarCurso(cursoId);

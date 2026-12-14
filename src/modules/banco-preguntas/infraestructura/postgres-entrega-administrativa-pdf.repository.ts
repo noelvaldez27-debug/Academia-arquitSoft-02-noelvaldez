@@ -15,7 +15,7 @@ export class PostgresEntregaAdministrativaPdfRepository implements EntregaAdmini
     return transaccionBanco(this.bd as Pool, async tx => {
       const config = await tx.query<{ sedeId: string; publicado: boolean }>(
         `SELECT c.sede_id::text AS "sedeId", EXISTS(SELECT 1 FROM versiones_simulacro v WHERE v.id=c.id) AS publicado
-           FROM configuraciones_simulacro c WHERE c.id=$1 FOR UPDATE`, [d.simulacroId]);
+           FROM configuraciones_simulacro c WHERE c.id=$1 AND c.eliminado_en IS NULL FOR UPDATE`, [d.simulacroId]);
       if (!config.rows[0]) throw new ErrorBancoPreguntas('no-encontrado','Simulacro no encontrado.');
       if (config.rows[0].sedeId !== d.sedeId) throw new ErrorBancoPreguntas('acceso','El simulacro no pertenece a la sede autorizada.');
       if (config.rows[0].publicado) throw new ErrorBancoPreguntas('conflicto','El simulacro publicado no admite nuevas entregas.');
@@ -53,6 +53,10 @@ export class PostgresEntregaAdministrativaPdfRepository implements EntregaAdmini
       if (!fila || (fila.estado !== 'RECIBIDA' && fila.estado !== 'EN_PROCESO')) return null;
       await tx.query(`UPDATE entregas_administrativas_pdf SET estado = 'EN_PROCESO', motivo_error = NULL,
         actualizada_en = CURRENT_TIMESTAMP WHERE id = $1`, [id]);
+      await tx.query(`UPDATE importaciones_examen_integral_pdf SET estado='EN_PROCESO' WHERE entrega_id=$1`,[id]);
+      await tx.query(`UPDATE historial_reprocesamientos_importacion_examen SET estado='EN_PROCESO'
+        WHERE importacion_id=(SELECT id FROM importaciones_examen_integral_pdf WHERE entrega_id=$1)
+          AND estado='EN_COLA'`,[id]);
       return { archivo: fila.archivo, sha256: fila.sha256, sedeId: fila.sedeId };
     });
   }
@@ -68,9 +72,15 @@ export class PostgresEntregaAdministrativaPdfRepository implements EntregaAdmini
     await this.bd.query(`UPDATE entregas_administrativas_pdf
       SET estado = 'ERROR', motivo_error = 'No se pudo recuperar o verificar el documento.', actualizada_en = CURRENT_TIMESTAMP
       WHERE id = $1 AND estado IN ('RECIBIDA','EN_PROCESO')`, [id]);
+    await this.bd.query(`UPDATE importaciones_examen_integral_pdf SET estado='ERROR' WHERE entrega_id=$1 AND estado='EN_PROCESO'`,[id]);
+    await this.bd.query(`UPDATE historial_reprocesamientos_importacion_examen SET estado='ERROR',terminada_en=clock_timestamp()
+      WHERE (importacion_id,generacion)=(SELECT h.importacion_id,h.generacion
+        FROM historial_reprocesamientos_importacion_examen h JOIN importaciones_examen_integral_pdf i ON i.id=h.importacion_id
+        WHERE i.entrega_id=$1 AND h.estado IN ('EN_COLA','EN_PROCESO') ORDER BY h.generacion DESC LIMIT 1)`,[id]);
   }
 
-  async guardarPropuestasExtraccion(id: string, propuestas: { id: string; numero: number; paginaInicio?: number; contenido: Record<string, unknown> }[]): Promise<void> {
+  async guardarPropuestasExtraccion(id: string, propuestas: { id: string; numero: number; paginaInicio?: number; numeroDocumento?: number;
+    claveDetectada?: 'A'|'B'|'C'|'D'|'E'|null; contenido: Record<string, unknown> }[]): Promise<void> {
     await transaccionBanco(this.bd as Pool, async tx => {
       const { rows } = await tx.query<{ estado: string }>(
         'SELECT estado FROM entregas_administrativas_pdf WHERE id=$1 FOR UPDATE', [id]);
@@ -78,22 +88,38 @@ export class PostgresEntregaAdministrativaPdfRepository implements EntregaAdmini
       if (!propuestas.length) {
         await tx.query(`UPDATE entregas_administrativas_pdf SET estado='ERROR',
           motivo_error='No se detectaron preguntas numeradas; conserva el original para revisión manual.', actualizada_en=CURRENT_TIMESTAMP WHERE id=$1`, [id]);
+        await tx.query(`UPDATE importaciones_examen_integral_pdf SET estado='ERROR' WHERE entrega_id=$1`,[id]);
+        await tx.query(`UPDATE historial_reprocesamientos_importacion_examen SET estado='ERROR',terminada_en=clock_timestamp()
+          WHERE (importacion_id,generacion)=(SELECT h.importacion_id,h.generacion
+            FROM historial_reprocesamientos_importacion_examen h JOIN importaciones_examen_integral_pdf i ON i.id=h.importacion_id
+            WHERE i.entrega_id=$1 AND h.estado IN ('EN_COLA','EN_PROCESO') ORDER BY h.generacion DESC LIMIT 1)`,[id]);
         return;
       }
       for (const propuesta of propuestas) {
         await tx.query(`INSERT INTO propuestas_entregas_administrativas_pdf
-          (id, entrega_id, numero, pagina_inicio, contenido, estado)
-          VALUES ($1,$2,$3,$4,$5,'PENDIENTE_VALIDACION')`,
-          [propuesta.id, id, propuesta.numero, propuesta.paginaInicio ?? null, JSON.stringify(propuesta.contenido)]);
+          (id, entrega_id, numero, pagina_inicio, contenido, estado, clave_detectada)
+          VALUES ($1,$2,$3,$4,$5,'PENDIENTE_VALIDACION',$6)`,
+          [propuesta.id, id, propuesta.numero, propuesta.paginaInicio ?? null, JSON.stringify({
+            ...propuesta.contenido,
+            ...(propuesta.numeroDocumento !== undefined ? { numeroDocumento: propuesta.numeroDocumento } : {}),
+          }), propuesta.claveDetectada ?? null]);
       }
       await tx.query(`UPDATE entregas_administrativas_pdf SET estado='PENDIENTE_REVISION', motivo_error=NULL,
         actualizada_en=CURRENT_TIMESTAMP WHERE id=$1`, [id]);
+      await tx.query(`UPDATE importaciones_examen_integral_pdf SET estado='PENDIENTE_REVISION',
+        procesado_exitosamente_en=clock_timestamp() WHERE entrega_id=$1`,[id]);
+      await tx.query(`UPDATE historial_reprocesamientos_importacion_examen SET estado='COMPLETADA',
+        cantidad_propuestas_nuevas=$2,terminada_en=clock_timestamp()
+        WHERE (importacion_id,generacion)=(SELECT h.importacion_id,h.generacion
+          FROM historial_reprocesamientos_importacion_examen h JOIN importaciones_examen_integral_pdf i ON i.id=h.importacion_id
+          WHERE i.entrega_id=$1 AND h.estado='EN_PROCESO' ORDER BY h.generacion DESC LIMIT 1)`,[id,propuestas.length]);
     });
   }
 
   async consultarPropuestas(id: string, sedeIds: string[] | null): Promise<PropuestaAdministrativaPdf[]> {
     const { rows } = await this.bd.query<PropuestaAdministrativaPdf>(
-      `SELECT p.id, p.numero, p.curso_id AS "cursoId", p.pagina_inicio AS "paginaInicio", p.estado, p.contenido
+      `SELECT p.id, p.numero, p.curso_id AS "cursoId", p.pagina_inicio AS "paginaInicio", p.estado, p.contenido,
+              p.clave_detectada AS "claveDetectada"
          FROM propuestas_entregas_administrativas_pdf p JOIN entregas_administrativas_pdf e ON e.id=p.entrega_id
         WHERE e.id=$1 AND ($2::integer[] IS NULL OR e.sede_id=ANY($2::integer[])) ORDER BY p.numero, p.id`,
       [id, sedeIds?.map(Number) ?? null]);
@@ -113,7 +139,7 @@ export class PostgresEntregaAdministrativaPdfRepository implements EntregaAdmini
       if (!entrega) throw new ErrorBancoPreguntas('no-encontrado', 'Entrega no encontrada.');
       if (entrega.estado !== 'PENDIENTE_REVISION') throw new ErrorBancoPreguntas('conflicto', 'La entrega no está pendiente de revisión.');
       const { rows: simulacro } = await tx.query<{ id: string }>(
-        'SELECT id FROM configuraciones_simulacro WHERE id=$1 FOR UPDATE', [entrega.simulacroId]);
+        'SELECT id FROM configuraciones_simulacro WHERE id=$1 AND eliminado_en IS NULL FOR UPDATE', [entrega.simulacroId]);
       if (!simulacro[0]) throw new ErrorBancoPreguntas('no-encontrado', 'Simulacro no encontrado.');
       const { rows: publicada } = await tx.query<{ publicada: boolean }>(
         'SELECT EXISTS(SELECT 1 FROM versiones_simulacro WHERE id=$1) AS publicada', [entrega.simulacroId]);

@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import * as XLSX from 'xlsx';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { leerYValidarExcel } from './leer-excel';
@@ -21,6 +22,15 @@ async function crearBufferXlsx(
 }
 
 describe('leerYValidarExcel (CA-U13)', () => {
+  it('lee el XLSX sintético generado con openpyxl y un XLS BIFF legado', async () => {
+    const openpyxl = await readFile(resolve(process.cwd(), 'pruebas/fixtures/excel/openpyxl-estudiantes.xlsx'));
+    await expect(leerYValidarExcel(openpyxl)).resolves.toMatchObject({ filasValidas: [{ dni: '90000001', nombre: 'Persona Sintetica' }] });
+    const libro = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(libro, XLSX.utils.aoa_to_sheet([['NOMBRE', 'DNI', 'SEDE', 'CARRERA'], ['Persona XLS', '90000003', 'Hana', 'MEDICINA']]), 'Estudiantes');
+    const xls = XLSX.write(libro, { type: 'buffer', bookType: 'biff8' }) as Buffer;
+    await expect(leerYValidarExcel(xls)).resolves.toMatchObject({ filasValidas: [{ dni: '90000003', nombre: 'Persona XLS' }] });
+  });
+
   it('lee el fixture XLSX sintético con filas vacías, numeración, aliases y DNI texto/número', async () => {
     const archivo = await readFile(resolve(process.cwd(), 'pruebas/fixtures/estudiantes-ciclo-sinteticos.xlsx'));
     const resultado = await leerYValidarExcel(archivo);

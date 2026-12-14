@@ -286,6 +286,15 @@ Al registrar un docente se proporciona exactamente una asignación por cada sede
 
 La migración 028 planificada conserva IDs, fechas y relaciones históricas; clasifica filas previas como PENDIENTE_CLASIFICACION sin asignar tipos automáticamente. Una clave única PostgreSQL de ocupación vigente `(sede_id, curso_id)` impide titulares concurrentes. Una operación atómica mantiene tipo, vínculo y ocupación consistentes; cambio de curso en cualquier sede que colisione se revierte completo. El preflight detecta datos incompatibles y la clasificación es administrativa/auditable. No se aplica a base operativa.
 
+### CA-U35 · importación masiva de docentes por Excel · 2026-12-08
+AG y AS descargan una plantilla `.xlsx` de una hoja. Sus columnas son DNI, NOMBRE, CURSO y TIPO; AG incluye SEDE y AS no la selecciona, pues se toma exclusivamente de la sesión. CURSO resuelve uno de los 17 cursos oficiales y TIPO admite TITULAR o REFUERZO, que se mapean a las responsabilidades vigentes por sede. El registro individual permanece disponible.
+
+La vista previa es paginada y muestra cada fila original con categoría NUEVO, VINCULACION, EXISTENTE_SIN_CAMBIOS, CONFLICTO o ERROR y motivo seguro. Rechaza DNI inválido, encabezados/datos inválidos, curso/tipo/sede desconocidos, duplicados internos de misma pareja DNI/sede, curso principal distinto, tipo discordante o conflicto de titularidad. El mismo DNI puede aparecer para sedes diferentes en la carga AG, conservando un único usuario/curso. Antes de confirmar se vuelve a comprobar todo contra el estado actual; confirmaciones repetidas no duplican trabajos ni registros.
+
+El trabajo se procesa de forma asíncrona con seguimiento por estado y resumen por categoría. Cada fila pasa por `RegistrarDocenteUseCase`: altas nuevas siguen exactamente la política vigente de credenciales; las existentes conservan cuenta, clave/hash, curso, vínculos e historial y solo se agrega el vínculo permitido cuando corresponda. AS solo puede preparar, consultar y procesar relaciones de su propia sede; AG conserva alcance global. Las cargas de estudiantes mantienen sus tablas, endpoints y validaciones independientes.
+
+Aceptación: (1) la plantilla tiene una hoja y columnas del rol; (2) solo se asignan cursos oficiales y tipos permitidos; (3) no se acepta sede alterna para AS; (4) la vista previa es paginada e informa todas las categorías y número real de fila; (5) DNI/curso/tipo/sede/titularidad y pares duplicados se validan antes y se revalidan al confirmar; (6) el trabajo devuelve ID/estado y resumen de progreso por fila; (7) una confirmación repetida no crea un segundo trabajo; (8) repetir carga crea solo las vinculaciones idempotentes previstas, sin cuenta duplicada ni cambio de credenciales; (9) los conflictos de unicidad se reportan sin desactivar ni reescribir vínculos; (10) AG consulta global y AS solo su sede; (11) APIs están en OpenAPI y se prueban permisos, errores, outbox/worker y aislamiento PostgreSQL.
+
 ### Adenda técnica de autenticación · implementación de ServicioHash (2026-12-02)
 
 El adaptador de infraestructura usa bcrypt nativo asíncrono detrás del puerto `ServicioHash`, conservando el costo de producción 10 y sin modificar rutas, contratos, JWT, permisos, credenciales ni flujos de autenticación. La representación bcrypt existente se verifica sin migrar ni reescribir hashes; las pruebas verifican interoperabilidad con hashes históricos generados por bcryptjs y entradas Unicode UTF-8. No se almacena contraseña en claro. Se conserva el rechazo de entradas vacías y la comparación segura de entradas inválidas.
@@ -299,3 +308,21 @@ La comparación de `UV_THREADPOOL_SIZE=4` y `8` se limita al Compose aislado `ev
 Cada petición protegida seguirá consultando PostgreSQL y comprobando la cuenta activa, versión de sesión, vigencia y obligación de cambio de credencial, además del rol, alcance y sede actuales. El adaptador de Usuarios devolverá para este fin una proyección mínima sin DNI ni hash de contraseña. No se almacena en caché ni se confía en el rol/sede del JWT; rutas, códigos HTTP y reglas de autorización no cambian.
 
 Implementación de task65: el adaptador `PostgresUsuarioRepository.buscarParaAutenticacion` selecciona únicamente ID, nombre, correo, rol/estado, versión, credencial temporal y datos de rol/sede necesarios; MiddlewareAutenticacion la prefiere y conserva consulta por petición. `buscarPorId` sigue disponible para casos de uso que necesitan la entidad completa. La proyección no tiene DNI ni hash, no usa caché y no cambia JWT ni respuestas REST.
+
+## Integración futura con planificación semanal · sin implementación
+
+Usuarios mantiene la autoridad de ciclos, sedes, catálogo de cursos y asignaciones docente-sede (titular/refuerzo). Banco consume contratos públicos; no consulta tablas del módulo. Solo se ampliará la API si el análisis focalizado demuestra que faltan fechas del ciclo, vínculo/tipo activo u opciones permitidas. AS permanece limitado a su sede y AG conserva alcance global; no se crean salones ni cursos duplicados.
+
+### Estado de integración de Etapa 2 · 2026-12-06
+La consulta pública de ciclos incorpora la información necesaria para planificación semanal y Banco no accede al repositorio/tablas de Usuarios. La pantalla de ciclos de AS es de solo lectura; AS mantiene Estudiantes y Docentes, pero no dispone de Sedes. El alta de estudiante se ofrece solo en la sección Estudiantes. La validación actual de Gestión de Usuarios está registrada en `specs/usuarios/tasks.md` y `PROGRESO.md`; la integración PostgreSQL 040 posterior al cambio SQL y la E2E/validación visual permanecen pendientes.
+
+### Ampliación aprobada: interoperabilidad de carga Excel
+Los tres procesos de importación (estudiantes, docentes y planificación) admiten libros XLSX/OOXML y XLS/BIFF. La detección del formato se basa en la firma del contenido; no se confía en el MIME del cliente. Se conservan validaciones de filas, permisos, sedes, ciclos, duplicados, previsualización/procesamiento asíncrono y plantillas XLSX.
+
+### CA-U36 · exportación segura de padrones · 2026-12-09
+- En Estudiantes y Docentes se presentan tres acciones principales: registrar, importar Excel y exportar Excel. Descargar plantilla permanece disponible solo dentro del diálogo de importación.
+- La exportación devuelve un XLSX de una hoja, con columnas y orden especificados por RF56; incluye todas las coincidencias de filtros, no solo la página consultada.
+- AG solo exporta sedes autorizadas y AS solo su sede autenticada. Las consultas y filtros se aplican en backend; no se aceptan cambios de alcance solicitados por cliente.
+- Docentes se representan por vínculo sede-asignación, con una fila por vínculo; estudiantes usan ciclo académico derivado de los datos persistidos. DNI se escribe como texto y no se incluyen credenciales ni secretos.
+- Sin coincidencias, la interfaz informa que no hay registros; los errores de descarga muestran un mensaje seguro y comprensible.
+- Evidencia técnica 2026-12-09: generador XLSX, caso de uso y consulta SQL focalizados 30/30; rutas HTTP protegidas 4/4; contrato OpenAPI 46/46. Frontend Gestión de usuarios y cliente REST 27/27; compilaciones backend y frontend aprobadas. Pruebas con datos ficticios. La carga manual de docentes de Central (16 altas sin errores/conflictos) es evidencia separada y no sustituye la validación automatizada RabbitMQ de CA-U35.

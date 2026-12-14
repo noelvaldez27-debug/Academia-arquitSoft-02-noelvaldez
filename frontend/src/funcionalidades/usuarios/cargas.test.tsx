@@ -26,11 +26,9 @@ beforeEach(() => {
   });
 });
 
-it('selecciona el único ciclo abierto, lo envía con el XLSX y muestra el resumen del ciclo', async () => {
+it('acepta XLS legado, lo envía y muestra el resumen del ciclo', async () => {
   const confirmar = jest.spyOn(window, 'confirm').mockReturnValue(true);
-  const archivo = new File(['XLSX sintético'], 'estudiantes-ficticios.xlsx', {
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  });
+  const archivo = new File(['XLS sintético'], 'estudiantes-ficticios.xls', { type: 'application/vnd.ms-excel' });
   class DatosFormulario {
     get(nombre: string) { return nombre === 'archivo' ? archivo : nombre === 'cicloId' ? cicloId : null; }
     append() { /* El contenido se transporta como FormData por el cliente REST. */ }
@@ -38,7 +36,8 @@ it('selecciona el único ciclo abierto, lo envía con el XLSX y muestra el resum
   Object.defineProperty(globalThis, 'FormData', { configurable: true, value: DatosFormulario });
   render(<CargasExcel />);
 
-  const entrada = screen.getByLabelText('Archivo Excel (.xlsx)') as HTMLInputElement;
+  const entrada = screen.getByLabelText('Archivo Excel (.xlsx o .xls)') as HTMLInputElement;
+  expect(entrada).toHaveAttribute('accept', '.xlsx,.xls');
   fireEvent.submit(entrada.closest('form')!);
 
   await waitFor(() => expect(solicitar).toHaveBeenCalledWith(

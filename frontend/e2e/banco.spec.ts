@@ -1,14 +1,10 @@
 import { expect, test } from '@playwright/test';
 
-test('el administrador crea una pregunta con cinco alternativas y ordena el simulacro', async ({ page }, info) => {
+test('el administrador registra una pregunta con cinco alternativas en el banco', async ({ page }, info) => {
   const token = 'cabecera.' + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 120 })).toString('base64url') + '.firma';
   const alternativas = { A: 'Opción uno', B: 'Opción dos', C: 'Opción tres', D: 'Opción cuatro', E: 'Opción cinco' };
   const pregunta = { id: 'p1', cursoId: 'c1', enunciado: 'Pregunta sintética existente', alternativas, correcta: 'A', habilitada: true, propuestaId: null };
   const preguntas = [pregunta];
-  const simulacros: { id: string; nombre: string; duracionMinutos: number; preguntas: string[]; sedeId: string;
-    inicioProgramado: string | null; finProgramado: string | null }[] = [];
-  const inicioLocal = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 16);
-  const finLocal = new Date(Date.now() + 26 * 60 * 60 * 1000).toISOString().slice(0, 16);
   await page.route('**/api/**', async route => {
     const ruta = new URL(route.request().url()).pathname;
     const metodo = route.request().method();
@@ -23,30 +19,18 @@ test('el administrador crea una pregunta con cinco alternativas y ordena el simu
       preguntas.push({ ...pregunta, ...datos, id: 'p2' });
       return route.fulfill({ status: 201, json: preguntas[1] });
     }
-    if (ruta.endsWith('/preguntas')) return route.fulfill({ json: preguntas });
-    if (ruta.endsWith('/simulacros') && metodo === 'POST') {
-      const datos = route.request().postDataJSON();
-      expect(datos).toEqual({ nombre: 'Primer simulacro sintético', duracionMinutos: 30, sedeId: '4', preguntas: ['p2', 'p1'] });
-      simulacros.push({ ...datos, id: 's1', inicioProgramado: null, finProgramado: null });
-      return route.fulfill({ status: 201, json: simulacros[0] });
-    }
-    if (ruta.endsWith('/s1/programacion') && metodo === 'PUT') {
-      const datos = route.request().postDataJSON();
-      expect(datos).toEqual({ sedeId: '4', inicio: new Date(inicioLocal).toISOString(), fin: new Date(finLocal).toISOString() });
-      simulacros[0].inicioProgramado = datos.inicio;
-      simulacros[0].finProgramado = datos.fin;
-      return route.fulfill({ json: datos });
-    }
-    if (ruta.endsWith('/simulacros')) return route.fulfill({ json: { datos: simulacros, pagina: 1, hayMas: false } });
-    if (ruta.endsWith('/ciclos')) return route.fulfill({ json: [] });
+    if (ruta.endsWith('/preguntas')) return route.fulfill({ json: {
+      datos: preguntas, pagina: 1, limite: 20, total: preguntas.length, hayMas: false,
+    } });
     return route.fulfill({ status: 404 });
   });
   await page.goto('/acceso');
   await page.getByLabel('Correo institucional').fill('admin@example.test');
   await page.getByLabel('Contraseña', { exact: true }).fill('clave de prueba');
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  const menu = page.getByRole('navigation');
+  const menu = page.getByRole('navigation', { name: 'Navegación principal' });
   await menu.getByRole('link', { name: 'Banco de preguntas' }).click();
+  await page.getByRole('navigation', { name: 'Secciones de Banco de preguntas' }).getByRole('link', { name: 'Preguntas' }).click();
   await page.getByRole('combobox', { name: 'Curso', exact: true }).selectOption('c1');
   await page.getByRole('button', { name: 'Nueva pregunta' }).click();
   await page.getByLabel('Enunciado').fill('Pregunta sintética nueva');
@@ -55,70 +39,54 @@ test('el administrador crea una pregunta con cinco alternativas y ordena el simu
   await page.getByRole('combobox', { name: 'Tema', exact: true }).last().selectOption('tema1');
   await page.getByRole('button', { name: 'Guardar pregunta' }).click();
   await expect(page.getByText('Pregunta guardada.')).toBeVisible();
+  await expect(page.getByText('Pregunta sintética nueva')).toBeVisible();
   await page.screenshot({ path: info.outputPath('banco.png'), fullPage: true });
-  await menu.getByRole('link', { name: 'Simulacros' }).click();
-  await page.getByRole('region', { name: 'Editor de simulacro' }).getByRole('combobox', { name: 'Curso', exact: true }).selectOption('c1');
-  await page.getByRole('listitem').filter({ hasText: 'Pregunta sintética existente' }).getByRole('button', { name: 'Agregar' }).click();
-  await page.getByRole('listitem').filter({ hasText: 'Pregunta sintética nueva' }).getByRole('button', { name: 'Agregar' }).click();
-  await page.getByRole('button', { name: 'Subir pregunta 2' }).click();
-  await page.getByLabel('Nombre del simulacro').fill('Primer simulacro sintético');
-  await page.getByLabel('Duración en minutos').fill('30');
-  await page.getByLabel('Sede del simulacro').selectOption('4');
-  await page.getByRole('button', { name: 'Guardar configuración' }).click();
-  await expect(page.getByText('Configuración guardada.')).toBeVisible();
-  await expect(page.getByText('Primer simulacro sintético')).toBeVisible();
-  await expect(page.getByText('ID interno: s1')).toBeVisible();
-  await page.getByRole('button', { name: 'Programar ventana' }).click();
-  await page.getByLabel('Inicio').fill(inicioLocal);
-  await page.getByLabel('Fin').fill(finLocal);
-  await page.getByRole('button', { name: 'Guardar programación' }).click();
-  await expect(page.getByText(/Ventana:/)).toBeVisible();
 });
 
-test('el docente sube una separata y aprueba su propuesta sin autorización externa en su interfaz', async ({ page }, info) => {
+test('el docente publica material semanal dentro de su curso, sede y planificación asignados', async ({ page }, info) => {
   const token = 'cabecera.' + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 120 })).toString('base64url') + '.firma';
-  let recibida = false;
-  let aprobada = false;
-  const resumen = { id: 'separata', cursoId: 'c1', estado: 'PREGUNTAS_PROPUESTAS', mime: 'application/pdf' };
+  let publicada = false;
+  const ciclo = { id: 'ciclo1', nombre: 'Ciclo sintético', iniciaEl: '2026-12-01', terminaEl: '2027-03-01', cerradoEn: null };
   await page.route('**/api/**', async route => {
     const ruta = new URL(route.request().url()).pathname;
     const metodo = route.request().method();
     if (ruta.endsWith('/login')) return route.fulfill({ json: { token,
       usuario: { id: '2', nombre: 'Docente sintético', rol: 'DOCENTE', sedeId: null } } });
+    if (ruta.endsWith('/planificacion/ciclos')) return route.fulfill({ json: [ciclo] });
+    if (ruta.endsWith('/mis-sedes')) return route.fulfill({ json: [{ id: 's1', nombre: 'Sede sintética', tipoAsignacion: 'TITULAR_TEORIA' }] });
     if (ruta.endsWith('/mi-curso')) return route.fulfill({ json: { id: 'c1', nombre: 'Matemática' } });
     if (ruta.endsWith('/cursos')) return route.fulfill({ json: { datos: [{ id: 'c1', nombre: 'Matemática' }], pagina: 1, hayMas: false } });
-    if (ruta.endsWith('/temas')) return route.fulfill({ json: [] });
-    if (ruta.endsWith('/separatas') && metodo === 'POST') {
-      recibida = true;
-      return route.fulfill({ status: 202, json: { id: 'separata', estado: 'SUBIDA' } });
+    if (ruta.endsWith('/planificacion')) return route.fulfill({ json: [{ id: 'tema1', cursoId: 'c1', tema: 'Funciones', versionTema: 1,
+      semana: 1, fechaLimite: null }] });
+    if (ruta.endsWith('/materiales') && metodo === 'POST') {
+      const cuerpo = route.request().postDataBuffer()?.toString('latin1') ?? '';
+      expect(cuerpo).toContain('material-sintetico.pdf');
+      expect(cuerpo).toContain('tema1');
+      publicada = true;
+      return route.fulfill({ status: 201, json: { id: 'material1' } });
     }
-    if (ruta.endsWith('/separatas')) return route.fulfill({ json: { datos: recibida ? [resumen] : [], pagina: 1, hayMas: false } });
-    if (ruta.endsWith('/aprobar')) { aprobada = true; return route.fulfill({ json: { id: 'propuesta' } }); }
-    if (ruta.endsWith('/separata')) return route.fulfill({ json: {
-      ...resumen, motivo: null, autorizacion: { estado: 'AUTORIZADA', alcance: ['texto'] },
-      propuestas: [{ id: 'propuesta', enunciado: '¿Cuánto es dos más dos?', alternativas: { A: 'Cuatro', B: 'Cinco', C: 'Seis', D: 'Siete', E: 'Ocho' },
-        correcta: 'A', estado: aprobada ? 'APROBADA' : 'PROPUESTA' }],
-    } });
+    if (ruta.endsWith('/materiales')) return route.fulfill({ json: [] });
     return route.fulfill({ status: 404 });
   });
   await page.goto('/acceso');
   await page.getByLabel('Correo institucional').fill('docente@example.test');
   await page.getByLabel('Contraseña', { exact: true }).fill('clave de prueba');
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  await page.getByRole('navigation').getByRole('link', { name: 'Separatas' }).click();
-  await expect(page.getByRole('region', { name: 'Curso asignado' })).toContainText('Matemática');
+  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Banco de preguntas' }).click();
+  await page.getByRole('navigation', { name: 'Secciones de Banco de preguntas' }).getByRole('link', { name: 'Material semanal' }).click();
+  await expect(page.getByRole('heading', { name: 'Publicar material semanal' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Curso', exact: true })).toHaveCount(0);
-  await page.getByLabel('Archivo DOCX, PDF, JPG, JPEG o PNG').setInputFiles({
+  await page.getByRole('combobox', { name: 'Sede', exact: true }).selectOption('s1');
+  await page.getByLabel('Semana').last().selectOption('1');
+  await page.getByLabel('Archivo PDF, DOCX, JPG o PNG').setInputFiles({
     name: 'material-sintetico.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-sintetico'),
   });
-  await page.getByRole('button', { name: 'Subir separata' }).click();
-  const revision = page.getByRole('region', { name: 'Revisión de separata' });
-  await expect(revision.getByText('Propuestas disponibles')).toBeVisible();
-  await expect(revision.getByRole('button', { name: 'Autorizar transferencia' })).toHaveCount(0);
-  await revision.getByRole('button', { name: 'Aprobar', exact: true }).click();
-  await expect(revision.getByText('Propuesta aprobada.')).toBeVisible();
-  await expect(revision.getByText('Aprobada', { exact: true })).toBeVisible();
-  await page.screenshot({ path: info.outputPath('separatas.png'), fullPage: true });
+  await page.getByRole('combobox', { name: 'Tema y versión' }).selectOption('tema1');
+  await page.getByRole('button', { name: 'Publicar material' }).click();
+  await expect(page.getByText('Material publicado para estudio.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Carga administrativa de material DEMO' })).toHaveCount(0);
+  expect(publicada).toBe(true);
+  await page.screenshot({ path: info.outputPath('material-semanal.png'), fullPage: true });
 });
 
 test('el administrador de sede descarga el cuadernillo de su alcance', async ({ page }) => {
@@ -144,7 +112,9 @@ test('el administrador de sede descarga el cuadernillo de su alcance', async ({ 
   await page.getByLabel('Correo institucional').fill('administracion-sede@example.test');
   await page.getByLabel('Contraseña', { exact: true }).fill('clave sintetica');
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  await page.getByRole('navigation').getByRole('link', { name: 'Banco de preguntas' }).click();
+  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Banco de preguntas' }).click();
+  await page.getByRole('navigation', { name: 'Secciones de Banco de preguntas' }).getByRole('link', { name: 'Entregas de docentes' }).click();
+  await page.getByRole('radio', { name: 'Seleccionar preguntas del banco' }).check();
   await page.getByRole('combobox', { name: 'Simulacro', exact: true }).selectOption('sede-sintetica');
   await expect(page.getByRole('button', { name: 'Descargar cuadernillo PDF' })).toBeVisible();
   const descarga = page.waitForEvent('download');
@@ -155,18 +125,26 @@ test('el administrador de sede descarga el cuadernillo de su alcance', async ({ 
   await expect(page.getByText('Cuadernillo descargado.')).toBeVisible();
 });
 
-test('la versión estable oculta temporalmente la carga administrativa PDF', async ({ page }) => {
+test('mantiene separada la carga administrativa PDF del catálogo de preguntas', async ({ page }) => {
   const token = 'cabecera.' + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 120 })).toString('base64url') + '.firma';
   await page.route('**/api/**', async route => {
-    if (new URL(route.request().url()).pathname.endsWith('/login')) return route.fulfill({ json: { token,
+    const ruta = new URL(route.request().url()).pathname;
+    if (ruta.endsWith('/login')) return route.fulfill({ json: { token,
       usuario: { id: '1', nombre: 'Administración sintética', rol: 'ADMINISTRADOR', sedeId: null } } });
+    if (ruta.endsWith('/sedes')) return route.fulfill({ json: [] });
+    if (ruta.endsWith('/ciclos')) return route.fulfill({ json: [] });
+    if (ruta.endsWith('/estudiantes/opciones')) return route.fulfill({ json: { carreras: [], ciclos: [] } });
+    if (ruta.endsWith('/usuarios')) return route.fulfill({ json: { usuarios: [], total: 0, pagina: 1, limite: 15 } });
+    if (ruta.endsWith('/cursos')) return route.fulfill({ json: { datos: [], pagina: 1, limite: 100, total: 0, hayMas: false } });
+    if (ruta.endsWith('/simulacros/opciones')) return route.fulfill({ json: { datos: [], pagina: 1, limite: 100, total: 0, hayMas: false } });
     return route.fulfill({ json: { datos: [], pagina: 1, hayMas: false } });
   });
   await page.goto('/acceso');
   await page.getByLabel('Correo institucional').fill('admin@example.test');
   await page.getByLabel('Contraseña', { exact: true }).fill('clave sintetica');
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  await page.getByRole('navigation').getByRole('link', { name: 'Banco de preguntas' }).click();
+  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Banco de preguntas' }).click();
+  await page.getByRole('navigation', { name: 'Secciones de Banco de preguntas' }).getByRole('link', { name: 'Preguntas' }).click();
   await expect(page.getByRole('radio', { name: 'Cargar PDF administrativo' })).toHaveCount(0);
-  await expect(page.getByRole('region', { name: 'Administrar selección de preguntas' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Catálogo de cursos' })).toBeVisible();
 });

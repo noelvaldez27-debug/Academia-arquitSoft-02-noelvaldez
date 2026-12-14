@@ -11,6 +11,7 @@ interface Solicitud extends Omit<RequestInit, 'body'> {
   recibirCabeceras?: (cabeceras: Headers) => void;
   mensajeValidacionSeguro?: boolean;
   mensajeConflictoSeguro?: boolean;
+  mensajeNoEncontradoSeguro?: boolean;
 }
 
 const mensajes: Record<number, string> = {
@@ -19,14 +20,14 @@ const mensajes: Record<number, string> = {
   403: 'Tu cuenta no tiene acceso a esta operación.',
   404: 'El recurso no está disponible.',
   409: 'La información cambió. Vuelve a consultarla.',
-  413: 'El archivo supera el tamaño permitido.',
+  413: 'El archivo supera el límite de 20 MiB.',
   415: 'El formato del archivo no es válido.',
   422: 'Revisa los datos ingresados.',
 };
 
 export async function solicitarApi<T>(ruta: string, opciones: Solicitud = {}): Promise<T> {
   if (!ruta.startsWith('/api/') || ruta.includes('\\')) throw new Error('Ruta REST inválida.');
-  const { datos, sesion, formato = 'json', recibirCabeceras, mensajeValidacionSeguro = false, mensajeConflictoSeguro = false, ...init } = opciones;
+  const { datos, sesion, formato = 'json', recibirCabeceras, mensajeValidacionSeguro = false, mensajeConflictoSeguro = false, mensajeNoEncontradoSeguro = false, ...init } = opciones;
   const headers = new Headers(init.headers);
   if (sesion) headers.set('Authorization', 'Bearer ' + sesion.token);
   const formulario = datos instanceof FormData;
@@ -45,7 +46,7 @@ export async function solicitarApi<T>(ruta: string, opciones: Solicitud = {}): P
   if (respuesta.status === 401 && sesion) sesion.alVencer();
   if (!respuesta.ok) {
     const mensajeServidor = ((mensajeValidacionSeguro && (respuesta.status === 400 || respuesta.status === 422)) ||
-      (mensajeConflictoSeguro && respuesta.status === 409))
+      (mensajeConflictoSeguro && respuesta.status === 409) || (mensajeNoEncontradoSeguro && respuesta.status === 404))
       ? await leerMensajeValidacion(respuesta)
       : undefined;
     throw new ErrorApi(respuesta.status, respuesta.status === 401 && sesion

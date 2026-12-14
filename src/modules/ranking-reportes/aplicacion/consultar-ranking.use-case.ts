@@ -36,7 +36,7 @@ export class ConsultarRankingUseCase {
     };
     const nota = proyeccion.calificaciones.find(fila => fila.examenId === intento.id);
     return {
-      simulacroId, definitiva: proyeccion.definitiva,
+      simulacroId, definitiva: proyeccion.definitiva, esDemostracion: proyeccion.esDemostracion ?? false,
       puntaje: nota ? nota.puntajeCentesimos / 100 : null,
       general: resumen({}),
       carrera: intento.carrera ? resumen({ carrera: intento.carrera }) : null,
@@ -51,6 +51,7 @@ export class ConsultarRankingUseCase {
     const filas = seleccionarFilas(proyeccion, ambito).map(fila => ({
       postulanteId: fila.postulanteId, puesto: fila.puesto, puntaje: fila.puntajeCentesimos / 100,
     }));
-    return { simulacroId, ambito, definitiva: proyeccion.definitiva, participantes: filas.length, filas };
+    return { simulacroId, ambito, definitiva: proyeccion.definitiva,
+      esDemostracion: proyeccion.esDemostracion ?? false, participantes: filas.length, filas };
   }
 }

@@ -15,6 +15,7 @@ export interface Recomendacion {
   cursos: string[];
   contenido: string;
   origen: 'ia' | 'local';
+  proveedor?: 'GEMINI' | 'SIMULADO' | 'LOCAL' | 'DESCONOCIDO';
   generadaEn: string;
 }
 

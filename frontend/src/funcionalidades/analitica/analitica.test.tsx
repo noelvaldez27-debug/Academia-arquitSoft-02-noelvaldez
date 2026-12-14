@@ -25,6 +25,14 @@ it('distingue el historial vacío de una consulta fallida', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Servicio temporalmente no disponible');
 });
 
+it('marca el resultado de demostración en el historial sin mezclarlo en los datos reales', async () => {
+  solicitar.mockResolvedValue({ historial: [{ simulacroId: 'DEMO-1', simulacroNombre: 'DEMOSTRACIÓN · DEMO 01',
+    fecha: '2026-12-12T12:00:00Z', puntaje: 220, correctas: 22, incorrectas: 78, omitidas: 0, esDemostracion: true }], porCurso: [] });
+  render(<MiHistorial />);
+  expect(await screen.findByText(/DEMOSTRACIÓN · No es una evaluación real/)).toBeVisible();
+  expect(screen.getByText('DEMOSTRACIÓN · DEMO 01')).toBeVisible();
+});
+
 it.each([1, 2])('da una alternativa tabular a los gráficos de %i simulacros y conserva el cero evaluado', async cantidad => {
   solicitar.mockResolvedValue({ historial: [
     { simulacroId: 'S1', fecha: '2026-11-24T12:00:00Z', puntaje: 0, correctas: 0, incorrectas: 1, omitidas: 2 },
@@ -122,7 +130,7 @@ it('solo solicita al pulsar y distingue evidencia, prioridades, origen local y e
   expect(await screen.findByText(/No hay cursos prioritarios/)).toBeVisible();
   fireEvent.click(boton);
   expect(await screen.findByText('Repasa ecuaciones.')).toBeVisible();
-  expect(screen.getByText('Origen: recomendación local')).toBeVisible();
+  expect(screen.getByText('Origen: reglas deterministas locales')).toBeVisible();
   fireEvent.click(boton);
   expect(await screen.findByRole('alert')).toHaveTextContent('Reintenta más tarde');
   expect(solicitar).toHaveBeenCalledTimes(4);

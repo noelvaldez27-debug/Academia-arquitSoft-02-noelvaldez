@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { AlcanceAdministrador, ErrorAccesoDenegado, ErrorConflicto, ErrorNoEncontrado, ErrorValidacion, RolUsuario } from '../dominio';
 import type { MiddlewareAutenticacion } from './autenticacion.middleware';
 import type { EjecutorListado } from '../aplicacion/listar-usuarios.use-case';
+import { validarCicloAcademico } from '../dominio/calendario-academico';
 
 export interface DatosCiclo {
   nombre: string;
@@ -15,6 +16,14 @@ export function crearRutasCiclos(auth: MiddlewareAutenticacion,
   consultarDetalle: (id: string, sedeId: string | undefined, actor: EjecutorListado) => Promise<unknown>) {
   const router = Router();
   const admin = auth.requerirRol(RolUsuario.Administrador);
+  router.get('/ciclos/consulta', auth.autenticar, async (req, res) => {
+    if (![RolUsuario.Administrador, RolUsuario.Docente].includes(req.usuario!.rol)) {
+      res.status(403).json({ error: 'No tienes acceso a los ciclos académicos.' });
+      return;
+    }
+    try { res.json(await listar()); }
+    catch { res.status(503).json({ error: 'No se pudieron consultar los ciclos.' }); }
+  });
   router.get('/ciclos/:id/detalle', auth.autenticar, admin, async (req, res) => {
     const id = String(req.params.id);
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id)) {
@@ -53,8 +62,8 @@ export function crearRutasCiclos(auth: MiddlewareAutenticacion,
     }
     const { nombre, iniciaEl, terminaEl } = req.body ?? {};
     if (typeof nombre !== 'string' || !nombre.trim() || nombre.trim().length > 120 ||
-        !fechaValida(iniciaEl) || !fechaValida(terminaEl) || terminaEl < iniciaEl) {
-      res.status(400).json({ error: 'Indica nombre y fechas válidas del ciclo.' });
+        !fechaValida(iniciaEl) || !fechaValida(terminaEl) || !validarCicloAcademico(iniciaEl, terminaEl)) {
+      res.status(400).json({ error: 'El ciclo debe iniciar lunes, terminar sábado y contener semanas completas.' });
       return;
     }
     try {

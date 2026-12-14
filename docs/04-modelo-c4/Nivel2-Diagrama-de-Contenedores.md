@@ -130,3 +130,12 @@ Docker podrá utilizarse para empaquetar las aplicaciones y procesos, y Kubernet
 | Worker de documentos → Servicio de IA | Utilizar HTTPS, autenticación entre servicios y enviar únicamente el contenido necesario de la separata. |
 | API → Servicio de IA | Utilizar HTTPS, autenticación entre servicios y enviar únicamente la información académica necesaria. |
 | Aplicación web → Almacenamiento local | Evitar guardar credenciales sensibles y proteger las respuestas pendientes de sincronización. |
+
+### Revisión académica semanal · impacto C4 Nivel 2 · 2026-12-06
+
+No cambia el diagrama estructural: siguen seis componentes dentro del backend modular, aplicación web, PostgreSQL, Redis, RabbitMQ y workers existentes. El flujo semanal añade interacciones internas en Banco y usa el worker documental; no es un nuevo contenedor o servicio. Usuarios conserva ciclos/sedes/vínculos, Rendición los intentos, Resultados el cálculo/solucionario y Ranking/Analítica las proyecciones. La autorización y aislamiento se aplican por sede en API y repositorios.
+
+### Adenda de etapa 3 · material semanal · 2026-12-09
+No cambia el límite C4: la función es interna del componente Banco de Preguntas en el backend modular existente. Se apoya en PostgreSQL y AlmacenArchivos configurado (local o BYTEA), y consulta ciclo, sedes y asignaciones por el puerto público de Usuarios. No agrega contenedores, servicios externos, colas ni llamadas de IA. La migración 043 es aditiva y sigue pendiente de validación aislada.
+
+Adenda etapa4 (2026-12-09): el proceso auxiliar existente de Banco asume extracción local de materiales semanales por RabbitMQ/outbox, sin bloquear la publicación. No aparece como microservicio/contenedor nuevo y no usa Gemini para este flujo. La migración aditiva 045 añade estados/outbox/candidatas de Banco; no modifica 043/044.

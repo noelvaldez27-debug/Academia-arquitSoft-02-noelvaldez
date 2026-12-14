@@ -30,6 +30,19 @@ async function ingresar() {
   return usuario;
 }
 
+async function abrirPestana(usuario: ReturnType<typeof userEvent.setup>, modulo: string, pestana: string) {
+  const principal = within(await screen.findByRole('navigation', { name: 'Navegación principal' }));
+  await usuario.click(principal.getByRole('link', { name: new RegExp(`^${modulo}$`) }));
+  await usuario.click(within(await screen.findByRole('navigation', { name: `Secciones de ${modulo}` }))
+    .getByRole('link', { name: new RegExp(`^${pestana}$`) }));
+}
+
+async function abrirCargasExcel(usuario: ReturnType<typeof userEvent.setup>) {
+  await abrirPestana(usuario, 'Gestión de usuarios', 'Estudiantes');
+  await usuario.click(within(screen.getByRole('navigation', { name: 'Acciones de estudiantes' }))
+    .getByRole('link', { name: 'Importar Excel e historial' }));
+}
+
 it('protege una URL directa sin sesión', async () => {
   montar('/panel/general/usuarios');
   expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
@@ -39,8 +52,8 @@ it('inicia, muestra el menú docente y limpia la sesión al salir', async () => 
   const api = simularAcceso();
   montar('/acceso');
   const usuario = await ingresar();
-  expect(await screen.findByRole('navigation')).toBeVisible();
-  expect(screen.getByRole('navigation').getAttribute('aria-label')).toBe('Navegación principal');
+  expect(await screen.findByRole('navigation', { name: 'Navegación principal' })).toBeVisible();
+  expect(screen.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible();
   expect(screen.queryByRole('link', { name: 'Usuarios' })).not.toBeInTheDocument();
   expect(api).toHaveBeenCalledWith('/api/usuarios/login', expect.objectContaining({ method: 'POST' }));
   expect(localStorage.length).toBe(0);
@@ -97,12 +110,12 @@ it('cambia la contraseña provisional y vuelve al acceso', async () => {
   expect(api).toHaveBeenLastCalledWith('/api/usuarios/password', expect.objectContaining({ method: 'PATCH' }));
 });
 
-function apiAdministrativa(sedeId: string | null, responder: (ruta: string) => unknown) {
+function apiAdministrativa(sedeId: string | null, responder: (ruta: string, opciones?: RequestInit) => unknown, rol = 'ADMINISTRADOR') {
   const token = 'cabecera.' + btoa(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 60 })) + '.firma';
-  const api = jest.fn(async (ruta: string, _opciones?: RequestInit) => {
+  const api = jest.fn(async (ruta: string, opciones?: RequestInit) => {
     const json = ruta.endsWith('/login') ? { token, usuario: {
-      id: '1', nombre: 'Administración de prueba', rol: 'ADMINISTRADOR', sedeId,
-    } } : responder(ruta);
+      id: '1', nombre: rol === 'DOCENTE' ? 'Docente sintético' : 'Administración de prueba', rol, sedeId,
+    } } : responder(ruta, opciones);
     return { status: json === undefined ? 403 : 200, ok: json !== undefined, json: async () => json };
   });
   Object.defineProperty(globalThis, 'fetch', { configurable: true, value: api });
@@ -118,7 +131,7 @@ it('muestra el detalle de una carga histórica sin permitir descargar una entreg
   });
   montar('/acceso');
   const usuario = await ingresar();
-  await usuario.click(within(await screen.findByRole('navigation')).getByRole('link', { name: 'Cargas Excel' }));
+  await abrirCargasExcel(usuario);
   await usuario.click(await screen.findByRole('button', { name: /Completada/ }));
   expect(await screen.findByText('Fila 4 · Dato inválido')).toBeVisible();
   expect(screen.queryByRole('button', { name: /Descargar credenciales/ })).not.toBeInTheDocument();
@@ -132,12 +145,15 @@ it('permite consultar ciclos de sede y reserva su cierre al administrador genera
   });
   montar('/acceso');
   const usuario = await ingresar();
-  const nav = await screen.findByRole('navigation');
-  await usuario.click(within(nav).getByRole('link', { name: 'Ciclos académicos' }));
+  const principal = within(await screen.findByRole('navigation', { name: 'Navegación principal' }));
+  await usuario.click(principal.getByRole('link', { name: 'Gestión de usuarios' }));
+  const consultasPadrónPrevias = api.mock.calls.filter(([ruta]) => ruta.endsWith('/estudiantes/opciones')).length;
+  await usuario.click(within(await screen.findByRole('navigation', { name: 'Secciones de Gestión de usuarios' }))
+    .getByRole('link', { name: 'Ciclos académicos' }));
   const ciclos = await screen.findAllByText('Ciclo sintético');
   expect(ciclos.length).toBeGreaterThanOrEqual(1);
   expect(ciclos[ciclos.length - 1]).toBeVisible();
-  expect(api.mock.calls.some(([ruta]) => ruta.endsWith('/estudiantes/opciones'))).toBe(false);
+  expect(api.mock.calls.filter(([ruta]) => ruta.endsWith('/estudiantes/opciones'))).toHaveLength(consultasPadrónPrevias);
   expect(screen.queryByRole('button', { name: 'Cerrar ciclo' })).not.toBeInTheDocument();
 });
 
@@ -155,7 +171,7 @@ it('busca en el servidor y archiva únicamente la selección confirmada', async 
   });
   montar('/acceso');
   const usuario = await ingresar();
-  await usuario.click(within(await screen.findByRole('navigation')).getByRole('link', { name: 'Estudiantes' }));
+  await abrirPestana(usuario, 'Gestión de usuarios', 'Estudiantes');
   expect(await screen.findByText('No hay usuarios para estos filtros.')).toBeVisible();
   const limite = screen.getByLabelText('Registros por página') as HTMLSelectElement;
   expect(limite).toHaveValue('15');
@@ -188,10 +204,9 @@ it('mantiene la sesión ante un 403 pero regresa al acceso ante un 401 privado',
   const api = apiAdministrativa('2', () => undefined);
   montar('/acceso');
   const usuario = await ingresar();
-  const nav = await screen.findByRole('navigation');
-  await usuario.click(within(nav).getByRole('link', { name: 'Estudiantes' }));
+  await abrirPestana(usuario, 'Gestión de usuarios', 'Estudiantes');
   expect(await screen.findByRole('alert')).toHaveTextContent('no tiene acceso');
-  expect(nav).toBeVisible();
+  expect(screen.getByRole('navigation', { name: 'Navegación principal' })).toBeVisible();
   api.mockResolvedValue({ status: 401, ok: false, json: async () => ({}) });
   await usuario.click(screen.getByRole('button', { name: 'Actualizar datos' }));
   expect(await screen.findByText('Tu sesión terminó. Vuelve a ingresar.')).toBeVisible();
@@ -213,7 +228,7 @@ it('permite cambiar voluntariamente la contraseña desde Mi cuenta', async () =>
   const api = apiAdministrativa('2', ruta => ruta === '/api/usuarios/password' ? { actualizado: true } : undefined);
   montar('/acceso');
   const usuario = await ingresar();
-  await usuario.click(within(await screen.findByRole('navigation')).getByRole('link', { name: 'Mi cuenta' }));
+  await usuario.click(within(await screen.findByRole('navigation', { name: 'Navegación principal' })).getByRole('link', { name: 'Mi cuenta' }));
   const actual = (await screen.findAllByLabelText('Contraseña actual'))[0];
   const nueva = screen.getByLabelText('Nueva contraseña', { exact: true });
   const confirmacion = screen.getByLabelText('Confirmar nueva contraseña');
@@ -227,67 +242,60 @@ it('permite cambiar voluntariamente la contraseña desde Mi cuenta', async () =>
     body: JSON.stringify({ passwordActual: 'clave actual sintética', passwordNueva: 'clave nueva sintética' }) }));
 });
 
-it('exige alcance de transferencia y conserva la aprobación para el autor', async () => {
-  const resumen = { id: 'doc', cursoId: 'curso', estado: 'PREGUNTAS_PROPUESTAS', mime: 'application/pdf' };
-  const api = apiAdministrativa(null, ruta => {
-    if (ruta.includes('/cursos?')) return { datos: [{ id: 'curso', nombre: 'Curso sintético' }], pagina: 1, hayMas: false };
-    if (ruta.includes('/separatas?')) return { datos: [resumen], pagina: 1, hayMas: false };
-    if (ruta.endsWith('/temas')) return [];
-    if (ruta.endsWith('/doc/autorizacion')) return { estado: 'AUTORIZADA' };
-    if (ruta.endsWith('/doc')) return {
-      ...resumen, motivo: 'Pendiente de autorización anterior', autorizacion: null,
-      propuestas: [{ id: 'p1', estado: 'PROPUESTA', enunciado: 'Pregunta sintética',
-        alternativas: { A: '1', B: '2', C: '3', D: '4', E: '5' }, correcta: 'A' }],
-    };
+it('integra Material semanal del docente con su sede y curso asignados', async () => {
+  const ciclo = { id: 'ciclo-sintetico', nombre: 'Ciclo sintético', cerradoEn: null };
+  let solicitudPublicacion: RequestInit | undefined;
+  const api = apiAdministrativa('2', (ruta, opciones) => {
+    if (ruta.endsWith('/planificacion/ciclos')) return [ciclo];
+    if (ruta.endsWith('/mis-sedes')) return [{ id: '2', nombre: 'Sede propia', tipoAsignacion: 'TITULAR_TEORIA' }];
+    if (ruta.endsWith('/mi-curso')) return { id: 'biologia', nombre: 'Biología' };
+    if (ruta.includes('/planificacion?')) return [{ id: 'tema-sintetico', cursoId: 'biologia', tema: 'Tema de prueba',
+      versionTema: 1, semana: 2, fechaLimite: null }];
+    if (ruta.includes('/materiales?')) return [];
+    if (ruta === '/api/banco-preguntas/materiales' && opciones?.method === 'POST') {
+      solicitudPublicacion = opciones;
+      return { id: 'material-sintetico' };
+    }
+    return undefined;
+  }, 'DOCENTE');
+  montar('/acceso');
+  const usuario = await ingresar();
+  await abrirPestana(usuario, 'Banco de preguntas', 'Material semanal');
+  expect(await screen.findByText('Publicar material semanal')).toBeVisible();
+  await usuario.selectOptions(screen.getByLabelText('Ciclo académico'), ciclo.id);
+  await usuario.selectOptions(screen.getByLabelText('Sede'), '2');
+  await usuario.selectOptions(screen.getByLabelText('Semana'), '2');
+  await usuario.selectOptions(await screen.findByLabelText('Tema y versión'), 'tema-sintetico');
+  await usuario.upload(screen.getByLabelText('Archivo PDF, DOCX, JPG o PNG'),
+    new File(['%PDF sintético'], 'tema.pdf', { type: 'application/pdf' }));
+  await usuario.click(screen.getByRole('button', { name: 'Publicar material' }));
+  expect(await screen.findByText('Material publicado para estudio.')).toBeVisible();
+  expect(solicitudPublicacion?.body).toBeInstanceOf(FormData);
+  const datos = solicitudPublicacion?.body as FormData;
+  expect(datos.get('sedeId')).toBe('2');
+  expect(datos.get('cicloId')).toBe(ciclo.id);
+  expect(datos.get('semana')).toBe('2');
+  expect(datos.get('temaId')).toBe('tema-sintetico');
+  expect(api.mock.calls.some(([ruta]) => ruta.includes('/separatas?'))).toBe(false);
+});
+
+it('mantiene el flujo administrativo PDF oculto en la navegación aprobada', async () => {
+  const api = apiAdministrativa(null, (ruta) => {
+    if (ruta.endsWith('/cursos?pagina=1')) return { datos: [], pagina: 1, hayMas: false };
+    if (ruta.includes('/materiales?')) return [];
+    if (ruta.includes('/materiales/extracciones')) return [];
+    return undefined;
   });
   montar('/acceso');
   const usuario = await ingresar();
-  await usuario.click(within(await screen.findByRole('navigation')).getByRole('link', { name: 'Separatas' }));
-  await usuario.click(await screen.findByRole('button', { name: 'Revisar separata' }));
-  expect(await screen.findByText('Pregunta sintética')).toBeVisible();
-  expect(screen.queryByText('Pendiente de autorización anterior')).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /^Aprobar$/ })).not.toBeInTheDocument();
-  await usuario.click(screen.getByRole('checkbox', { name: /Verifiqué los permisos/ }));
-  await usuario.click(screen.getByRole('button', { name: 'Autorizar transferencia' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('selecciona el alcance');
-  expect(api.mock.calls.some(([ruta]) => ruta.endsWith('/autorizacion'))).toBe(false);
-  await usuario.click(screen.getByRole('checkbox', { name: 'Texto extraído' }));
-  await usuario.click(screen.getByRole('button', { name: 'Autorizar transferencia' }));
-  expect(await screen.findByText('Autorización registrada.')).toBeVisible();
-  const operacion = api.mock.calls.find(([ruta]) => ruta.endsWith('/autorizacion'))?.[1];
-  expect(operacion).toMatchObject({ method: 'PUT', body: JSON.stringify({ estado: 'AUTORIZADA', alcance: ['texto'], contenidoApto: true }) });
-});
-
-it('corrige una propuesta aprobada y deja el descarte sujeto a confirmación', async () => {
-  let estado = 'APROBADA';
-  const resumen = { id: 'documento', cursoId: 'curso', estado: 'PREGUNTAS_PROPUESTAS', mime: 'application/pdf' };
-  const alternativas = { A: 'Uno', B: 'Dos', C: 'Tres', D: 'Cuatro', E: 'Cinco' };
-  const api = apiAdministrativa(null, ruta => {
-    if (ruta.includes('/cursos?')) return { datos: [], pagina: 1, hayMas: false };
-    if (ruta.includes('/separatas?')) return { datos: [resumen], pagina: 1, hayMas: false };
-    if (ruta.endsWith('/temas')) return [];
-    if (ruta.endsWith('/propuestas/propuesta')) { estado = 'PROPUESTA'; return {}; }
-    if (ruta.endsWith('/descartar')) { estado = 'RECHAZADA'; return {}; }
-    if (ruta.endsWith('/documento')) return { ...resumen, autorizacion: null, motivo: null,
-      propuestas: [{ id: 'propuesta', estado, enunciado: 'Pregunta para revisar', alternativas, correcta: 'A' }] };
-  });
-  const confirmar = jest.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
-  try {
-    montar('/acceso');
-    const usuario = await ingresar();
-    await usuario.click(within(await screen.findByRole('navigation')).getByRole('link', { name: 'Separatas' }));
-    await usuario.click(await screen.findByRole('button', { name: 'Revisar separata' }));
-    await usuario.click(await screen.findByRole('button', { name: 'Corregir' }));
-    await usuario.clear(screen.getByLabelText('Enunciado'));
-    await usuario.type(screen.getByLabelText('Enunciado'), 'Pregunta corregida');
-    await usuario.click(screen.getByRole('button', { name: 'Guardar pregunta' }));
-    expect(await screen.findByText('Pendiente de revisión')).toBeVisible();
-    expect(api.mock.calls.find(([ruta]) => ruta.endsWith('/propuestas/propuesta'))?.[1]).toMatchObject({ method: 'PUT' });
-    await usuario.click(screen.getByRole('button', { name: 'Descartar' }));
-    expect(estado).toBe('PROPUESTA');
-    await usuario.click(screen.getByRole('button', { name: 'Descartar' }));
-    expect(await screen.findByText('Descartada', { exact: true })).toBeVisible();
-  } finally { confirmar.mockRestore(); }
+  const principal = within(await screen.findByRole('navigation', { name: 'Navegación principal' }));
+  await usuario.click(principal.getByRole('link', { name: 'Banco de preguntas' }));
+  const secciones = within(await screen.findByRole('navigation', { name: 'Secciones de Banco de preguntas' }));
+  expect(secciones.getByRole('link', { name: 'Material académico' })).toBeVisible();
+  expect(secciones.queryByRole('link', { name: 'Separatas' })).not.toBeInTheDocument();
+  expect(secciones.queryByRole('link', { name: 'Entregas de docentes' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Revisar separata|Corregir|Descartar/ })).not.toBeInTheDocument();
+  expect(api.mock.calls.some(([ruta]) => ruta.includes('/separatas'))).toBe(false);
 });
 it('limita la gestión a su sede y conserva el historial ante un archivado rechazado', async () => {
   const api = apiAdministrativa('2', ruta => {
@@ -300,7 +308,7 @@ it('limita la gestión a su sede y conserva el historial ante un archivado recha
   });
   montar('/acceso');
   const usuario = await ingresar();
-  await usuario.click(within(await screen.findByRole('navigation')).getByRole('link', { name: /^Estudiantes$/ }));
+  await abrirPestana(usuario, 'Gestión de usuarios', 'Estudiantes');
   const fila = await screen.findByRole('row', { name: /Estudiante sintético/ });
   await usuario.click(within(fila).getByRole('button', { name: 'Detalles' }));
   const detalle = screen.getByRole('dialog', { name: 'Detalles del estudiante' });

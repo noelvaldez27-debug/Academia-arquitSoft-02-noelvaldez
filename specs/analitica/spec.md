@@ -55,11 +55,16 @@ El catálogo de temas pertenece al Banco. Cada tema tiene ID estable, curso, nom
 - CA-AE05 (HU10, RF12). Los roles autorizados reciben tasas agrupadas por curso, pregunta y tema dentro de su alcance histórico. Se verifican versiones, filtros y restricciones docentes. Se conserva el aislamiento y se distingue la falta de metadatos históricos.
 - CA-AE06 (AC01, AC05, AC08). Un resultado nuevo aparece conforme a la estrategia aprobada, sin duplicaciones. Se documentan rutas en OpenAPI, regresión Jest y métricas reales, y se comprueban los flujos críticos en Docker Compose con IA simulada. Objetivos locales de cobertura: 80 % de líneas y 70 % de ramas.
 - CA-AE07 (HU33, RF39). Los filtros e historial muestran el nombre descriptivo de cada simulacro cuando corresponde y conservan la referencia interna y todos los datos históricos, métricas y snapshots.
+- CA-AE10 (HU48, RF61). Desgloses DEMO muestran conteos/tasa por curso; solo la ruta propia por simulacro DEMO puede incorporar esa evidencia a una recomendación aislada. Las agregaciones ordinarias siguen excluyendo demos; temas deben ser verificables y el proveedor queda identificado sin inferirlo en datos históricos.
 
 ## API implementada
 
 - GET /api/v1/analitica/mi-historial devuelve evolución y desempeño por curso del postulante autenticado.
 - POST /api/v1/analitica/mi-recomendacion obtiene o genera la recomendación vigente del postulante autenticado.
+- POST /api/v1/analitica/mi-recomendacion/demostracion/{simulacroId} obtiene una recomendación separada solo para una calificación DEMO propia y no añade sus métricas al historial/agregados ordinarios.
+
+### CA-AE10 · resultado DEMO y recomendación aislada (RF61/HU48)
+La nota individual muestra por curso aciertos, errores, omisiones y tasa de acierto derivada de conteos. Un endpoint separado verifica el intento/resultado propio y la marca persistida DEMO, y construye el contexto solo con ese simulacro. Los temas se mencionan solo si aparecen en el snapshot exacto. El proveedor se identifica como SIMULADO, GEMINI, LOCAL o DESCONOCIDO; no se envía contenido al proveedor hasta que Gemini real sea autorizado expresamente. Registros históricos de proveedor conservan estado DESCONOCIDO, sin inferencias.
 - GET /api/v1/analitica/estadisticas devuelve agregados por curso, tema y versión de pregunta. Los filtros son simulacroId, cursoId, temaId y sedeId. El valor sin-clasificar filtra temas desconocidos. Las referencias públicas de versión son los simulacros congelados correspondientes, agrupados por contenido y clave. La huella de agrupación permanece interna.
 - En Banco, GET y POST /api/banco-preguntas/cursos/{cursoId}/temas listan o crean temas. PUT /api/banco-preguntas/temas/{id} renombra y PATCH /api/banco-preguntas/temas/{id}/desactivar desactiva. Los flujos existentes de preguntas y revisión aceptan temaId opcional.
 
@@ -98,3 +103,14 @@ Historial, métricas, filtros y recomendaciones respetan sede, curso y simulacro
 ### Estado vigente de RF45 · análisis actualizado
 
 Se confirma autorización por sede/curso/simulacro, conservación de historia, escala y snapshots, y no comparar exámenes distintos. Analítica solicita a Resultados páginas con filtro de simulacro/sede y verifica la sede contra el cierre exacto del intento. Los registros históricos sin origen probado no reciben sede inferida y las métricas originales no se recalculan.
+
+### Adaptación al flujo académico semanal · CA-AE09 completado
+
+**CA-AE09 / RF50, RF53–54:** Analítica se calcula desde resultados persistidos y metadatos de preguntas del snapshot publicado exacto asociado a cada `simulacroId`. Conserva escala, filtros e historia por sede/curso/simulacro y no compara IDs distintos. Obtiene el snapshot por la API pública de Banco; la proyección histórica se limita a enunciado, alternativas y tema necesarios para agrupar métricas. No consulta claves, borradores, documentos originales ni propuestas de extracción, y no expone contenido de preguntas en respuestas de Analítica. El seguimiento semanal pertenece a Banco.
+
+### Banco 41 · privacidad y procedencia del snapshot
+
+La consulta de preguntas históricas parte de `versiones_simulacro.preguntas`, no del banco editable. El adaptador de Banco proyecta únicamente los campos visibles requeridos por Analítica y calcula una huella interna de esos campos sin transportar ni usar la clave. Rendición sigue siendo la fuente del cierre/participación y Resultados la fuente de puntajes. Los roles, curso y sede se validan antes de agregar datos; historia sin procedencia demostrable conserva las reglas vigentes.
+
+### Recomendación específica para simulacros de demostración · CA-AE03 / RF61
+La recomendación DEMO es explícita, owner-only y separada de agregados de evaluaciones ordinarias. Conserva proveedor/procedencia; los registros históricos quedan `DESCONOCIDO` y no se infiere Gemini. La migración 061 se aplicó localmente tras backup verificado. La ruta está en OpenAPI; una solicitud sin token devuelve 401. El adaptador simulado y las pruebas no realizan llamadas externas. Pendiente validar la respuesta autorizada del titular DEMO y contrastar las recomendaciones con los resultados pertinentes.

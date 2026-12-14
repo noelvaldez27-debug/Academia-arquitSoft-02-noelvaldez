@@ -4,7 +4,9 @@ import { TransaccionExamen } from '../aplicacion/transaccion-examen.port';
 import { ErrorRendicion } from '../dominio/error-rendicion';
 
 export function crearRutasCierreSimulacro(auth: MiddlewareAutenticacion, transaccion: TransaccionExamen,
-  existeSimulacro: (id: string) => Promise<boolean>): Router {
+  existeSimulacro: (id: string) => Promise<boolean>,
+  consultarProgramacion: (id: string) => Promise<{ sedeId: string; inicioProgramado: Date; finProgramado: Date } | null>,
+  reloj = () => new Date()): Router {
   const router = Router();
   router.post('/simulacros/:id/habilitar', auth.autenticar, async (req, res) => {
     const actor = req.usuario;
@@ -38,6 +40,11 @@ export function crearRutasCierreSimulacro(auth: MiddlewareAutenticacion, transac
     if (!id) { res.sendStatus(400); return; }
     try {
       if (!await existeSimulacro(id)) { res.sendStatus(404); return; }
+      const programacion = await consultarProgramacion(id);
+      if (!programacion || reloj().getTime() < programacion.finProgramado.getTime()) {
+        res.status(409).json({ error: 'El periodo programado de rendición todavía no ha terminado.' });
+        return;
+      }
       const cierre = await transaccion(({ solicitarCierre }) => solicitarCierre!(id, actor.id));
       res.status(cierre.cerradoEn ? 200 : 202).json(cierre);
     } catch {

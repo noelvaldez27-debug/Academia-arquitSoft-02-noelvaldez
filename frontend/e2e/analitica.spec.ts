@@ -22,8 +22,10 @@ test('compara resultados por tabla y solicita el refuerzo explícitamente', asyn
   await page.getByLabel('Correo institucional').fill('postulante@example.test');
   await page.getByLabel('Contraseña', { exact: true }).fill('clave local de prueba');
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  const nav = page.getByRole('navigation');
-  await nav.getByRole('link', { name: 'Mi historial' }).click();
+  const nav = page.getByRole('navigation', { name: 'Navegación principal' });
+  await nav.getByRole('link', { name: 'Analítica' }).click();
+  const secciones = page.getByRole('navigation', { name: 'Secciones de Analítica' });
+  await secciones.getByRole('link', { name: 'Historial académico' }).click();
   const tabla = page.getByRole('table', { name: 'Comparación de simulacros y distribución de respuestas' });
   await expect(tabla.getByRole('rowheader', { name: 'Primer simulacro sintético' })).toBeVisible();
   await expect(tabla.getByRole('rowheader', { name: 'Segundo simulacro sintético' })).toBeVisible();
@@ -33,7 +35,7 @@ test('compara resultados por tabla y solicita el refuerzo explícitamente', asyn
   await expect(region).toBeFocused();
   await expect(page.getByRole('table', { name: 'Porcentajes y conteos por curso' })).toContainText('20.00 %');
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  const enlace = nav.getByRole('link', { name: 'Recomendación' });
+  const enlace = secciones.getByRole('link', { name: 'Recomendación' });
   await enlace.focus();
   await enlace.press('Enter');
   const boton = page.getByRole('button', { name: 'Consultar recomendación' });
@@ -41,6 +43,6 @@ test('compara resultados por tabla y solicita el refuerzo explícitamente', asyn
   expect(recomendaciones).toBe(0);
   await boton.focus();
   await boton.press('Enter');
-  await expect(page.getByText('Origen: recomendación local')).toBeVisible();
+  await expect(page.getByText('Origen: reglas deterministas locales')).toBeVisible();
   expect(recomendaciones).toBe(1);
 });

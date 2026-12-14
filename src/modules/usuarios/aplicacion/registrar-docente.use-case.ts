@@ -30,6 +30,10 @@ export class RegistrarDocenteUseCase {
   ) {}
 
   public async ejecutar(command: RegistrarDocenteCommand): Promise<Usuario> {
+    return (await this.ejecutarConResultado(command)).docente;
+  }
+
+  public async ejecutarConResultado(command: RegistrarDocenteCommand): Promise<{ docente: Usuario; resultado: 'NUEVO' | 'VINCULACION' | 'EXISTENTE_SIN_CAMBIOS' }> {
     if (!command.ejecutor) {
       throw new ErrorNoAutenticado('Acceso no autorizado.');
     }
@@ -87,12 +91,14 @@ export class RegistrarDocenteUseCase {
     }
     const usuarioExistente = await this.usuarioRepository.buscarPorDni(command.dni.trim());
     if (usuarioExistente) {
-      if (usuarioExistente.rol !== RolUsuario.Docente || usuarioExistente.cursoPrincipalId !== cursoId) {
+      if (usuarioExistente.rol !== RolUsuario.Docente || !usuarioExistente.activo || usuarioExistente.cursoPrincipalId !== cursoId) {
         throw new ErrorConflicto('El DNI ya está registrado con un tipo de cuenta o curso principal distinto.');
       }
+      const sedesActuales = await this.docenteRepository.listarSedesActivas(usuarioExistente.id!);
+      const sinCambios = asignaciones.every(a => sedesActuales.some(actual => actual.id === a.sedeId && actual.tipoAsignacion === a.tipoAsignacion));
       const vinculado = await this.docenteRepository.vincularSedes(usuarioExistente.id!, asignaciones, command.ejecutor.id);
       if (!vinculado) throw new ErrorNoEncontrado('Docente no encontrado.');
-      return usuarioExistente;
+      return { docente: usuarioExistente, resultado: sinCambios ? 'EXISTENTE_SIN_CAMBIOS' : 'VINCULACION' };
     }
 
     const credenciales = await this.generadorCredenciales.generarParaDni(command.dni.trim());
@@ -105,7 +111,7 @@ export class RegistrarDocenteUseCase {
       cursoPrincipalId: cursoId,
     });
 
-    return this.docenteRepository.registrarNuevo(nuevoDocente, asignaciones, command.ejecutor.id);
+    return { docente: await this.docenteRepository.registrarNuevo(nuevoDocente, asignaciones, command.ejecutor.id), resultado: 'NUEVO' };
   }
 }
 

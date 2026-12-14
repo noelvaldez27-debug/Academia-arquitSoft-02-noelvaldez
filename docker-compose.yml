@@ -71,7 +71,11 @@ services:
       start_period: 90s
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS: ${ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS:-false}
+        DEMO_ACADEMICO_HABILITADO: ${DEMO_ACADEMICO_HABILITADO:-false}
     restart: unless-stopped
     environment:
       API_BACKEND_URL: ${API_BACKEND_URL:-http://backend:3000}
@@ -91,6 +95,7 @@ services:
     ports:
       - "${PORT:-3000}:3000"
     environment: &entorno-backend
+      DEMO_ACADEMICO_HABILITADO: ${DEMO_ACADEMICO_HABILITADO:-false}
       ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS: ${ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS:-false}
       NODE_ENV: ${NODE_ENV:-development}
       PORT:     ${PORT:-3000}

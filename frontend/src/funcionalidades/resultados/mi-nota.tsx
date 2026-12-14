@@ -4,10 +4,12 @@ import { usarSesion } from '../../app/sesion';
 import { ErrorApi } from '../../compartido/cliente-rest';
 import { Boton, Estado } from '../../compartido/controles';
 import { examenes, type Intento, type Opcion } from '../rendicion/contratos';
+import { Solucionario } from './solucionario';
+import { MiRecomendacion } from '../analitica/recomendacion';
 
 type Conteos = { correctas: number; incorrectas: number; omitidas: number };
 type Nota = Conteos & {
-  estado: 'PROCESADO'; examenId: string; simulacroId: string; puntaje: number;
+  estado: 'PROCESADO'; examenId: string; simulacroId: string; puntaje: number; esDemostracion?: boolean;
   porCurso: (Conteos & { cursoId: string; cursoNombre?: string | null })[];
 };
 type Resultado = Nota | { estado: 'PENDIENTE'; examenId: string };
@@ -18,6 +20,7 @@ type Lectura = { estado: 'carga' | 'pendiente' | 'pausa' | 'ausente' }
 const esperaBaseMs = 2000;
 const ventanaMs = 60000;
 const puntaje = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const porcentaje = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fecha = new Intl.DateTimeFormat('es-PE', { dateStyle: 'long' });
 const columnas = [['correctas', 'Correctas'], ['incorrectas', 'Incorrectas'], ['omitidas', 'Omitidas']] as const;
 
@@ -93,6 +96,7 @@ function DetalleNota({ id, nombreSimulacro }: { id: string; nombreSimulacro: str
     return <section aria-labelledby="calificacion-titulo" className="panel-acceso grid gap-5">
       <div>
         <h2 id="calificacion-titulo" className="text-xl font-bold">Calificación definitiva</h2>
+        {nota.esDemostracion && <p role="status" className="mt-2 inline-flex rounded-md border border-amber-300 bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-950">RESULTADO DE DEMOSTRACIÓN · No es una evaluación real</p>}
         <p className="mt-2 text-sm">Simulacro: <strong>{nombreSimulacro || nota.simulacroId}</strong></p>
         <p className="text-sm">Fecha del examen {inicio ? <time dateTime={inicio}>{fecha.format(new Date(inicio))}</time> : 'sin confirmar'}</p>
       </div>
@@ -101,15 +105,20 @@ function DetalleNota({ id, nombreSimulacro }: { id: string; nombreSimulacro: str
         {columnas.map(([clave, titulo]) => <div key={clave}><dt className="text-sm">{titulo}</dt><dd className="text-xl font-semibold">{nota[clave]}</dd></div>)}
       </dl>
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabla desplazable de resultados por curso">
-        <table className="w-full text-left text-sm">
+        <table className="tabla-admin">
           <caption className="mb-2 text-left font-semibold">Resultados por curso</caption>
-          <thead><tr><th scope="col" className="pr-2">Curso</th>{columnas.map(([clave, titulo]) => <th scope="col" className="p-2" key={clave}>{titulo}</th>)}</tr></thead>
+          <thead><tr><th scope="col" className="pr-2">Curso</th>{columnas.map(([clave, titulo]) => <th scope="col" className="p-2" key={clave}>{titulo}</th>)}<th scope="col" className="p-2">Aciertos %</th></tr></thead>
           <tbody>{nota.porCurso.map(curso => <tr key={curso.cursoId} className="border-t">
             <th scope="row" className="break-words py-2 pr-2 font-medium">{curso.cursoNombre ?? curso.cursoId}</th>
             {columnas.map(([clave]) => <td className="p-2" key={clave}>{curso[clave]}</td>)}
+            <td className="p-2">{curso.correctas + curso.incorrectas + curso.omitidas
+              ? `${porcentaje.format(100 * curso.correctas / (curso.correctas + curso.incorrectas + curso.omitidas))} %`
+              : 'Sin respuestas evaluadas'}</td>
           </tr>)}</tbody>
         </table>
       </div>
+      <Solucionario simulacroId={nota.simulacroId} nombreSimulacro={nombreSimulacro || nota.simulacroId} esDemostracion={nota.esDemostracion} />
+      {nota.esDemostracion && <MiRecomendacion simulacroDemostracionId={nota.simulacroId} />}
     </section>;
   }
   if (lectura.estado === 'carga') return <Estado tipo="carga">Consultando tu calificación…</Estado>;

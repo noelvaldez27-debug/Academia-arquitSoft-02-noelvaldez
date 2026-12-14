@@ -38,3 +38,12 @@ USER node
 EXPOSE 3000
 
 CMD ["node", "dist/index.js"]
+
+# El generador de corpus rasterizados necesita fuentes; se limita a la imagen de validación OCR.
+FROM runtime AS ocr-test
+USER root
+RUN apk add --no-cache fontconfig ttf-dejavu
+USER node
+
+# Mantiene runtime como etapa predeterminada para Compose/producción.
+FROM runtime AS final

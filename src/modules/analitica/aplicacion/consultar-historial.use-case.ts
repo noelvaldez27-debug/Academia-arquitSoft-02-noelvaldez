@@ -8,9 +8,10 @@ export class ConsultarHistorialUseCase {
     private readonly nombresSimulacros: (ids: string[]) => Promise<{ id: string; nombre: string }[]> = async () => [],
   ) {}
 
-  async ejecutar(postulanteId: string) {
+  async ejecutar(postulanteId: string, opciones?: { simulacroId?: string; incluirDemostracion?: boolean }) {
     const historial: {
       simulacroId: string; simulacroNombre?: string; fecha: string; puntaje: number; correctas: number; incorrectas: number; omitidas: number;
+      esDemostracion?: boolean;
     }[] = [];
     const cursos = new Map<string, ConteosCurso>();
     const resultados = [];
@@ -18,14 +19,17 @@ export class ConsultarHistorialUseCase {
       const intentos = new Map((await this.intentos(lote.map(fila => fila.examenId), postulanteId))
         .map(intento => [intento.id, intento]));
       for (const fila of lote) {
+        if (opciones?.simulacroId && fila.simulacroId !== opciones.simulacroId) continue;
         const intento = intentos.get(fila.examenId);
         if (!intento || fila.postulanteId !== postulanteId || intento.postulanteId !== postulanteId ||
             intento.simulacroId !== fila.simulacroId) continue;
         const { simulacroId, puntajeCentesimos, correctas, incorrectas, omitidas } = fila;
         historial.push({
           simulacroId, fecha: intento.cierre.toISOString(), puntaje: puntajeCentesimos / 100,
-          correctas, incorrectas, omitidas,
+          correctas, incorrectas, omitidas, esDemostracion: fila.esDemostracion ?? false,
         });
+        const demostracionSolicitada = opciones?.incluirDemostracion === true && Boolean(opciones.simulacroId);
+        if (demostracionSolicitada ? !fila.esDemostracion : Boolean(fila.esDemostracion)) continue;
         resultados.push({ examenId: fila.examenId, simulacroId });
         for (const conteos of fila.porCurso) {
           if (!totalEvaluado(conteos)) continue;

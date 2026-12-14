@@ -30,7 +30,8 @@ if (!Number.isFinite(limiteSeparataMb) || limiteSeparataMb <= 0) {
 }
 const bancoPreguntas = new BancoPreguntasModule(pool, usuariosModule.middlewareAutenticacion, almacen,
   Math.floor(limiteSeparataMb * 1024 * 1024), usuariosModule.servicioConsultaUsuarios, cacheConsultas);
-usuariosModule.conectarCatalogoCursos({ existeCursoOficial: id => bancoPreguntas.existeCursoOficial(id) });
+usuariosModule.conectarCatalogoCursos({ existeCursoOficial: id => bancoPreguntas.existeCursoOficial(id), listarCursosOficiales: () => bancoPreguntas.listarCursosOficiales() });
+void usuariosModule.consumidorCargaDocentesExcel.ejecutar();
 const redis = crearClienteRedis({
   ...obtenerConfiguracionRedisDesdeEnv(), enableOfflineQueue: false, maxRetriesPerRequest: 0, commandTimeout: 3000,
   autoResendUnfulfilledCommands: false,
@@ -39,7 +40,10 @@ const rendicion = new RendicionModule(pool, redis, bancoPreguntas, usuariosModul
   usuariosModule.servicioConsultaUsuarios, crearConsultaPostulanteHabilitado,
   { requierePadron: crearConsultaRequierePadron, ciclos: crearConsultasCicloParaRendicion });
 const resultados = new ResultadosModule(pool, rendicion.examenesFinalizados, usuariosModule.middlewareAutenticacion,
-  crearConsultaNombresCursos(pool, cacheConsultas));
+  crearConsultaNombresCursos(pool, cacheConsultas), {
+    consultarAcceso: rendicion.consultarAccesoSolucionario,
+    consultarSnapshot: bancoPreguntas.consultarSolucionarioCongelado,
+  });
 const rankings = new RankingReportesModule(pool, rendicion.consultasReportes, resultados.consultas,
   usuariosModule.middlewareAutenticacion, usuariosModule.servicioConsultaUsuarios);
 if (trabajosProgramadosHabilitados()) {
@@ -60,7 +64,8 @@ function configurarIaAnalitica() {
 const analitica = new AnaliticaModule(pool, usuariosModule.middlewareAutenticacion,
   { ...resultados.consultas, paraAnalitica: resultados.resultadosParaAnalitica },
   usuariosModule.servicioConsultaUsuarios.consultarAlcanceDocente.bind(usuariosModule.servicioConsultaUsuarios),
-  configurarIaAnalitica(), cacheConsultas, bancoPreguntas.nombresSimulacros);
+  configurarIaAnalitica(), cacheConsultas, bancoPreguntas.nombresSimulacros,
+  process.env.ANALITICA_IA === 'simulada' ? 'SIMULADO' : process.env.ANALITICA_IA === 'gemini' ? 'GEMINI' : 'LOCAL');
 
 const app = crearApp({
   rutasUsuarios: usuariosModule.router,

@@ -169,3 +169,77 @@ El Banco conserva la versión congelada al primer intento. Rendición obtiene la
 ## Nota de evolución funcional pendiente de diagramación
 
 La revisión aprobada mantiene los seis componentes dentro del monolito y PostgreSQL compartido. El alcance futuro por sede debe reflejarse en el diagrama al aprobar contratos: Usuarios expone los vínculos/roles; Banco es dueño del banco por sede, entregas y configuración de simulacros; Rendición gobierna ventanas e intentos; Resultados, Ranking y Analítica aplican los ámbitos del examen/sede. Los módulos siguen comunicándose por contratos públicos y procesos asíncronos existentes. No se añade un microservicio, base por sede ni worker nuevo en esta planificación. La entrega confidencial de preguntas no se representa como flujo a Gemini hasta aprobar su política.
+
+### Flujo propuesto de planificación, material y simulacro semanal · 2026-12-06
+
+El siguiente flujo amplía los componentes existentes; está planificado y aún no implementado.
+
+```mermaid
+sequenceDiagram
+    actor AS as Administrador de sede
+    actor DOC as Docente titular/refuerzo
+    participant UI as Frontend
+    participant B as API Banco
+    participant U as Puerto público Usuarios
+    participant DB as PostgreSQL
+    participant A as AlmacenArchivos
+    participant O as Outbox/RabbitMQ
+    participant W as Worker documental existente
+    participant R as Puerto público Rendición
+    participant P as Puerto público Resultados
+
+    AS->>UI: Planifica temas y semanas
+    UI->>B: CRUD/preview/confirmación
+    B->>U: Verifica ciclo, sede y permisos
+    B->>DB: Persiste planificación/historial
+    DOC->>UI: Carga material semanal
+    UI->>B: Material + sede/curso/semana/tema
+    B->>U: Valida vínculo vigente
+    B->>A: Guarda original y hash
+    B->>DB: Persiste entrega y outbox atómicamente
+    O-->>W: Notifica identificador de entrega
+    W->>A: Recupera original autorizado
+    W->>DB: Persiste propuestas/estado/origen
+    AS->>UI: Solicita borrador de 100 preguntas
+    UI->>B: Inicia selección asíncrona
+    B->>DB: Selecciona banco válido de sede/semana
+    B-->>UI: Estado, déficit y borrador
+    AS->>UI: Corrige y aprueba versión completa
+    UI->>B: Publica tras validación
+    B->>R: Registra snapshot público sin claves
+    R->>P: Informa cierre global verificable
+    UI->>P: Consulta solucionario autorizado
+```
+
+El agente solo selecciona preguntas académicas existentes; no redacta preguntas académicas ni aprueba/publica. Documentos confidenciales no se envían a Gemini sin autorización específica. Las representaciones pública, administrativa, cuadernillo y solucionario usan proyecciones distintas. Rutas y mensajes definitivos requieren SDD/OpenAPI antes de implementar.
+
+### Adenda de planificación semanal (2026-12-06)
+La planificación es una capacidad interna de Banco de Preguntas. El caso de uso consulta ciclos, roles y vínculos por la API pública de Usuarios; el repositorio de Banco persiste únicamente las tablas de planificación. El frontend usa rutas REST autenticadas para consulta, CRUD versionado, límite semanal y Excel (plantilla, preview y confirmación). No se añade worker ni contenedor; el procesamiento Excel es síncrono y acotado por tamaño/filas.
+
+### Flujo implementado de material académico semanal · 2026-12-09
+```mermaid
+sequenceDiagram
+    actor DOC as Docente titular/refuerzo
+    actor AS as Administrador de sede
+    actor EST as Estudiante
+    participant UI as Frontend
+    participant B as API Banco
+    participant U as Puerto público Usuarios
+    participant DB as PostgreSQL
+    participant A as AlmacenArchivos
+    DOC->>UI: Elige sede, ciclo, semana, tema y archivo
+    UI->>B: Sube PDF/DOCX/imagen
+    B->>U: Comprueba cuenta, curso y vínculo vigente
+    B->>DB: Comprueba tema y límite de sede
+    B->>A: Guarda archivo y hash
+    B->>DB: Registra versión y auditoría
+    B-->>UI: Publicado o error seguro
+    AS->>B: Consulta/filtra u oculta en su sede
+    EST->>B: Consulta materiales publicados
+    B->>U: Verifica ciclo de matrícula
+    B->>DB: Devuelve sede y ciclo autorizados
+```
+La publicación académica no consume la cola de extracción ni llama a IA. La migración 043 es aditiva y está pendiente de prueba real en PostgreSQL aislado; no se ejecutó sobre la base operativa. Esta adenda reemplaza para el alcance de etapa 3 las menciones previas que describían el material como futuro/no implementado.
+
+### Etapa 4 · materiales académicos semanales
+El worker Banco existente consume también la outbox `envios_extraccion_materiales` y procesa por `AlmacenArchivos` con extractores locales. No se crea otro contenedor, módulo o conexión de servicio. PostgreSQL conserva estado y candidatas en tablas propias de Banco; RabbitMQ entrega identificadores opacos. API y UI exponen supervisión solo a AG global y AS de su sede. La migración 045 es aditiva posterior a 044; debe validarse en esquema PostgreSQL de pruebas antes de considerar cualquier operación. El diagrama estructural no cambia.

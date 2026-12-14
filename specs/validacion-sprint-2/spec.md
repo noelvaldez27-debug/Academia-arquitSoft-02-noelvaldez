@@ -176,6 +176,10 @@ El usuario aprobó para nuevas campañas los límites p95: REST habitual ≤4 00
 
 La versión se almacena en `pruebas/carga/criterios-rendimiento.json`, en el `resumen.json`, el entorno de la ejecución y el CSV de campaña. El dashboard etiqueta resúmenes antiguos como históricos sin versión y no los reclasifica. Validación estática real: Node `--test` 8/8, `node --check` de preparador, utilidades, dashboard, verificador y guion k6, AST de ambos scripts PowerShell y `git diff --check` aprobados. No se ejecutaron k6, Docker ni pruebas de carga. AC01/AC03 y la campaña 8q siguen pendientes.
 
+#### Preparación repetible de postulantes sintéticos
+
+La preparación del lote mantiene DNIs únicos dentro de la ejecución y ahora reintenta solamente una respuesta HTTP 409 cuyo mensaje sea exactamente `El DNI ya se encuentra registrado.`. Esto atiende colisiones entre ejecuciones cuyos datos sintéticos permanecen en la base aislada. No se borran registros; cualquier otro conflicto (por ejemplo, ciclo cerrado) se propaga inmediatamente. La cobertura focalizada incluye reintento, reserva local de candidatos y no reintento de otros 409. No se llamó a la API ni se ejecutó una campaña para validar la preparación contra servicios.
+
 ### Consolidación de evidencias por escalón y pruebas · 2026-12-03
 
 Estado de repositorio: 309 commits en main, sincronizada con origin/main al inicio; 517 rutas pendientes (50 modificadas, 467 nuevas). Backend Jest 148/148 suites y 697/697 pruebas, con cobertura 80,13 % sentencias, 74,34 % ramas, 76,43 % funciones y 83,55 % líneas: datos ejecutados y reportados por el usuario, no repetidos en esta tarea. Frontend 69 pruebas Jest/15 suites y 34 Playwright (17 escritorio, 17 móvil), coberturas 70,16/68,13/66,03/75,70 %: validación anterior que no se atribuye a las últimas optimizaciones.

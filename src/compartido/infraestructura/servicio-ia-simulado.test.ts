@@ -53,4 +53,29 @@ describe('ServicioIASimulado (Adaptador simulado de IA)', () => {
     expect(preguntas).toEqual(preguntasCustom);
     expect(recomendacion).toBe(recomendacionCustom);
   });
+
+  it('CA-BP24 simula selección por diversidad de tema y dificultad sin generar preguntas', async () => {
+    const ia = new ServicioIASimulado();
+    await expect(ia.seleccionarIdentificadores({
+      curso: 'Aritmética', temasPlanificados: ['Fracciones', 'Porcentajes'], cantidad: 2,
+      candidatas: [
+        { referencia: 'ref-1', enunciado: 'Pregunta 1', tema: 'Fracciones', dificultad: 'facil' },
+        { referencia: 'ref-2', enunciado: 'Pregunta 2', tema: 'Fracciones', dificultad: 'dificil' },
+        { referencia: 'ref-3', enunciado: 'Pregunta 3', tema: 'Porcentajes', dificultad: 'facil' },
+      ],
+    })).resolves.toEqual(['ref-1', 'ref-3']);
+  });
+
+  it('Banco 52 favorece variedad geográfica solo cuando el ámbito está explícitamente disponible', async () => {
+    const ia = new ServicioIASimulado();
+    await expect(ia.seleccionarIdentificadores({ curso:'Actualidad',temasPlanificados:[],cantidad:3,candidatas:[
+      { referencia:'r1',enunciado:'noticia regional',tema:'política',ambito:'REGIONAL',fechaPublicacion:'2026-12-10' },
+      { referencia:'r2',enunciado:'noticia nacional',tema:'economía',ambito:'NACIONAL',fechaPublicacion:'2026-12-09' },
+      { referencia:'r3',enunciado:'noticia internacional',tema:'ciencia',ambito:'INTERNACIONAL',fechaPublicacion:'2026-12-08' },
+      { referencia:'r4',enunciado:'noticia sin clasificar',tema:'deportes',fechaPublicacion:'2026-12-11' },
+    ] })).resolves.toEqual(['r1','r2','r3']);
+    await expect(ia.seleccionarIdentificadores({ curso:'Actualidad',temasPlanificados:[],cantidad:1,
+      candidatas:[{ referencia:'historica',enunciado:'noticia histórica',tema:'historia',fechaPublicacion:'2026-12-01' }] }))
+      .resolves.toEqual(['historica']);
+  });
 });

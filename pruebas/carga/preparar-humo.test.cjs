@@ -6,7 +6,8 @@ process.env.MODO_PRUEBA_PREPARADOR = 'si';
 process.env.VUS = '1';
 process.env.SEDE_ID = '1';
 process.env.SIMULACRO_ID = 'simulacro-ficticio';
-const { crearCicloSintetico, credencialesAdminSintetico, validarSimulacro, escalonesCampana } = require('./preparar-humo.cjs');
+const { crearCicloSintetico, credencialesAdminSintetico, validarSimulacro, escalonesCampana,
+  esColisionDni, registrarEstudianteConDniUnico } = require('./preparar-humo.cjs');
 delete process.env.MODO_PRUEBA_PREPARADOR;
 delete process.env.VUS;
 delete process.env.SEDE_ID;
@@ -45,4 +46,34 @@ test('se exige el simulacro abierto, preguntas configuradas y sede de campaña c
   assert.throws(() => validarSimulacro({ ...simulacro, sedeId: '8' }, '7', ahora), /pertenecer a la sede/);
   assert.throws(() => validarSimulacro({ ...simulacro, preguntas: [] }, '7', ahora), /preguntas validadas/);
   assert.throws(() => validarSimulacro({ ...simulacro, finProgramado: '2026-12-01T15:00:00.000Z' }, '7', ahora), /ventana/);
+});
+
+test('el preparador reintenta únicamente el conflicto de DNI y reserva valores únicos durante el lote', async () => {
+  const usados = new Set();
+  const dni = ['12345678', '12345678', '87654321'];
+  const solicitudes = [];
+  const resultado = await registrarEstudianteConDniUnico(async datos => {
+    solicitudes.push(datos.dni);
+    if (solicitudes.length === 1) {
+      const conflicto = Object.assign(new Error('DNI duplicado'), { status: 409,
+        respuesta: { error: 'El DNI ya se encuentra registrado.' } });
+      throw conflicto;
+    }
+    return { id: 'estudiante-sintetico' };
+  }, { nombre: 'Postulante sintético' }, usados, () => dni.shift());
+  assert.deepEqual(solicitudes, ['12345678', '87654321']);
+  assert.equal(usados.size, 2);
+  assert.deepEqual(resultado, { id: 'estudiante-sintetico' });
+});
+
+test('el preparador no reintenta conflictos distintos ni respuestas con otro formato', async () => {
+  const usados = new Set();
+  let intentos = 0;
+  await assert.rejects(registrarEstudianteConDniUnico(async () => {
+    intentos++;
+    throw Object.assign(new Error('ciclo cerrado'), { status: 409, respuesta: { error: 'El ciclo académico está cerrado.' } });
+  }, {}, usados, () => '12345678'), /ciclo cerrado/);
+  assert.equal(intentos, 1);
+  assert.equal(esColisionDni({ status: 409, respuesta: { error: 'El DNI ya se encuentra registrado.' } }), true);
+  assert.equal(esColisionDni({ status: 409, respuesta: { error: 'El ciclo académico está cerrado.' } }), false);
 });

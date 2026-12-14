@@ -6,6 +6,7 @@ export interface HabilitadoSimulacro {
   sedeId: string;
   carrera: string;
   condicion: 'MATRICULADO' | 'LIBRE' | null;
+  esDemostracion?: boolean;
 }
 
 interface Padron {
@@ -19,7 +20,9 @@ export class PostgresPadronSimulacro {
   async encabezado(simulacroId: string): Promise<Padron | null> {
     const { rows } = await this.bd.query<Padron>(
       `SELECT ciclo_id::text AS "cicloId", habilitado_en AS "habilitadoEn"
-       FROM padrones_simulacro_rendicion WHERE simulacro_id = $1`, [simulacroId],
+       FROM padrones_simulacro_rendicion p WHERE simulacro_id = $1
+         AND NOT EXISTS (SELECT 1 FROM transferencias_simulacro_demostracion t
+          WHERE t.destino_simulacro_id=p.simulacro_id AND t.estado='OCULTA')`, [simulacroId],
     );
     return rows[0] ?? null;
   }
@@ -45,8 +48,12 @@ export class PostgresPadronSimulacro {
 
   async miembro(simulacroId: string, postulanteId: string): Promise<HabilitadoSimulacro | null> {
     const { rows } = await this.bd.query<HabilitadoSimulacro>(
-      `SELECT postulante_id AS "postulanteId", sede_id AS "sedeId", carrera, condicion
-       FROM habilitados_simulacro_rendicion WHERE simulacro_id = $1 AND postulante_id = $2`,
+      `SELECT h.postulante_id AS "postulanteId", h.sede_id AS "sedeId", h.carrera, h.condicion,
+              p.es_demostracion AS "esDemostracion"
+       FROM habilitados_simulacro_rendicion h JOIN padrones_simulacro_rendicion p USING(simulacro_id)
+       WHERE h.simulacro_id = $1 AND h.postulante_id = $2
+         AND NOT EXISTS (SELECT 1 FROM transferencias_simulacro_demostracion t
+          WHERE t.destino_simulacro_id=h.simulacro_id AND t.estado='OCULTA')`,
       [simulacroId, postulanteId],
     );
     return rows[0] ?? null;
@@ -55,8 +62,11 @@ export class PostgresPadronSimulacro {
   async listar(simulacroId: string): Promise<HabilitadoSimulacro[] | null> {
     if (!await this.encabezado(simulacroId)) return null;
     const { rows } = await this.bd.query<HabilitadoSimulacro>(
-      `SELECT postulante_id AS "postulanteId", sede_id AS "sedeId", carrera, condicion
-       FROM habilitados_simulacro_rendicion WHERE simulacro_id = $1`, [simulacroId],
+      `SELECT h.postulante_id AS "postulanteId", h.sede_id AS "sedeId", h.carrera, h.condicion,
+              p.es_demostracion AS "esDemostracion"
+       FROM habilitados_simulacro_rendicion h JOIN padrones_simulacro_rendicion p USING(simulacro_id)
+       WHERE h.simulacro_id = $1 AND NOT EXISTS (SELECT 1 FROM transferencias_simulacro_demostracion t
+        WHERE t.destino_simulacro_id=h.simulacro_id AND t.estado='OCULTA')`, [simulacroId],
     );
     return rows;
   }
@@ -66,7 +76,9 @@ export async function tieneSimulacrosPorCerrar(bd: Pick<Pool, 'query'>, cicloId:
   const { rows } = await bd.query(
     `SELECT 1 FROM padrones_simulacro_rendicion p
      LEFT JOIN cierres_simulacro_rendicion c ON c.simulacro_id = p.simulacro_id
-     WHERE p.ciclo_id = $1 AND c.cerrado_en IS NULL LIMIT 1`, [cicloId],
+     WHERE p.ciclo_id = $1 AND c.cerrado_en IS NULL
+       AND NOT EXISTS (SELECT 1 FROM transferencias_simulacro_demostracion t
+        WHERE t.destino_simulacro_id=p.simulacro_id AND t.estado='OCULTA') LIMIT 1`, [cicloId],
   );
   return rows.length > 0;
 }

@@ -4,10 +4,14 @@ export class CompletarCierreSimulacro {
   constructor(
     private readonly listar: (id: string, despues?: string) => Promise<IntentoParaReportes[]>,
     private readonly contarCalificados: (ids: string[]) => Promise<number>,
-    private readonly cerrar: (id: string) => Promise<void>,
+    private readonly cerrar: (id: string) => Promise<void | boolean>,
+    private readonly finProgramado: (id: string) => Promise<Date | null> = async () => null,
+    private readonly reloj = () => new Date(),
   ) {}
 
   async ejecutar(id: string): Promise<boolean> {
+    const fin = await this.finProgramado(id);
+    if (!fin || this.reloj().getTime() < fin.getTime()) return false;
     let despues: string | undefined;
     for (;;) {
       const intentos = await this.listar(id, despues);
@@ -16,7 +20,6 @@ export class CompletarCierreSimulacro {
         || await this.contarCalificados(intentos.map(intento => intento.id)) !== intentos.length) return false;
       despues = intentos.at(-1)!.id;
     }
-    await this.cerrar(id);
-    return true;
+    return (await this.cerrar(id)) !== false;
   }
 }

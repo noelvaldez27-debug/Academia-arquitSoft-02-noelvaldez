@@ -58,6 +58,14 @@ import { ConsultarHistorialCredencialesUseCase } from './aplicacion/consultar-hi
 import { crearRutasHistorialCredenciales } from './presentacion/historial-credenciales.routes';
 import { ConsultarSedesDocenteUseCase } from './aplicacion/consultar-sedes-docente.use-case';
 import { crearRutasSedesDocente } from './presentacion/sedes-docente.routes';
+import { CargaDocentesExcelUseCase } from './aplicacion/carga-docentes-excel.use-case';
+import { PostgresCargaDocentesExcel } from './infraestructura/postgres-carga-docentes-excel';
+import { leerExcelDocentes } from './infraestructura/leer-excel-docentes';
+import { crearRutasCargaDocentesExcel } from './presentacion/carga-docentes-excel.routes';
+import { RabbitmqCargaDocentesExcelWorker } from './infraestructura/rabbitmq-carga-docentes-excel.worker';
+import { ExportarPadronUsuariosUseCase } from './aplicacion/exportar-padron-usuarios.use-case';
+import { GeneradorPadronExcel } from './infraestructura/generador-padron-excel';
+import { crearRutasExportacionPadrones } from './presentacion/exportacion-padrones.routes';
 
 import type { CacheConsultas } from '../../compartido/aplicacion/cache-consultas.port';
 
@@ -77,8 +85,10 @@ export interface ConfigModuloUsuarios {
  */
 export class UsuariosModule {
   private existeCursoOficial: CatalogoCursosPort['existeCursoOficial'] = async () => false;
+  private listarCatalogoCursos: NonNullable<CatalogoCursosPort['listarCursosOficiales']> = async () => [];
   public readonly prepararCargaMasiva: PrepararCargaMasivaUseCase;
   public readonly consumidorCargaMasiva: RabbitmqCargaMasivaWorker;
+  public readonly consumidorCargaDocentesExcel: RabbitmqCargaDocentesExcelWorker;
   public readonly router: Router;
   public readonly middlewareAutenticacion: MiddlewareAutenticacion;
   public readonly registrarEstudianteUseCase: RegistrarEstudianteUseCase;
@@ -151,6 +161,14 @@ export class UsuariosModule {
       docenteRepo,
       sedeRepo,
     );
+    const persistenciaDocentesExcel = new PostgresCargaDocentesExcel(config.pool);
+    const maxDocentesExcelMb = Number(process.env.CARGA_DOCENTES_EXCEL_MAX_MB) || maxMb;
+    const cargaDocentesExcel = new CargaDocentesExcelUseCase(persistenciaDocentesExcel, usuarioRepo, docenteRepo,
+      sedeRepo, { existeCursoOficial: id => this.existeCursoOficial(id), listarCursosOficiales: () => this.listarCatalogoCursos() },
+      this.registrarDocenteUseCase, leerExcelDocentes, randomUUID,
+      { maxBytes: Math.floor(maxDocentesExcelMb * 1024 * 1024), maxFilas: Number(process.env.CARGA_DOCENTES_EXCEL_MAX_FILAS) || 5000 });
+    this.consumidorCargaDocentesExcel = new RabbitmqCargaDocentesExcelWorker(config.pool, persistenciaDocentesExcel, cargaDocentesExcel);
+    const configurarRutasCargaDocentesExcel = (middleware: MiddlewareAutenticacion) => crearRutasCargaDocentesExcel(cargaDocentesExcel, middleware, maxDocentesExcelMb);
     this.gestionarDocentesUseCase = new GestionarDocentesUseCase(
       docenteRepo, usuarioRepo, sedeRepo,
       { existeCursoOficial: id => this.existeCursoOficial(id) },
@@ -169,6 +187,11 @@ export class UsuariosModule {
       hashAdapter
     );
     this.listarUsuariosUseCase = new ListarUsuariosUseCase(usuarioRepo);
+    const exportarPadron = new ExportarPadronUsuariosUseCase(
+      this.listarUsuariosUseCase, sedeRepo,
+      { existeCursoOficial: id => this.existeCursoOficial(id), listarCursosOficiales: () => this.listarCatalogoCursos() },
+      new GeneradorPadronExcel(),
+    );
     const archivado = config.consultarIntentosActivos &&
       new PostgresArchivarPostulantes(config.pool, config.consultarIntentosActivos);
     this.desactivarUsuarioUseCase = new DesactivarUsuarioUseCase(usuarioRepo, archivado?.ejecutar.bind(archivado));
@@ -200,6 +223,8 @@ export class UsuariosModule {
     );
 
     this.router = crearRutasUsuario(this.controller, this.middlewareAutenticacion);
+    this.router.use(crearRutasExportacionPadrones(exportarPadron, this.middlewareAutenticacion));
+    this.router.use(configurarRutasCargaDocentesExcel(this.middlewareAutenticacion));
     this.router.use(crearRutasOpcionesEstudiantes(this.middlewareAutenticacion,
       new ListarOpcionesEstudiantesUseCase(new PostgresOpcionesEstudiantes(config.pool))));
     this.router.use(crearRutasRestablecerPassword(this.middlewareAutenticacion,
@@ -210,6 +235,9 @@ export class UsuariosModule {
     this.router.use(crearRutasSedesDocente(this.middlewareAutenticacion,
       new ConsultarSedesDocenteUseCase(docenteRepo)));
     const ciclos = new PostgresCiclosAcademicos(config.pool);
+    this.consultarUsuarioUseCase.configurarConsultaCiclos(() => ciclos.listar(), id => ciclos.consultarParaPlanificacion(id));
+    this.consultarUsuarioUseCase.configurarConsultaMatricula(id => ciclos.consultarCicloMatricula(id));
+    this.consultarUsuarioUseCase.configurarConsultaSedes(async () => (await sedeRepo.listarTodas()).map(s => ({ id: String(s.id), nombre: s.nombre })));
     const consultarDetalleCiclo = new ConsultarDetalleCicloUseCase(ciclos);
     this.router.use(crearRutasCiclos(this.middlewareAutenticacion, () => ciclos.listar(),
       datos => ciclos.crear(randomUUID(), datos.nombre, datos.iniciaEl, datos.terminaEl),
@@ -242,5 +270,6 @@ export class UsuariosModule {
   /** Conecta el puerto público de catálogo que expone Banco de Preguntas desde la composición raíz. */
   public conectarCatalogoCursos(catalogo: CatalogoCursosPort): void {
     this.existeCursoOficial = id => catalogo.existeCursoOficial(id);
+    this.listarCatalogoCursos = async () => await catalogo.listarCursosOficiales?.() ?? [];
   }
 }

@@ -1,6 +1,7 @@
 import { ErrorBancoPreguntas } from '../dominio/errores';
 import { EntregaAdministrativaPdf } from '../dominio/entrega-administrativa-pdf';
 import { SubirEntregaAdministrativaPdfUseCase } from './subir-entrega-administrativa-pdf.use-case';
+import { createHash } from 'node:crypto';
 
 const actor = { id: '17', permiso: 'sede' as const, sedeId: '2' };
 const pdf = Buffer.from('%PDF-1.7 contenido ficticio');
@@ -30,7 +31,7 @@ function contexto(maxBytes = 100) {
     iniciarProceso: jest.fn(), marcarPendienteExtraccion: jest.fn(), registrarFalloProcesamiento: jest.fn(),
   };
   const useCase = new SubirEntregaAdministrativaPdfUseCase(repo, almacen, maxBytes,
-    { sha256: () => 'a'.repeat(64) }, () => `id-${Math.random()}`);
+    { sha256: contenido => createHash('sha256').update(contenido).digest('hex') }, () => `id-${archivos.size + porClave.size + 1}`);
   return { useCase, repo, almacen, archivos, porClave };
 }
 

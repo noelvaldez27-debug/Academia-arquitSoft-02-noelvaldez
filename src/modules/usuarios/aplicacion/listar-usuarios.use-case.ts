@@ -48,7 +48,7 @@ export interface ListarUsuariosResultado {
 export class ListarUsuariosUseCase {
   constructor(private readonly usuarioRepository: UsuarioRepository) {}
 
-  public async ejecutar(query: ListarUsuariosQuery): Promise<ListarUsuariosResultado> {
+  public async ejecutar(query: ListarUsuariosQuery, incluirTodos = false): Promise<ListarUsuariosResultado> {
     if (!query.ejecutor) {
       throw new ErrorAccesoDenegado('Acceso denegado: debe autenticarse para listar usuarios.');
     }
@@ -121,6 +121,7 @@ export class ListarUsuariosUseCase {
       ...(query.cursoPrincipalId && { cursoPrincipalId: query.cursoPrincipalId }),
       ...(query.tipoAsignacion && { tipoAsignacion: query.tipoAsignacion }),
       ...(sedeVinculadaSoloId && { sedeVinculadaSoloId }),
+      ...(incluirTodos && { sinPaginacion: true }),
     });
 
     return {

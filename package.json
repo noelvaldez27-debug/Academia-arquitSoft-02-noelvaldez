@@ -39,6 +39,7 @@
     "typescript": "^5.9.3"
   },
   "dependencies": {
+    "@napi-rs/canvas": "0.1.80",
     "amqplib": "^2.4.0",
     "bcrypt": "^6.0.0",
     "exceljs": "^4.4.0",
@@ -48,8 +49,10 @@
     "mammoth": "1.13.0",
     "multer": "^2.5.0",
     "pdf-parse": "2.4.5",
+    "pdfjs-dist": "5.4.296",
     "pdfkit": "0.17.2",
     "pg": "^8.23.1",
-    "swagger-ui-express": "^5.0.1"
+    "swagger-ui-express": "^5.0.1",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   }
 }

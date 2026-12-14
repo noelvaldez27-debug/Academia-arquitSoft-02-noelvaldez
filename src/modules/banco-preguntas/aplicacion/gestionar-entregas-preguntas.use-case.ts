@@ -94,7 +94,7 @@ export class GestionarEntregasPreguntasUseCase {
   }
 
   async cantidad(actor: ActorBanco, sedeId: string, simulacroId: string, cursoId: string, cantidad: number) {
-    this.sedesAdministrador(actor, sedeId, true);
+    this.sedeEscritura(actor, sedeId);
     await this.repositorio.configurarCantidad(sedeId, simulacroId, cursoId, cantidad);
     return { simulacroId, cursoId, cantidad };
   }
@@ -108,7 +108,7 @@ export class GestionarEntregasPreguntasUseCase {
 
   async seleccionar(actor: ActorBanco, simulacroId: string, cursoId: string, preguntaIds: string[]) {
     const curso = await this.repositorio.prepararSeleccion(simulacroId, cursoId);
-    this.sedesAdministrador(actor, curso.sedeId, true);
+    this.sedeEscritura(actor, curso.sedeId);
     await this.repositorio.guardarSeleccionCurso(curso, preguntaIds);
     return { simulacroId, cursoId, preguntas: preguntaIds };
   }
@@ -116,7 +116,7 @@ export class GestionarEntregasPreguntasUseCase {
   async publicar(actor: ActorBanco, simulacroId: string) {
     const sedeId = await this.repositorio.sedeSimulacro(simulacroId);
     if (!sedeId) throw new ErrorBancoPreguntas('conflicto', 'El simulacro histórico no tiene sede clasificable.');
-    this.sedesAdministrador(actor, sedeId, true);
+    this.sedeEscritura(actor, sedeId);
     await this.repositorio.publicar(simulacroId);
     return { simulacroId, estado: 'PUBLICADO' as const };
   }
@@ -154,5 +154,11 @@ export class GestionarEntregasPreguntasUseCase {
       return [actor.sedeId];
     }
     throw new ErrorBancoPreguntas('acceso', 'No tienes permiso para operar en esa sede.');
+  }
+
+  private sedeEscritura(actor: ActorBanco, sedeId: string): void {
+    if (actor.permiso !== 'sede' || !actor.sedeId || actor.sedeId !== sedeId) {
+      throw new ErrorBancoPreguntas('acceso', 'Solo el administrador de sede puede modificar simulacros de su sede.');
+    }
   }
 }

@@ -12,12 +12,12 @@ test('CA-AE03 y CA-AE04 integra rutas, resultados, persistencia y ServicioIA sim
     porCurso: [{ cursoId: 'c1', correctas: 0, incorrectas: 3, omitidas: 2 }],
   };
   const fecha = new Date('2026-11-25T12:00:00Z');
-  let guardada: { cursos: string[]; contenido: string; origen: string; generadaEn: Date } | undefined;
+  let guardada: { cursos: string[]; contenido: string; origen: string; proveedor?: string; generadaEn: Date } | undefined;
   const cliente = {
     query: jest.fn(async (sql: string, valores: string[]) => {
       if (sql.includes('FROM recomendaciones_analitica')) return { rows: guardada ? [guardada] : [] };
       if (sql.includes('INSERT INTO recomendaciones_analitica')) {
-        guardada = { cursos: JSON.parse(valores[3]), contenido: valores[4], origen: valores[5], generadaEn: fecha };
+        guardada = { cursos: JSON.parse(valores[3]), contenido: valores[4], origen: valores[5], proveedor: valores[6], generadaEn: fecha };
         return { rows: [guardada] };
       }
       return { rows: [] };
@@ -53,13 +53,13 @@ test('CA-AE03 y CA-AE04 integra rutas, resultados, persistencia y ServicioIA sim
     porPostulante: async (_, cursor) => cursor ? [] : [resultado],
     paraAnalitica: async () => [],
     porSimulacro: async () => [], contarCalificados: async () => 0, totalesPorSimulacro: async () => [],
-  }, async () => null, ia);
+  }, async () => null, ia, undefined, undefined, 'SIMULADO');
   const app = crearApp({ rutasAnalitica: analitica.rutas, rutasOpenApiAdicionales: rutasOpenApiAnalitica });
   const ruta = '/api/v1/analitica';
   const pedir = () => request(app).post(ruta + '/mi-recomendacion').set('Authorization', 'postulante');
   const primera = await pedir().expect(200);
   const segunda = await pedir().expect(200);
-  expect(primera.body).toMatchObject({ estado: 'vigente', origen: 'ia', cursos: ['c1'] });
+  expect(primera.body).toMatchObject({ estado: 'vigente', origen: 'ia', proveedor: 'SIMULADO', cursos: ['c1'] });
   expect(segunda.body).toEqual(primera.body);
   expect(recomendar).toHaveBeenCalledTimes(1);
   expect(cliente.release).toHaveBeenCalledTimes(2);

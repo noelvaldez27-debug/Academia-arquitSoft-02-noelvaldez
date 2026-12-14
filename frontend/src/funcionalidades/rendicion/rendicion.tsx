@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { usarSesion } from '../../app/sesion';
-import { Boton, Estado } from '../../compartido/controles';
+import { Boton, Estado, EtiquetaEstado } from '../../compartido/controles';
 import { usarLectura, textoFallo } from '../banco-preguntas/lecturas';
 import { examenes, type Intento, type Modo, type Opcion, type Reloj } from './contratos';
 import { IntentoSincronizado } from './intento-sincronizado';
@@ -49,7 +49,7 @@ export function Rendicion() {
     {listado?.error && <Estado tipo="error">{listado.error}</Estado>}
     {listado?.datos?.length === 0 && <Estado>No tienes simulacros habilitados ni intentos previos.</Estado>}
     {listado?.datos && <ul className="grid gap-3">{listado.datos.map(s => <li key={s.simulacroId} className="panel-acceso flex-wrap">
-      <div><strong>{estados[s.estado]}</strong>
+      <div className="grid justify-items-start gap-2"><EtiquetaEstado estado={estados[s.estado]} />
         {s.habilitadoEn && <p className="text-sm">Habilitado el {new Date(s.habilitadoEn).toLocaleDateString('es-PE')}</p>}
         <p className="text-sm">{s.simulacroNombre ?? s.simulacroId}</p></div>
       <Boton className="boton-secundario" disabled={ocupado} onClick={() => { elegir(s); fallar(''); }}>

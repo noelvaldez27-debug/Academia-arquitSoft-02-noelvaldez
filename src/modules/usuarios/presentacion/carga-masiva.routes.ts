@@ -24,15 +24,19 @@ export function crearRutasCargaMasiva(
   router.post('/cargas-masivas', autenticacion.autenticar, administrador, (req, res, next) => {
     recibirArchivo(req, res, error => {
       if (error) {
-        res.status(400).json({ error: 'Adjunta un solo archivo .xlsx dentro del límite permitido.' });
+        const mensaje = error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE'
+          ? `El archivo supera el límite de ${maxMb} MB.`
+          : 'No se pudo recibir el archivo Excel. Adjunta un único .xlsx o .xls válido.';
+        res.status(400).json({ error: mensaje });
         return;
       }
       next();
     });
   }, async (req, res) => {
     try {
-      if (!req.file || !/\.xlsx$/i.test(req.file.originalname)) {
-        throw new ErrorValidacion('Es obligatorio adjuntar un archivo .xlsx.');
+      if (!req.file) throw new ErrorValidacion('Adjunta un archivo Excel .xlsx o .xls.');
+      if (!/\.(xlsx|xls)$/i.test(req.file.originalname)) {
+        throw new ErrorValidacion('La extensión debe ser .xlsx o .xls. Guarda una copia en uno de esos formatos.');
       }
       if (typeof req.query.cicloId !== 'string' ||
           !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(req.query.cicloId)) {

@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { Campo, Boton, Estado } from '../../compartido/controles';
+import { Campo, Boton, Estado, EtiquetaEstado } from '../../compartido/controles';
 import { Paginador } from '../banco-preguntas/banco';
 import { banco, usarLectura, type Pagina } from '../banco-preguntas/lecturas';
 import { examenes, type Opcion } from '../rendicion/contratos';
@@ -7,15 +7,15 @@ import { Selector } from '../usuarios/gestion';
 
 
 type Puesto = { puesto: number | null; participantes: number };
-interface Propio { definitiva: boolean; puntaje: number | null; general: Puesto; carrera: Puesto | null; sede: Puesto | null }
+interface Propio { definitiva: boolean; esDemostracion?: boolean; puntaje: number | null; general: Puesto; carrera: Puesto | null; sede: Puesto | null }
 export interface FilaRanking { postulanteId: string; puesto: number; puntaje: number }
-interface Ranking { definitiva: boolean; participantes: number; filas: FilaRanking[] }
+interface Ranking { definitiva: boolean; esDemostracion?: boolean; participantes: number; filas: FilaRanking[] }
 interface OpcionSimulacro { id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number }
 export const formatoNota = new Intl.NumberFormat('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const rutaRanking = (id: string) => '/api/v1/rankings/' + encodeURIComponent(id);
 
 export function Publicacion({ definitiva }: { definitiva: boolean }) {
-  return <p className="font-semibold">{definitiva ? 'Publicación definitiva' : 'Publicación provisional'}</p>;
+  return <EtiquetaEstado estado={definitiva ? 'Publicación definitiva' : 'Publicación provisional'} />;
 }
 
 export function Consulta({ carga, children }: { carga?: { error?: string }; children: ReactNode }) {
@@ -37,6 +37,7 @@ export function MiPosicion() {
     </Consulta>
     {id && <Consulta carga={intento}>{intento?.datos && <section aria-label="Mi clasificación" className="panel-acceso grid gap-4">
       <Publicacion definitiva={intento.datos.definitiva} />
+      {intento.datos.esDemostracion && <p role="status" className="text-sm font-semibold text-amber-900">RANKING DE DEMOSTRACIÓN · No es una clasificación real</p>}
       <p>{intento.datos.puntaje === null ? 'Puntaje pendiente' : formatoNota.format(intento.datos.puntaje) + ' / 1000 puntos'}</p>
       <dl className="grid gap-3 sm:grid-cols-3">
         {([['General', intento.datos.general], ['Por carrera', intento.datos.carrera], ['Por sede', intento.datos.sede]] as const)
@@ -83,7 +84,7 @@ export function TablaPuestos({ filas, titulo, detalle = false }: {
   const columnas = ['Puesto', 'Referencia del postulante', 'Puntaje', ...(detalle ? ['Correctas', 'Incorrectas', 'Omitidas'] : [])];
   return <div className="grid gap-3">
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={'Tabla desplazable de ' + titulo.toLowerCase()}>
-      <table className="w-full text-left text-sm">
+      <table className="tabla-admin">
         <caption className="mb-2 text-left font-semibold">{titulo}</caption>
         <thead><tr>{columnas.map(columna => <th scope="col" key={columna} className="p-2">{columna}</th>)}</tr></thead>
         <tbody>{filas.slice((actual - 1) * limite, actual * limite).map(fila => <tr className="border-t" key={fila.postulanteId}>
@@ -101,6 +102,7 @@ export function RankingAdministrativo({ ruta }: { ruta: string }) {
   const ranking = usarLectura<Ranking>(ruta);
   return <Consulta carga={ranking}>{ranking?.datos && <section className="panel-acceso grid gap-3" aria-label="Ranking administrativo">
     <Publicacion definitiva={ranking.datos.definitiva} />
+    {ranking.datos.esDemostracion && <p role="status" className="text-sm font-semibold text-amber-900">RANKING DE DEMOSTRACIÓN · No es una clasificación real</p>}
     <p>{ranking.datos.participantes} participantes</p>
     <TablaPuestos key={ruta} filas={ranking.datos.filas} titulo="Posiciones" />
   </section>}</Consulta>;

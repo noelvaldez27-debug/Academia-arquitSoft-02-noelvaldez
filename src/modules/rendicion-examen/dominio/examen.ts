@@ -32,6 +32,7 @@ export interface IntentoParaReportes extends DatosInicialesPostulante {
   simulacroId: string;
   inicio: Date;
   cierre: Date | null;
+  esDemostracion?: boolean;
 }
 
 export class Examen {

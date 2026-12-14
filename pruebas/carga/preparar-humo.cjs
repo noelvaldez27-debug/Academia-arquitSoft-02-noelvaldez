@@ -20,8 +20,33 @@ async function api(ruta, esperado, datos, token, metodo = 'POST') {
   } catch (error) {
     throw new Error('Falló HTTP local al preparar ' + metodo + ' ' + ruta + ' (' + (error.cause?.code ?? error.name) + ').');
   }
-  assert.equal(res.status, esperado, ruta);
-  return res.headers.get('content-type').includes('spreadsheetml') ? res.arrayBuffer() : res.json();
+  const tipo = res.headers.get('content-type') || '';
+  const cuerpo = tipo.includes('spreadsheetml') ? await res.arrayBuffer() : await res.json();
+  if (res.status !== esperado) {
+    const error = new Error(`HTTP ${res.status} en ${metodo} ${ruta}: ${cuerpo?.error || 'respuesta inesperada'}`);
+    error.status = res.status;
+    error.respuesta = cuerpo;
+    throw error;
+  }
+  return cuerpo;
+}
+
+function esColisionDni(error) {
+  return error?.status === 409 && error?.respuesta?.error === 'El DNI ya se encuentra registrado.';
+}
+
+async function registrarEstudianteConDniUnico(registrar, datos, usados, generarDni, maxIntentos = 20) {
+  for (let intento = 0; intento < maxIntentos; intento++) {
+    const dni = String(generarDni());
+    if (!/^\d{8}$/.test(dni) || usados.has(dni)) continue;
+    usados.add(dni);
+    try {
+      return await registrar({ ...datos, dni });
+    } catch (error) {
+      if (!esColisionDni(error)) throw error;
+    }
+  }
+  throw new Error(`No se pudo asignar un DNI sintético libre tras ${maxIntentos} intentos.`);
 }
 async function preparar() {
   const ExcelJS = require('/app/node_modules/exceljs');
@@ -39,13 +64,9 @@ async function preparar() {
   const cuentas = [];
   const dniUsados = new Set();
   for (let i = 0; i < cantidad; i++) {
-    let dni;
-    do { dni = String(randomInt(10000000, 100000000)); } while (dniUsados.has(dni));
-    dniUsados.add(dni);
-    const alta = await api(usuarios + '/estudiantes', 201, {
-      dni, nombre: 'Postulante sintético ' + (i + 1), sedeId,
-      carrera: 'Medicina', cicloId: ciclo.id,
-    }, token);
+    const alta = await registrarEstudianteConDniUnico(datos => api(usuarios + '/estudiantes', 201, datos, token), {
+      nombre: 'Postulante sintético ' + (i + 1), sedeId, carrera: 'Medicina', cicloId: ciclo.id,
+    }, dniUsados, () => randomInt(10000000, 100000000));
     const excel = await api(usuarios + '/estudiantes/' + alta.id + '/credenciales', 200, undefined, token);
     const libro = new ExcelJS.Workbook();
     await libro.xlsx.load(Buffer.from(excel));
@@ -88,7 +109,8 @@ function validarSimulacro(simulacro, sedeId, ahora = Date.now()) {
   }
 }
 
-module.exports = { crearCicloSintetico, credencialesAdminSintetico, validarSimulacro, escalonesCampana };
+module.exports = { crearCicloSintetico, credencialesAdminSintetico, validarSimulacro, escalonesCampana,
+  esColisionDni, registrarEstudianteConDniUnico };
 if (process.env.MODO_PRUEBA_PREPARADOR !== 'si') {
   preparar().catch(error => { console.error(error.name, error.message); process.exitCode = 1; });
 }

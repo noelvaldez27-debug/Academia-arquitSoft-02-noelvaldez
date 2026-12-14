@@ -25,8 +25,28 @@ export interface AdjuntoLecturaIA {
   contenido: Uint8Array;
 }
 
+/** Datos mínimos de una candidata elegible. Nunca incluye alternativas ni clave. */
+export interface CandidataSeleccionIA {
+  referencia: string;
+  enunciado: string;
+  tema: string;
+  dificultad?: string;
+  /** Fecha pública de publicación, solo para priorizar actualidad cuando está disponible. */
+  fechaPublicacion?: string;
+  /** Clasificación explícita de una pregunta de Actualidad; ausente significa desconocido. */
+  ambito?: 'REGIONAL' | 'NACIONAL' | 'INTERNACIONAL';
+}
+
+export interface SolicitudSeleccionIA {
+  curso: string;
+  temasPlanificados: string[];
+  cantidad: number;
+  candidatas: CandidataSeleccionIA[];
+}
+
 export interface ServicioIA {
   leerAdjunto(adjunto: AdjuntoLecturaIA): Promise<string>;
   proponer(texto: string, curso: string): Promise<PreguntaPropuesta[]>;
+  seleccionarIdentificadores(solicitud: SolicitudSeleccionIA): Promise<string[]>;
   recomendar(cursosDebiles: string[], contexto?: { desempeno: number; temas: string[] }[]): Promise<string>;
 }

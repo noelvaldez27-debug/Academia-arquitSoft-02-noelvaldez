@@ -96,8 +96,8 @@ export function CargasExcel() {
     const formulario = evento.currentTarget;
     const datos = new FormData(formulario);
     const archivo = datos.get('archivo');
-    if (!archivo || typeof archivo === 'string' || !archivo.size || !/\.xlsx$/i.test(archivo.name)) {
-      avisar('Selecciona un archivo .xlsx con contenido.');
+    if (!archivo || typeof archivo === 'string' || !archivo.size || !/\.(xlsx|xls)$/i.test(archivo.name)) {
+      avisar('Selecciona un archivo .xlsx o .xls con contenido.');
       return;
     }
     const ciclo = datos.get('cicloId');
@@ -124,11 +124,11 @@ export function CargasExcel() {
     {exito && <Estado>{exito}</Estado>}
     <form id="importar-estudiantes" className="scroll-mt-4 grid max-w-xl gap-4 rounded-xl border border-slate-200 bg-white p-5" onSubmit={enviar}>
       <h2 className="text-lg font-bold">Importar estudiantes</h2>
-      <Campo id="archivo-estudiantes" etiqueta="Archivo Excel (.xlsx)" name="archivo" type="file" accept=".xlsx" required />
+      <Campo id="archivo-estudiantes" etiqueta="Archivo Excel (.xlsx o .xls)" name="archivo" type="file" accept=".xlsx,.xls" required />
       <Selector nombre="cicloId" etiqueta="Ciclo académico destino" vacio={(ciclos ?? []).filter(c => !c.cerradoEn).length === 1 ? undefined : 'Selecciona un ciclo'}
         inicial={(ciclos ?? []).filter(c => !c.cerradoEn).length === 1 ? (ciclos ?? []).find(c => !c.cerradoEn)?.id : undefined}
         opciones={(ciclos ?? []).filter(c => !c.cerradoEn).map(c => ({ valor: c.id, texto: c.nombre }))} requerido />
-      <Boton disabled={ocupado || !(ciclos ?? []).some(c => !c.cerradoEn)} type="submit">{ocupado ? 'Procesando solicitud…' : 'Enviar archivo'}</Boton>
+      <Boton icono="importar" disabled={ocupado || !(ciclos ?? []).some(c => !c.cerradoEn)} type="submit">{ocupado ? 'Procesando solicitud…' : 'Enviar archivo'}</Boton>
     </form>
     {actual && <section className="grid gap-3" aria-label="Detalle de carga">
       <h2 className="text-lg font-bold">Estado de la carga</h2>
@@ -150,7 +150,7 @@ export function CargasExcel() {
             <ul className="list-disc space-y-1 pl-5">{grupo.filas.map((f, indice) => <li key={indice}>Fila {f.fila} · {f.motivo}</li>)}</ul>
           </div>)}
         {detalle.estado === 'COMPLETADA' && actual.propia && detalle.creadas + (detalle.recuperadas ?? 0) > 0 &&
-          !entregadas.includes(actual.id) && <Boton disabled={ocupado} onClick={() => void operar(async signal => {
+          !entregadas.includes(actual.id) && <Boton icono="descargar" disabled={ocupado} onClick={() => void operar(async signal => {
             const blob = await solicitar<Blob>(ruta + '/' + actual.id + '/credenciales', { method: 'POST', formato: 'archivo', signal });
             if (signal.aborted) return;
             descargar(blob, 'credenciales-provisionales.xlsx');

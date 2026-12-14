@@ -1,5 +1,5 @@
 import { UsuarioRepository } from '../dominio';
-import { ServicioConsultaUsuarios, UsuarioPublicoDTO } from './consultar-usuario.port';
+import { ServicioConsultaUsuarios, UsuarioPublicoDTO, CicloAcademicoPublico } from './consultar-usuario.port';
 import type { DocenteRepository, AlcanceDocente } from '../dominio/docente-repository';
 
 /**
@@ -8,6 +8,10 @@ import type { DocenteRepository, AlcanceDocente } from '../dominio/docente-repos
  * Retorna datos incluyendo sede y carrera, sin contraseñas ni hashes (AC04).
  */
 export class ConsultarUsuarioUseCase implements ServicioConsultaUsuarios {
+  private listarCiclos?: () => Promise<CicloAcademicoPublico[]>;
+  private consultarCiclo?: (id: string) => Promise<CicloAcademicoPublico | null>;
+  private listarSedes?: () => Promise<{ id: string; nombre: string }[]>;
+  private consultarMatricula?: (id: string) => Promise<string | null>;
   constructor(private readonly usuarioRepository: UsuarioRepository, private readonly docenteRepository?: DocenteRepository) {}
 
   public async consultarPorId(id: string): Promise<UsuarioPublicoDTO | null> {
@@ -48,4 +52,16 @@ export class ConsultarUsuarioUseCase implements ServicioConsultaUsuarios {
     if (!id?.trim() || !this.docenteRepository) return Promise.resolve([]);
     return this.docenteRepository.listarSedesActivas(id.trim());
   }
+
+  configurarConsultaCiclos(listar: () => Promise<CicloAcademicoPublico[]>, consultar: (id: string) => Promise<CicloAcademicoPublico | null>) {
+    this.listarCiclos = listar;
+    this.consultarCiclo = consultar;
+  }
+
+  listarCiclosAcademicos(): Promise<CicloAcademicoPublico[]> { return this.listarCiclos?.() ?? Promise.resolve([]); }
+  consultarCicloAcademico(id: string): Promise<CicloAcademicoPublico | null> { return this.consultarCiclo?.(id) ?? Promise.resolve(null); }
+  configurarConsultaSedes(listar: () => Promise<{ id: string; nombre: string }[]>) { this.listarSedes = listar; }
+  listarSedesAcademicas(): Promise<{ id: string; nombre: string }[]> { return this.listarSedes?.() ?? Promise.resolve([]); }
+  configurarConsultaMatricula(consultar: (id: string) => Promise<string | null>) { this.consultarMatricula = consultar; }
+  consultarCicloMatricula(id: string): Promise<string | null> { return this.consultarMatricula?.(id) ?? Promise.resolve(null); }
 }

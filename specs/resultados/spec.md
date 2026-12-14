@@ -23,6 +23,7 @@ Calificar en segundo plano los exámenes finalizados, conservar sus resultados e
 | CA-PR06 | Los contratos internos permiten consultar resultados para clasificaciones e identificar desempeño y errores por pregunta y curso sin compartir tablas ni exponer claves por HTTP. | RF10–RF12, C4 N3 |
 | CA-PR07 | Jest y el recorrido Compose verifican calificación, autorización, concurrencia, persistencia y recuperación. Se mide la latencia de la nota conforme a AC01 y se documentan las coberturas de líneas y ramas, con objetivos de 80 % y 70 %. | AC01, AC04, Sprint 2 |
 | CA-PR08 | La selección y el detalle de una calificación identifican el simulacro por su nombre descriptivo, conservando el ID, la nota, conteos y snapshots sin recalcularlos. | HU33, RF39 |
+| CA-PR11 | El PDF descargable obtiene autorización/cierre/participación igual al solucionario interactivo, usa snapshot congelado, contiene 100 preguntas RF50 y metadatos/visuales/claves, identifica DEMO y no se cachea. | HU47, RF60 |
 
 ## Decisiones académicas aprobadas
 
@@ -53,6 +54,26 @@ Los resultados mantienen la sede y el ID/versión del simulacro de origen verifi
 
 Se confirman escala 0–1000, historial, claves protegidas, alcance autorizado por sede/simulacro y la prohibición de comparar IDs distintos como una misma evaluación. El contrato interno de Rendición aporta el `sedeId` copiado del snapshot del intento; Resultados persiste `sedeId` nullable junto al ID de simulacro. Para legado, solo se completa desde `examenes_rendicion.sede_inicial` con coincidencia exacta por examen y valor explícito; las demás filas permanecen no clasificadas. Las consultas internas permiten filtrar por simulacro y sede sin alterar cálculo ni endpoint de calificación propia. No atribuir sede sin evidencia ni recalcular snapshots.
 
+### Solucionario del flujo semanal · definición inicial (estado histórico)
+
+**CA-PR10 / RF53–54 (estado inicial, actualizado 2026-12-11):** mantener cálculo 0–1000 y snapshots. La representación separada con clave/sustento se sirve solo tras cierre global confirmado por Rendición; no se incluye en el examen. El contrato REST/OpenAPI, permisos y validación focalizada están implementados según la evidencia de esta tarea, registrada abajo.
+
 ### Criterio cuantitativo AC01 vigente para campañas · 2026-12-03
 
 La enmienda de proyecto `rendimiento-v2-2026-12-03` establece p95 ≤10 000 ms desde el cierre hasta que la nota esté disponible. No sustituye el requisito cualitativo de AC01, cambia la calificación ni implica aprobación. Las campañas previas conservan su criterio original; AC01/AC03 siguen pendientes de nueva evidencia.
+### Banco 40 · estado inicial del solucionario · 2026-12-11 (histórico)
+En el registro inicial no había contrato ni endpoint y la regla de ausencias seguía en decisión. La resolución del usuario y la evidencia de implementación que siguen sustituyen ese estado. La clave continúa ausente del contrato de examen/cuadernillo; cálculo, puntaje máximo 1000 e historia se mantienen intactos.
+### Banco 40 · consulta del solucionario · regla confirmada 2026-12-11
+El endpoint separado sirve solo el snapshot congelado cuando Rendición confirma cierre global. Accede el estudiante con intento del simulacro y administradores AG (global) o AS (solo su sede). Docentes y estudiantes sin intento no reciben el recurso. Respuesta con 100 preguntas ordenadas RF50, enunciado, alternativas, clave correcta, sustento cuando exista y visuales congelados; Cache-Control no-store. El endpoint de nota conserva su payload y cálculo actual.
+
+Implementación validada 2026-12-11: `GET /api/v1/resultados/simulacros/{id}/solucionario`, documentado en OpenAPI, obtiene exclusivamente el snapshot mediante el puerto de Banco. Rendición verifica sede, cierre global y participación mediante su API pública. El adaptador comprueba 100 entradas y categoría RF50; Jest cubre acceso anticipado, participante/ausente, AG/AS/docente y no-cache; la integración verifica clave, sustento y visuales. La calificación 0–1000 y los contratos de resultados existentes no cambiaron.
+
+### Banco 41 · compatibilidad con Ranking y Analítica
+
+La validación de integración confirma que los consumidores conservan sus APIs por `simulacroId` y resultados persistidos. Ranking/Reportes toman las notas de Resultados y los intentos/cierre de Rendición, sin recalificar ni consultar preguntas o claves. Analítica obtiene solo metadatos visibles desde el snapshot exacto mediante la API pública de Banco. No se añadieron migraciones ni se cambió el payload de calificación o solucionario.
+
+### RF60/HU47 · solucionario descargable PDF
+`GET /api/v1/resultados/simulacros/{id}/solucionario/pdf` reutiliza exactamente el caso de uso de autorización del solucionario interactivo y el snapshot congelado. `PdfKitSolucionarioAdapter` genera bajo demanda el documento A4 con institución, nombre/fecha, 100 preguntas RF50, alternativas, clave verde, recursos visuales/sustento disponibles, número de página y resumen final de claves. La marca DEMO proviene del snapshot, no del nombre; `Cache-Control: no-store, private`. La validación focalizada se registra en PROGRESO.md; las migraciones 060/061 y la comprobación HTTP real quedan pendientes de un PostgreSQL accesible.
+
+### RF60 / HU47 · evidencia de implementación local · 2026-12-13
+El endpoint `GET /api/v1/resultados/simulacros/{id}/solucionario/pdf` usa autorización del solucionario y exclusivamente el snapshot congelado. La marca DEMO se lee del snapshot. Migraciones 060/061 se validaron/aplicaron localmente después de respaldo restaurado y verificado. La ruta está documentada en OpenAPI y la solicitud sin token devolvió 401. La generación PDF tiene pruebas focalizadas y build aprobados. Pendiente una solicitud autenticada positiva y abrir/revisar el artefacto descargado como usuario autorizado; el estado de cierre global determina disponibilidad.

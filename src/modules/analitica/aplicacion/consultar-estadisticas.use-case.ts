@@ -81,6 +81,7 @@ export class ConsultarEstadisticasUseCase {
     const porPregunta = new Map<string, GrupoPregunta>();
     const versiones = new Map<string, Map<string, PreguntaHistorica>>();
     let intentosSinSedeHistorica = 0;
+    let esDemostracion = false;
 
     if (!asignados || asignados.size) {
       for await (const lote of paginar(cursor => this.resultados(filtros.simulacroId, cursor, sedeId), fila => fila.examenId)) {
@@ -100,6 +101,7 @@ export class ConsultarEstadisticasUseCase {
           }
         }
         for (const fila of validos) {
+          esDemostracion ||= fila.esDemostracion ?? false;
           const historicas = versiones.get(fila.simulacroId);
           let incluido = false;
           for (const detalle of fila.detalle) {
@@ -139,6 +141,7 @@ export class ConsultarEstadisticasUseCase {
       }
     }
     return {
+      esDemostracion,
       intentosSinSedeHistorica,
       porCurso: [...porCurso].map(([cursoId, conteos]) => ({ cursoId, ...indicadores(conteos) })).sort(porError),
       porTema: [...porTema.values()].map(({ conteos, nombresHistoricos, ...tema }) =>

@@ -5,7 +5,7 @@ import { Consulta, formatoNota } from '../ranking-reportes/ranking';
 export const rutaAnalitica = '/api/v1/analitica';
 export const respuestas = [['correctas', 'Correctas'], ['incorrectas', 'Incorrectas'], ['omitidas', 'Omitidas']] as const;
 export type Conteos = Record<typeof respuestas[number][0], number>;
-type Examen = Conteos & { simulacroId: string; simulacroNombre?: string; fecha: string; puntaje: number };
+type Examen = Conteos & { simulacroId: string; simulacroNombre?: string; fecha: string; puntaje: number; esDemostracion?: boolean };
 type CursoEvaluado = Conteos & { cursoId: string; total: number; desempeno: number };
 interface Historial { historial: Examen[]; porCurso: CursoEvaluado[] }
 const formatoFecha = new Intl.DateTimeFormat('es-PE', { dateStyle: 'medium' });
@@ -32,11 +32,11 @@ function Evolucion({ examenes }: { examenes: Examen[] }) {
           <line x1="40" x2="304" y1={y} y2={y} stroke="#cbd5e1" />
         </g>;
       })}
-      <polyline fill="none" stroke="#0f766e" strokeWidth="2" points={puntos.map(({ x, y }) => x + ',' + y).join(' ')} />
-      {puntos.map(({ x, y }, i) => <circle key={i} cx={x} cy={y} r="3.5" fill="#0f766e" />)}
+      <polyline fill="none" stroke="#059669" strokeWidth="2" points={puntos.map(({ x, y }) => x + ',' + y).join(' ')} />
+      {puntos.map(({ x, y }, i) => <circle key={i} cx={x} cy={y} r="3.5" fill="#059669" />)}
     </svg>
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabla desplazable de simulacros">
-      <table className="w-full text-left text-sm">
+      <table className="tabla-admin">
         <caption className="mb-2 text-left font-semibold">Comparación de simulacros y distribución de respuestas</caption>
         <thead><tr>
           {['Simulacro', 'Fecha de cierre', 'Puntaje sobre 1000', ...respuestas.map(([, nombre]) => nombre), 'Distribución'].map(nombre => (
@@ -44,7 +44,9 @@ function Evolucion({ examenes }: { examenes: Examen[] }) {
           ))}
         </tr></thead>
         <tbody>{examenes.map(examen => <tr className="border-t" key={examen.simulacroId}>
-          <th scope="row" className="break-words p-2 font-medium">{examen.simulacroNombre ?? examen.simulacroId}</th>
+          <th scope="row" className="break-words p-2 font-medium">{examen.simulacroNombre ?? examen.simulacroId}
+            {examen.esDemostracion && <span className="mt-1 block text-xs font-semibold text-amber-900">DEMOSTRACIÓN · No es una evaluación real</span>}
+          </th>
           <td className="p-2"><time dateTime={examen.fecha}>{formatoFecha.format(new Date(examen.fecha))}</time></td>
           <td className="p-2">{formatoNota.format(examen.puntaje)}</td>
           {respuestas.map(([campo]) => <td key={campo} className="p-2">{examen[campo]}</td>)}
@@ -63,7 +65,7 @@ function Rendimiento({ cursos }: { cursos: CursoEvaluado[] }) {
     {evaluados.length === 0 ? <Estado>No hay cursos evaluados en tu historial.</Estado> : <>
       <p className="text-sm">Se muestran los cursos con preguntas evaluadas.</p>
       <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Tabla desplazable de rendimiento">
-        <table className="w-full text-left text-sm">
+        <table className="tabla-admin">
           <caption className="sr-only">Porcentajes y conteos por curso</caption>
           <thead><tr>
             {['Curso', 'Rendimiento', ...respuestas.map(([, nombre]) => nombre), 'Evaluadas'].map(nombre => (

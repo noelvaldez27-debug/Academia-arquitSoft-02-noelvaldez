@@ -50,6 +50,8 @@ test('reclama una entrega una sola vez y la deja en pendiente de extracción, nu
     { rows: [{ archivo: entrega.datos.archivo, sha256: entrega.datos.sha256, sedeId: '2', estado: 'RECIBIDA' }] },
     { rows: [], rowCount: 1 },
     { rows: [] },
+    { rows: [] },
+    { rows: [] },
     { rows: [], rowCount: 1 },
   ]);
   await expect(c.repo.iniciarProceso(entrega.datos.id)).resolves.toMatchObject({ sedeId: '2' });
@@ -71,7 +73,7 @@ test('persiste las propuestas sin curso ni clave y mueve la entrega a revisión 
   const c = preparar([{ rows:[] }, { rows:[{ estado:'EN_PROCESO' }] }, { rows:[] }, { rows:[], rowCount:1 }, { rows:[] }]);
   await c.repo.guardarPropuestasExtraccion(entrega.datos.id,[propuesta]);
   const indiceInsertar = c.llamadas.findIndex(sql => sql.includes('INSERT INTO propuestas_entregas_administrativas_pdf'));
-  expect(c.parametrosQuery[indiceInsertar]).toEqual([propuesta.id, entrega.datos.id, 1, 2, JSON.stringify(propuesta.contenido)]);
+  expect(c.parametrosQuery[indiceInsertar]).toEqual([propuesta.id, entrega.datos.id, 1, 2, JSON.stringify(propuesta.contenido), null]);
   expect(c.llamadas.find(sql => sql.includes("estado='PENDIENTE_REVISION'"))).toBeDefined();
   expect(c.llamadas.indexOf('BEGIN')).toBeLessThan(c.llamadas.indexOf('COMMIT'));
 });

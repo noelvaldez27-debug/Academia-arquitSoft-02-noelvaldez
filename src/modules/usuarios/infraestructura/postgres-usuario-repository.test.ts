@@ -154,7 +154,8 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
     await repo.actualizar(admin);
 
     expect(String(mockQuery.mock.calls[0][0])).toContain('UPDATE usuarios');
-    expect(String(mockQuery.mock.calls[0][0])).toContain('version_sesion = version_sesion + CASE WHEN activo IS DISTINCT FROM $4 THEN 1 ELSE 0 END');
+    expect(String(mockQuery.mock.calls[0][0])).toContain('password_hash = $3::varchar(255)');
+    expect(String(mockQuery.mock.calls[0][0])).not.toMatch(/SET[\s\S]*version_sesion\s*=/);
     expect(mockQuery).toHaveBeenCalledWith(
       expect.stringContaining('UPDATE usuarios'),
       [
@@ -485,6 +486,17 @@ describe('PostgresUsuarioRepository (Pool simulado)', () => {
     query.mockResolvedValueOnce({ rows: [{ total: '0' }] }).mockResolvedValueOnce({ rows: [] });
     await repo.listar({ rol: RolUsuario.Postulante, estado: 'INACTIVO' });
     expect(String(query.mock.calls[0][0])).toContain('AND NOT u.activo AND NOT EXISTS');
+  });
+
+  it('conserva filtros y orden al exportar sin LIMIT ni OFFSET', async () => {
+    const query = jest.fn().mockResolvedValueOnce({ rows: [{ total: '125' }] }).mockResolvedValueOnce({ rows: [] });
+    await new PostgresUsuarioRepository({ query }).listar({ rol: RolUsuario.Postulante, sedeId: '2', q: 'sintético', sinPaginacion: true });
+    expect(query.mock.calls[0][1]).toEqual(['POSTULANTE', 2, 'sintético']);
+    expect(query.mock.calls[1][1]).toEqual(['POSTULANTE', 2, 'sintético']);
+    expect(query.mock.calls[1][0]).toContain('strpos(LOWER(u.nombre)');
+    expect(query.mock.calls[1][0]).toContain('ORDER BY UPPER(BTRIM(u.nombre)) ASC, u.id ASC');
+    const consultaFinal = String(query.mock.calls[1][0]).split(') ultima ON true')[1];
+    expect(consultaFinal).not.toMatch(/\bLIMIT\b|\bOFFSET\b/);
   });
 });
 

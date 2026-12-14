@@ -10,6 +10,6 @@ it('CA-PR09 persiste sede nula/verificada sin cambiar el ID del examen ni su pun
   });
   expect(query.mock.calls[0][0]).toContain('sede_id');
   expect(query.mock.calls[0][1]).toEqual([
-    'examen-sintetico', 'postulante-sintetico', 'simulacro-sintetico', 'sede-sintetica', 50_000, 1, 0, 1, '[]', '[]',
+    'examen-sintetico', 'postulante-sintetico', 'simulacro-sintetico', 'sede-sintetica', 50_000, 1, 0, 1, '[]', '[]', false,
   ]);
 });

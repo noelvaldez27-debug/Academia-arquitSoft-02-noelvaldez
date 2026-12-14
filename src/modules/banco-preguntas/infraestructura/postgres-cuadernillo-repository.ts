@@ -1,5 +1,6 @@
 import { Pool, PoolClient } from 'pg';
 import { Cuadernillo, CursoCuadernillo, PreguntaCuadernillo, RepositorioCuadernillo } from '../dominio/cuadernillo';
+import { DISTRIBUCION_SIMULACRO_INTEGRAL } from '../dominio/distribucion-simulacro-integral';
 import { transaccionBanco } from './transaccion-banco';
 
 interface Configuracion {
@@ -7,7 +8,7 @@ interface Configuracion {
   nombre: string;
   sedeId: string;
   publicado: boolean;
-  snapshot: { id: string; cursoId: string; enunciado: string; alternativas: PreguntaCuadernillo['alternativas'];
+  snapshot: { id: string; cursoId: string; categoriaId?: string; enunciado: string; alternativas: PreguntaCuadernillo['alternativas'];
     visuales?: PreguntaCuadernillo['visuales']; tema?: { nombre: string } | null }[] | null;
 }
 
@@ -62,14 +63,25 @@ export class PostgresCuadernilloRepository implements RepositorioCuadernillo {
          JOIN catalogo_oficial_cursos_banco oficial ON oficial.curso_id = s.curso_id
          LEFT JOIN temas_banco t ON t.id = v.contenido->>'temaId' AND t.curso_id = s.curso_id
         WHERE s.simulacro_id = $1 AND s.sede_id = $2
-        ORDER BY oficial.orden, s.curso_id, s.orden`, [configuracion.id, Number(configuracion.sedeId)],
+        ORDER BY array_position($3::text[], s.curso_id), s.orden`,
+      [configuracion.id, Number(configuracion.sedeId), DISTRIBUCION_SIMULACRO_INTEGRAL
+        .filter(item => item.codigo !== 'actualidad').map(item => item.codigo)],
     );
-    return rows;
+    const { rows: actualidad } = await tx.query<PreguntaFila>(
+      `SELECT 'actualidad' AS "cursoId", 'Actualidad' AS "cursoNombre",
+              p.contenido->>'enunciado' AS enunciado, p.contenido->'alternativas' AS alternativas,
+              NULL::text AS tema, p.contenido->'visuales' AS visuales
+         FROM seleccion_preguntas_actualidad_simulacro s
+         JOIN preguntas_actualidad_banco p ON p.id = s.pregunta_id AND p.sede_id = s.sede_id
+        WHERE s.simulacro_id = $1 AND s.sede_id = $2 AND p.estado = 'VALIDADA'
+        ORDER BY s.orden`, [configuracion.id, Number(configuracion.sedeId)],
+    );
+    return [...rows, ...actualidad];
   }
 
   private async preguntasSnapshot(tx: PoolClient, configuracion: Configuracion): Promise<PreguntaFila[]> {
     const preguntas = configuracion.snapshot ?? [];
-    const cursos = [...new Set(preguntas.map(pregunta => pregunta.cursoId))];
+    const cursos = [...new Set(preguntas.map(pregunta => pregunta.cursoId).filter(id => id !== 'actualidad'))];
     if (!cursos.length) return [];
     const { rows: catalogo } = await tx.query<{ id: string; nombre: string; orden: number }>(
       `SELECT curso_id AS id, nombre, orden FROM catalogo_oficial_cursos_banco
@@ -77,10 +89,11 @@ export class PostgresCuadernilloRepository implements RepositorioCuadernillo {
     );
     const nombres = new Map(catalogo.map(curso => [curso.id, curso.nombre]));
     return preguntas.flatMap(pregunta => {
-      const cursoNombre = nombres.get(pregunta.cursoId);
+      const cursoNombre = pregunta.categoriaId === 'actualidad' || pregunta.cursoId === 'actualidad'
+        ? 'Actualidad' : nombres.get(pregunta.cursoId);
       return cursoNombre ? [{ cursoId: pregunta.cursoId, cursoNombre, enunciado: pregunta.enunciado,
         alternativas: pregunta.alternativas, tema: pregunta.tema?.nombre ?? null, visuales: pregunta.visuales }] : [];
-    }).sort((a, b) => catalogo.find(c => c.id === a.cursoId)!.orden - catalogo.find(c => c.id === b.cursoId)!.orden);
+    });
   }
 }
 

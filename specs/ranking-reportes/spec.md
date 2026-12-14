@@ -96,6 +96,14 @@ AG consulta globalmente; AS queda limitado a su sede; docentes activos a curso p
 
 Se confirman permisos globales/locales y comparación solo dentro del mismo simulacro. La proyección usa la sede y simulacro del intento cerrado como referencia; descarta metadatos contradictorios en el resultado. Los resultados legados sin sede demostrable se preservan y no se atribuyen a una sede.
 
+### Adaptación al flujo académico semanal · CA-RR08 completado
+
+**CA-RR08 / RF50, RF53:** ranking y reportes usan exclusivamente calificaciones de Resultados asociadas al ID de simulacro y sede inmutables del intento. El simulacro semanal se publica desde el snapshot integral RF50; la proyección de ranking no necesita leer preguntas ni claves. Nunca consume borradores o materiales docentes, mezcla IDs de examen, ni altera puntajes, snapshots, permisos o exportaciones. El cierre global confirmado por Rendición define cuándo la proyección es definitiva; los participantes sin intento no crean filas de ranking ni resultados. El seguimiento semanal pertenece a Banco.
+
+### Banco 41 · integración con el simulacro semanal
+
+Resultados conserva su endpoint separado de solucionario, basado solo en el snapshot congelado, después del cierre global y para participantes o personal autorizado por sede. Ranking/Reportes conservan los contratos por `simulacroId`, filtros y exportaciones existentes; una nota solo se incorpora si coincide con el intento cerrado en simulacro y sede. Ninguna respuesta del ranking/reporte incluye claves, preguntas candidatas o contenido de borradores. Pruebas de regresión de esta integración se registran en Banco 41 y PROGRESO.md.
+
 ### Criterio cuantitativo AC01 vigente para campañas · 2026-12-03
 
 La enmienda de proyecto `rendimiento-v2-2026-12-03` establece p95 ≤5 000 ms para consultas del ranking y ≤10 000 ms desde el cierre al ranking definitivo solo como medida secundaria del flujo. Complementa el criterio cualitativo original; no cambia orden, cálculo, permisos ni snapshots. Campañas previas no se recalculan; AC01/AC03 siguen pendientes.

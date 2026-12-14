@@ -142,12 +142,11 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
       `UPDATE usuarios
        SET nombre = $1,
            correo = $2,
-           password_hash = $3,
-           password_provisional_hasta = CASE WHEN password_hash IS DISTINCT FROM $3 THEN NULL ELSE password_provisional_hasta END,
-           password_cambio_obligatorio = CASE WHEN password_hash IS DISTINCT FROM $3 THEN false ELSE password_cambio_obligatorio END,
-           password_cambio_motivo = CASE WHEN password_hash IS DISTINCT FROM $3 THEN NULL ELSE password_cambio_motivo END,
+           password_hash = $3::varchar(255),
+           password_provisional_hasta = CASE WHEN password_hash IS DISTINCT FROM $3::varchar(255) THEN NULL ELSE password_provisional_hasta END,
+           password_cambio_obligatorio = CASE WHEN password_hash IS DISTINCT FROM $3::varchar(255) THEN false ELSE password_cambio_obligatorio END,
+           password_cambio_motivo = CASE WHEN password_hash IS DISTINCT FROM $3::varchar(255) THEN NULL ELSE password_cambio_motivo END,
            activo = $4,
-           version_sesion = version_sesion + CASE WHEN activo IS DISTINCT FROM $4 THEN 1 ELSE 0 END,
            sede_id = $5,
            curso_principal_id = $6,
            actualizado_en = CURRENT_TIMESTAMP
@@ -362,10 +361,14 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
     const offset = (paginaEfectiva - 1) * limite;
 
     const queryParams = [...params];
-    queryParams.push(limite);
-    const limitIdx = queryParams.length;
-    queryParams.push(offset);
-    const offsetIdx = queryParams.length;
+    let paginacionSql = '';
+    if (!filtros?.sinPaginacion) {
+      queryParams.push(limite);
+      const limitIdx = queryParams.length;
+      queryParams.push(offset);
+      const offsetIdx = queryParams.length;
+      paginacionSql = ` LIMIT $${limitIdx} OFFSET $${offsetIdx}`;
+    }
     const orden = filtros?.rol
       ? 'UPPER(BTRIM(u.nombre)) ASC, u.id ASC'
       : 'u.id ASC';
@@ -389,7 +392,7 @@ export class PostgresUsuarioRepository implements UsuarioRepository {
                    FROM postulantes_ciclo pc JOIN ciclos_academicos ca ON ca.id = pc.ciclo_id
                    WHERE pc.postulante_id = u.id), '[]'::json) AS ciclos
                FROM usuarios u ${auditoria}${whereSql}
-               ORDER BY ${orden} LIMIT $${limitIdx} OFFSET $${offsetIdx};`;
+                ORDER BY ${orden}${paginacionSql};`;
 
     const res = await this.pool.query<UsuarioListado>(selectSql, queryParams);
     return {

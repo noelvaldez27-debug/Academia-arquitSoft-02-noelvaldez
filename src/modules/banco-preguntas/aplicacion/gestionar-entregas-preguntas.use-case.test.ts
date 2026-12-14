@@ -66,6 +66,18 @@ test('solo el docente responsable valida y proporciona la clave; admin administr
   expect(repositorio.guardarSeleccionCurso).toHaveBeenCalledWith(expect.objectContaining({ sedeId: '4' }), ['pregunta-sintetica']);
 });
 
+test('RF52 limita publicación, cuotas y selecciones al administrador de sede; AG queda en lectura',async()=>{
+  const {caso,repositorio}=preparar();
+  const ag={id:'admin-general',permiso:'general' as const};
+  await expect(caso.candidatas(ag,entrega.simulacroId,'algebra')).resolves.toHaveProperty('preguntas');
+  await expect(caso.cantidad(ag,'4',entrega.simulacroId,'algebra',4)).rejects.toMatchObject({tipo:'acceso'});
+  await expect(caso.seleccionar(ag,entrega.simulacroId,'algebra',['pregunta-sintetica'])).rejects.toMatchObject({tipo:'acceso'});
+  await expect(caso.publicar(ag,entrega.simulacroId)).rejects.toMatchObject({tipo:'acceso'});
+  expect(repositorio.configurarCantidad).not.toHaveBeenCalled();
+  expect(repositorio.guardarSeleccionCurso).not.toHaveBeenCalled();
+  expect(repositorio.publicar).not.toHaveBeenCalled();
+});
+
 test('las opciones de selección ocultan claves de respuestas', async () => {
   const { caso } = preparar();
   const opciones = await caso.candidatas({ id: 'as', permiso: 'sede', sedeId: '4' }, entrega.simulacroId, 'algebra');

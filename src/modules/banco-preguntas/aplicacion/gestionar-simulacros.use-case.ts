@@ -21,23 +21,31 @@ export interface ConsultaClavesSimulacro {
   clave(id: string): Promise<{ preguntaId: string; correcta: ClaveAlternativa }[]>;
 }
 
-export class GestionarSimulacrosUseCase implements ConsultaSimulacros, ConsultaClavesSimulacro {
-  constructor(private readonly banco: PreguntaRepository, private readonly generarId: () => string) {}
+export type ResultadoEdicionBorrador = 'actualizado' | 'no-encontrado' | 'conflicto';
+export interface GestionBorradoresSimulacro {
+  actualizar(entrada: { id: string; sedeId: string; actorId: string; nombre: string; duracionMinutos: number }): Promise<ResultadoEdicionBorrador>;
+  retirar(entrada: { id: string; sedeId: string; actorId: string }): Promise<ResultadoEdicionBorrador>;
+}
 
-  async guardar(actor: ActorBanco, entrada: Omit<ConfiguracionSimulacro, 'id'>, id?: string) {
-    const general = actor.permiso === 'general';
+export class GestionarSimulacrosUseCase implements ConsultaSimulacros, ConsultaClavesSimulacro {
+  constructor(private readonly banco: PreguntaRepository, private readonly generarId: () => string,
+    private readonly gestionBorradores?: GestionBorradoresSimulacro) {}
+
+  async guardar(actor: ActorBanco, entrada: Omit<ConfiguracionSimulacro, 'id' | 'preguntas'> & { preguntas?: string[] }, id?: string) {
     const sede = actor.permiso === 'sede' && actor.sedeId &&
       (!entrada.sedeId || entrada.sedeId === actor.sedeId) ? actor.sedeId : undefined;
-    if (!general && !sede) throw new ErrorBancoPreguntas('acceso', 'No tienes permiso para configurar simulacros en esa sede.');
-    const sedeId = general ? entrada.sedeId : sede;
+    if (!sede) throw new ErrorBancoPreguntas('acceso', 'Solo el administrador de sede puede configurar simulacros de su sede.');
+    const sedeId = sede;
     if (sedeId !== undefined && (typeof sedeId !== 'string' || !/^[1-9]\d*$/.test(sedeId))) {
       throw new ErrorBancoPreguntas('validacion', 'Sede no válida.');
     }
     const nombre = typeof entrada?.nombre === 'string' ? entrada.nombre.trim() : '';
     const duracionMinutos = entrada?.duracionMinutos;
-    const preguntas = entrada?.preguntas;
+    const preguntasEntrada = entrada?.preguntas;
+    const preguntas = Array.isArray(preguntasEntrada) ? preguntasEntrada : [];
     if (!nombre || !Number.isSafeInteger(duracionMinutos) || duracionMinutos <= 0 || duracionMinutos > 2147483647 ||
-        !Array.isArray(preguntas) || (!preguntas.length && !sedeId) ||
+        (!id && !Array.isArray(preguntasEntrada)) || (preguntasEntrada !== undefined && !Array.isArray(preguntasEntrada)) ||
+        (!preguntas.length && !sedeId) ||
         preguntas.some(pregunta => typeof pregunta !== 'string' || !pregunta.trim()) ||
         new Set(preguntas).size !== preguntas.length) {
       throw new ErrorBancoPreguntas('validacion', 'Indica un nombre, una duración positiva y preguntas distintas en el orden deseado.');
@@ -48,8 +56,12 @@ export class GestionarSimulacrosUseCase implements ConsultaSimulacros, ConsultaC
       if (existente.sedeId && sedeId && existente.sedeId !== sedeId) {
         throw new ErrorBancoPreguntas('conflicto', 'No se puede mover un simulacro entre sedes.');
       }
+      if (!this.gestionBorradores) throw new ErrorBancoPreguntas('conflicto', 'La edición segura de borradores no está disponible.');
+      const resultado = await this.gestionBorradores.actualizar({ id, sedeId, actorId: actor.id, nombre, duracionMinutos });
+      this.validarResultadoBorrador(resultado);
+      return { ...existente, nombre, duracionMinutos, sedeId };
     }
-    const configuracion = { id: id ?? this.generarId(), nombre, duracionMinutos, preguntas: [...preguntas], sedeId };
+    const configuracion = { id: this.generarId(), nombre, duracionMinutos, preguntas: [...preguntas], sedeId };
     if (preguntas.length) await this.preguntasDisponibles(configuracion);
     await this.banco.guardarSimulacro(configuracion);
     return configuracion;
@@ -66,6 +78,31 @@ export class GestionarSimulacrosUseCase implements ConsultaSimulacros, ConsultaC
         id: preguntaId, cursoId, enunciado, alternativas, ...(visuales && { visuales }),
       })),
     };
+  }
+
+  async configuracion(actor: ActorBanco, id: string): Promise<ConfiguracionSimulacro> {
+    const configuracion = await this.obtener(id);
+    if (actor.permiso === 'general') return configuracion;
+    if (actor.permiso === 'sede' && actor.sedeId && configuracion.sedeId === actor.sedeId) return configuracion;
+    if (actor.permiso === 'sede') throw new ErrorBancoPreguntas('no-encontrado', 'Simulacro no encontrado.');
+    throw new ErrorBancoPreguntas('acceso', 'Solo administradores pueden consultar la configuración del simulacro.');
+  }
+
+  async retirarBorrador(actor: ActorBanco, id: string) {
+    const sedeId = actor.permiso === 'sede' && actor.sedeId ? actor.sedeId : undefined;
+    if (!sedeId || !/^\d+$/.test(sedeId) || !/^\d+$/.test(actor.id)) {
+      throw new ErrorBancoPreguntas('acceso', 'Solo el administrador de sede puede retirar borradores de su sede.');
+    }
+    if (!this.gestionBorradores) throw new ErrorBancoPreguntas('conflicto', 'El retiro seguro de borradores no está disponible.');
+    const resultado = await this.gestionBorradores.retirar({ id, sedeId, actorId: actor.id });
+    this.validarResultadoBorrador(resultado);
+    return { id, eliminado: true };
+  }
+
+  private validarResultadoBorrador(resultado: ResultadoEdicionBorrador): void {
+    if (resultado === 'no-encontrado') throw new ErrorBancoPreguntas('no-encontrado', 'Simulacro no encontrado.');
+    if (resultado === 'conflicto') throw new ErrorBancoPreguntas('conflicto',
+      'El simulacro no se puede editar o retirar porque está publicado, tiene intentos/resultados o mantiene una operación activa.');
   }
 
   async clave(id: string) {

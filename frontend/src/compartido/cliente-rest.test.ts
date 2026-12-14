@@ -17,6 +17,13 @@ it('distingue un fallo de red de un error HTTP', async () => {
   await expect(solicitarApi('/api/usuarios/sedes')).rejects.toMatchObject({ estado: 0 });
 });
 
+it('explica el límite de 20 MiB cuando el proxy rechaza una carga grande', async () => {
+  const fetchSimulado = jest.fn().mockResolvedValue({ ok: false, status: 413 });
+  Object.defineProperty(globalThis, 'fetch', { configurable: true, value: fetchSimulado });
+  await expect(solicitarApi('/api/banco-preguntas/simulacros/sintetico/importaciones-examen-pdf'))
+    .rejects.toMatchObject({ estado: 413, message: 'El archivo supera el límite de 20 MiB.' });
+});
+
 it('permite mostrar una validación segura solo cuando la operación lo solicita', async () => {
   const fetchSimulado = jest.fn().mockResolvedValue({
     ok: false, status: 400,
@@ -49,6 +56,18 @@ it('solo expone conflictos seguros cuando la operación lo habilita expresamente
     .rejects.toMatchObject({ estado: 409, message: 'El DNI ya pertenece a otro curso principal.' });
   await expect(solicitarApi('/api/usuarios/docentes'))
     .rejects.toMatchObject({ estado: 409, message: 'La información cambió. Vuelve a consultarla.' });
+});
+
+it('expone un mensaje seguro 404 solo para la exportación que lo habilita', async () => {
+  const fetchSimulado = jest.fn().mockResolvedValue({
+    ok: false, status: 404,
+    clone: () => ({ json: async () => ({ error: 'No hay estudiantes que coincidan con los filtros seleccionados.' }) }),
+  });
+  Object.defineProperty(globalThis, 'fetch', { configurable: true, value: fetchSimulado });
+  await expect(solicitarApi('/api/usuarios/exportaciones/estudiantes.xlsx', { mensajeNoEncontradoSeguro: true }))
+    .rejects.toMatchObject({ estado: 404, message: 'No hay estudiantes que coincidan con los filtros seleccionados.' });
+  await expect(solicitarApi('/api/usuarios/exportaciones/estudiantes.xlsx'))
+    .rejects.toMatchObject({ estado: 404, message: 'El recurso no está disponible.' });
 });
 
 it('filtra un conflicto que contenga un secreto incluso con la opción de mensaje seguro', async () => {

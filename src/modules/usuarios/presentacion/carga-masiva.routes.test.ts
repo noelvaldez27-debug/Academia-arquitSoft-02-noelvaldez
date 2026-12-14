@@ -52,6 +52,15 @@ describe('Rutas de carga masiva (CA-U13)', () => {
     expect(ejecutar).toHaveBeenCalledWith(archivo, expect.objectContaining({ sedeId: '1' }), id);
   });
 
+  it('acepta archivos con extensión XLS legado en el endpoint asíncrono', async () => {
+    const { app, ejecutar } = preparar();
+    const archivo = Buffer.from('xls sintético');
+    const respuesta = await request(app).post('/cargas-masivas').query({ cicloId: id })
+      .set('X-Sede', '1').attach('archivo', archivo, 'alumnos.xls');
+    expect(respuesta.status).toBe(202);
+    expect(ejecutar).toHaveBeenCalledWith(archivo, expect.objectContaining({ sedeId: '1' }), id);
+  });
+
   it('exige un ciclo destino válido antes de aceptar el archivo', async () => {
     const { app, ejecutar } = preparar();
     await request(app).post('/cargas-masivas').set('X-Sede', '1')

@@ -34,7 +34,8 @@ export const rutasOpenApiRanking = {
       description: 'Límite inclusivo de la fecha de inicio del intento.' })),
     { in: 'query', name: 'formato', schema: { ...texto, enum: ['xlsx'] } }],
     {
-      ...jsonRanking({ simulacroId: texto, estado: { ...texto, enum: ['PROVISIONAL', 'DEFINITIVO'] },
+      ...jsonRanking({ simulacroId: texto, esDemostracion: booleano,
+        estado: { ...texto, enum: ['PROVISIONAL', 'DEFINITIVO'] },
         resumen: { type: 'object', properties: {
           inscritos: { ...entero, nullable: true, description: 'Población habilitada en el padrón histórico o null cuando no existe.' },
           noParticipantes: { ...entero, nullable: true },
@@ -57,13 +58,13 @@ export const rutasOpenApiRanking = {
       resumen: { type: 'object', properties: { calificados: entero, correctas: entero, incorrectas: entero, omitidas: entero } },
     })) },
   [rutaRanking + '/propio']: { get: operacionRanking('Consultar puesto y puntaje propios', [parametroSimulacro], jsonRanking({
-    simulacroId: texto, definitiva: booleano, puntaje: { ...nota, nullable: true },
+    simulacroId: texto, definitiva: booleano, esDemostracion: booleano, puntaje: { ...nota, nullable: true },
     general: resumen, carrera: { ...resumen, nullable: true }, sede: { ...resumen, nullable: true },
   })) },
   [rutaRanking]: { get: operacionRanking('Consultar ranking administrativo en un ámbito autorizado',
     [parametroSimulacro, ...parametrosAmbito], jsonRanking({
       simulacroId: texto, ambito: { type: 'object', properties: { carrera: texto, sedeId: texto } },
-      definitiva: booleano, participantes: entero, filas: { type: 'array', items: {
+      definitiva: booleano, esDemostracion: booleano, participantes: entero, filas: { type: 'array', items: {
         type: 'object', properties: { postulanteId: texto, puesto: entero, puntaje: nota },
       } },
     })) },

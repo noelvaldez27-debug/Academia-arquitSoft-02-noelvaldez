@@ -32,7 +32,8 @@ it('CA-PR05 distingue pendiente, ajeno y procesado y proyecta solo campos autori
   await http.get(url).set('x-usuario', 'otro').expect(404);
   expect(nombres).not.toHaveBeenCalled();
   await http.get(url).set('x-usuario', 'u').expect(200).expect('Cache-Control', 'no-store').expect({
-    estado: 'PROCESADO', examenId: 'e', simulacroId: 's', puntaje: 333.33, correctas: 1, incorrectas: 1, omitidas: 1,
+    estado: 'PROCESADO', examenId: 'e', simulacroId: 's', esDemostracion: false,
+    puntaje: 333.33, correctas: 1, incorrectas: 1, omitidas: 1,
     porCurso: [{ ...guardado.porCurso[0], cursoNombre: 'Matemática' }],
   });
   expect(nombres).toHaveBeenCalledWith(['mat']);

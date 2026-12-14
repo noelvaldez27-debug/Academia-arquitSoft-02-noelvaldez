@@ -32,6 +32,7 @@ export class RendicionModule {
   private readonly expirar: ExpirarExamenes;
   private readonly despachar: DespacharExamenes;
   private readonly cierres: PostgresCierreSimulacro;
+  private readonly consultarProgramacion: (id: string) => Promise<{ sedeId: string; inicioProgramado: Date; finProgramado: Date } | null>;
 
   constructor(pool: Pool, redis: Redis, banco: Pick<BancoPreguntasModule,
     'consultasVersionadas' | 'existeSimulacro' | 'nombresSimulacros' | 'consultarProgramacionSimulacro' | 'programacionesSimulacro'>,
@@ -39,7 +40,7 @@ export class RendicionModule {
     habilitar?: Parameters<typeof crearTransaccionExamen>[2], fuentesPadron?: Parameters<typeof crearTransaccionExamen>[3]) {
     const reloj = () => new Date();
     const examenes = new PostgresExamenRepository(pool);
-    this.cierres = new PostgresCierreSimulacro(pool);
+    this.cierres = new PostgresCierreSimulacro(pool, pool);
     const temporales = new RedisRespuestasAdapter(redis);
     const transaccion = crearTransaccionExamen(pool, (bd, despuesDeConfirmar) => {
       const consultas = banco.consultasVersionadas(bd, despuesDeConfirmar);
@@ -67,7 +68,8 @@ export class RendicionModule {
         fuentesPadron?.ciclos(pool).sigueVinculado ?? (async () => false), banco.nombresSimulacros,
         banco.programacionesSimulacro, async id => (await usuarios?.consultarPorId(id))?.sedeId ?? null, reloj),
     );
-    this.rutas = crearRutasCierreSimulacro(auth, transaccion, banco.existeSimulacro);
+    this.consultarProgramacion = banco.consultarProgramacionSimulacro(pool);
+    this.rutas = crearRutasCierreSimulacro(auth, transaccion, banco.existeSimulacro, this.consultarProgramacion, reloj);
     this.rutas.use(crearRutasExamen(controlador, auth.autenticar, auth.requerirRol(RolUsuario.Postulante)));
     this.examenesFinalizados = { consultar: (id: string) => examenes.consultarFinalizado(id) };
     this.consultasReportes = {
@@ -75,6 +77,23 @@ export class RendicionModule {
       consultarCierre: (id: string) => this.cierres.consultar(id),
       estados: () => examenes.estadoParaReportes(),
       padron: (id: string) => new PostgresPadronSimulacro(pool).listar(id),
+    };
+    this.consultarAccesoSolucionario = async (simulacroId: string, postulanteId: string) => {
+      const transferencia = await pool.query<{ estado: 'ACTIVA' | 'OCULTA' }>(
+        `SELECT estado FROM transferencias_simulacro_demostracion WHERE destino_simulacro_id=$1`, [simulacroId],
+      );
+      if (transferencia.rows[0]?.estado === 'OCULTA') return null;
+      const programacion = await this.consultarProgramacion(simulacroId);
+      if (!programacion) return null;
+      const cierre = await this.cierres.consultar(simulacroId);
+      const { rows } = await pool.query<{ participo: boolean }>(
+        `SELECT EXISTS (
+           SELECT 1 FROM examenes_rendicion e JOIN resultados_examen r ON r.examen_id = e.id
+           WHERE e.simulacro_id = $1 AND e.postulante_id = $2 AND e.cierre IS NOT NULL
+         ) AS participo`, [simulacroId, postulanteId],
+      );
+      return { sedeId: programacion.sedeId, cerrado: cierre?.cerradoEn !== null && cierre !== null,
+        participo: rows[0]?.participo === true };
     };
     this.expirar = new ExpirarExamenes(examenes, finalizar, reloj, informarError);
     this.despachar = new DespacharExamenes(pool, new RabbitmqExamenAdapter(crearConexionRabbitMQ), temporales);
@@ -85,13 +104,19 @@ export class RendicionModule {
     programar(() => this.despachar.ejecutar(100));
     const completar = new CompletarCierreSimulacro(
       this.consultasReportes.porSimulacro, contarCalificados, id => this.cierres.completar(id),
+      async id => (await this.consultarProgramacion(id))?.finProgramado ?? null,
     );
     programar(async () => {
+      await this.cierres.registrarCierresVencidos();
       for (const id of await this.cierres.pendientes()) {
         await completar.ejecutar(id).catch(informarError);
       }
     });
   }
+
+  readonly consultarAccesoSolucionario: (simulacroId: string, postulanteId: string) => Promise<{
+    sedeId: string; cerrado: boolean; participo: boolean;
+  } | null>;
 }
 
 function informarError(error: unknown): void {

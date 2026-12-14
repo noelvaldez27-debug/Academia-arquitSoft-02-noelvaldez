@@ -21,6 +21,9 @@ export interface EntregaPregunta {
 
 export interface PropuestaEntregaPregunta {
   id: string;
+  /** Número leído del documento de origen; no equivale a una clave confirmada ni a una posición RF50. */
+  numeroDocumento?: number;
+  claveDetectada?: 'A' | 'B' | 'C' | 'D' | 'E' | null;
   contenido: Record<string, unknown>;
   estado: 'PENDIENTE_VALIDACION' | 'VALIDADA' | 'RECHAZADA';
 }

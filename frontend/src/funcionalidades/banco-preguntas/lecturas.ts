@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { usarSesion } from '../../app/sesion';
 
 export const banco = '/api/banco-preguntas';
-export interface Pagina<T> { datos: T[]; pagina: number; hayMas: boolean }
+export interface Pagina<T> { datos: T[]; pagina: number; hayMas: boolean; limite?: number; total?: number }
 export interface Curso { id: string; nombre: string }
 export interface Tema extends Curso { cursoId: string }
 export const letras = ['A', 'B', 'C', 'D', 'E'] as const;

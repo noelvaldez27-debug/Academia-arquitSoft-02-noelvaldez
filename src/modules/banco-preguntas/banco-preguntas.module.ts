@@ -31,6 +31,11 @@ import { SubirEntregaPreguntasUseCase } from './aplicacion/subir-entrega-pregunt
 import { Sha256ContenidoAdapter } from './infraestructura/sha256-contenido.adapter';
 import { GestionarEntregasPreguntasUseCase } from './aplicacion/gestionar-entregas-preguntas.use-case';
 import { crearRutasEntregas } from './presentacion/entregas.routes';
+import { GestionarPreguntasActualidadUseCase } from './aplicacion/gestionar-preguntas-actualidad.use-case';
+import { crearRutasActualidad } from './presentacion/actualidad.routes';
+import { PostgresSeleccionSimulacroRepository } from './infraestructura/postgres-seleccion-simulacro.repository';
+import { GestionarSeleccionSimulacroUseCase } from './aplicacion/gestionar-seleccion-simulacro.use-case';
+import { crearRutasSeleccionSimulacro } from './presentacion/seleccion-simulacro.routes';
 import { PostgresCuadernilloRepository } from './infraestructura/postgres-cuadernillo-repository';
 import { PdfKitGeneradorCuadernillo } from './infraestructura/pdfkit-generador-cuadernillo';
 import { DescargarCuadernilloUseCase } from './aplicacion/descargar-cuadernillo.use-case';
@@ -39,6 +44,24 @@ import { PostgresEntregaAdministrativaPdfRepository } from './infraestructura/po
 import { SubirEntregaAdministrativaPdfUseCase } from './aplicacion/subir-entrega-administrativa-pdf.use-case';
 import { crearRutasEntregaAdministrativaPdf } from './presentacion/entregas.routes';
 import { GestionarEntregaAdministrativaPdfUseCase } from './aplicacion/gestionar-entrega-administrativa-pdf.use-case';
+import { PlanificacionAcademicaUseCase } from './aplicacion/planificacion-academica.use-case';
+import { PostgresPlanificacionAcademica } from './infraestructura/postgres-planificacion-academica';
+import { crearRutasPlanificacion } from './presentacion/planificacion.routes';
+import { crearPlantillaPlanificacion, leerPlanificacionExcel } from './infraestructura/leer-planificacion-excel';
+import { PostgresMaterialAcademicoRepository } from './infraestructura/postgres-material-academico.repository';
+import { MaterialAcademicoUseCase } from './aplicacion/material-academico.use-case';
+import { crearRutasMaterialAcademico } from './presentacion/material-academico.routes';
+import { ExtractorDocxAdapter } from './infraestructura/extractor-docx.adapter';
+import { GestionExtraccionMaterialUseCase } from './aplicacion/gestion-extraccion-material.use-case';
+import { PostgresMaterialExtraccionRepository } from './infraestructura/postgres-material-extraccion.repository';
+import { PostgresIncorporarCandidataMaterialRepository } from './infraestructura/postgres-incorporar-candidata-material.repository';
+import { IncorporarCandidataMaterialUseCase } from './aplicacion/incorporar-candidata-material.use-case';
+import { PostgresImportacionExamenRepository } from './infraestructura/postgres-importacion-examen.repository';
+import { PostgresGestionBorradoresSimulacro } from './infraestructura/postgres-gestion-borradores-simulacro';
+import { ConfirmarImportacionExamenUseCase } from './aplicacion/confirmar-importacion-examen.use-case';
+import { crearRutasImportacionExamen } from './presentacion/importacion-examen.routes';
+import { CargarPreguntasTextoSimulacroUseCase } from './aplicacion/cargar-preguntas-texto-simulacro.use-case';
+import { PostgresCargaTextoSimulacroRepository } from './infraestructura/postgres-carga-texto-simulacro.repository';
 
 export class BancoPreguntasModule {
   readonly rutas;
@@ -46,11 +69,17 @@ export class BancoPreguntasModule {
   readonly clavesSimulacro: ConsultaClavesSimulacro;
   readonly cursosAsignados: (docenteId: string) => Promise<string[]>;
   readonly existeCursoOficial: (cursoId: string) => Promise<boolean>;
+  readonly listarCursosOficiales: () => Promise<{ id: string; nombre: string }[]>;
   readonly existeSimulacro: (id: string) => Promise<boolean>;
   readonly nombresSimulacros: (ids: string[]) => Promise<{ id: string; nombre: string }[]>;
   readonly programacionesSimulacro: (ids: string[]) => Promise<VentanaProgramadaSimulacro[]>;
   readonly consultarProgramacionSimulacro: (bd: Pick<Pool, 'query'>) => (id: string) => Promise<{
     sedeId: string; inicioProgramado: Date; finProgramado: Date;
+  } | null>;
+  readonly consultarSolucionarioCongelado: (id: string) => Promise<{
+    simulacroId: string; nombre: string; sedeId: string;
+    preguntas: Array<{ numero: number; preguntaId: string; categoriaId: string; categoria: string; enunciado: string;
+      alternativas: Record<'A'|'B'|'C'|'D'|'E', string>; correcta: string; sustento?: string; visuales?: unknown }>;
   } | null>;
   private readonly repositorios: RepositoriosBanco;
 
@@ -64,6 +93,7 @@ export class BancoPreguntasModule {
     this.existeSimulacro = async id => Boolean(await preguntas.buscarSimulacro(id));
     this.rutas = crearRutasPreguntas(new GestionarPreguntasUseCase(preguntas, randomUUID), auth);
     const catalogosBase = crearCatalogosBanco(pool, cacheConsultas);
+    this.listarCursosOficiales = async () => catalogosBase.cursos({ pagina: 1, limite: 100, q: '' });
     this.nombresSimulacros = ids => catalogosBase.nombresSimulacros(ids);
     this.programacionesSimulacro = ids => catalogosBase.programacionesSimulacro(ids);
     this.consultarProgramacionSimulacro = bd => crearConsultaProgramacionSimulacro(bd);
@@ -92,14 +122,46 @@ export class BancoPreguntasModule {
     this.existeCursoOficial = id => catalogos.existeCursoOficial(id);
     this.rutas.use(crearRutasCatalogos(new ConsultarCatalogosBanco(catalogos,
       (id, cursoId) => accesoDocente(id, cursoId), consultarCursoDocente)));
+    const planificacion = new PlanificacionAcademicaUseCase(new PostgresPlanificacionAcademica(pool, randomUUID), {
+      ciclo: id => usuarios?.consultarCicloAcademico?.(id) ?? Promise.resolve(null),
+      curso: id => catalogosBase.existeCursoOficial(id),
+      alcanceDocente: async id => {
+        const alcance = await usuarios?.consultarAlcanceDocente(id);
+        return alcance ? { activo: alcance.activo, cursoPrincipalId: alcance.cursoPrincipalId,
+          sedesActivas: alcance.sedesActivas.map(id => ({ id })) } : null;
+      },
+    }, randomUUID);
+    this.rutas.use(crearRutasPlanificacion(auth, planificacion,
+      () => usuarios?.listarCiclosAcademicos?.() ?? Promise.resolve([]),
+      { leer: leerPlanificacionExcel, crearPlantilla: crearPlantillaPlanificacion }));
+    const consultaMateriales = usuarios ?? {
+      consultarPorId: async () => null,
+      consultarAlcanceDocente: async () => null,
+      listarDocentesPorCurso: async () => [],
+      listarSedesActivasDocente: async () => [],
+      consultarCicloMatricula: async () => null,
+    };
+    const materialesAcademicos = new MaterialAcademicoUseCase(new PostgresMaterialAcademicoRepository(pool,randomUUID),almacen,
+        consultaMateriales,randomUUID,{ calcular: contenido => new Sha256ContenidoAdapter().sha256(contenido) },
+        () => catalogosBase.cursos({pagina:1,limite:100,q:''}),undefined,new ExtractorDocxAdapter(),
+        process.env.DEMO_ACADEMICO_HABILITADO==='true');
+    void materialesAcademicos.procesarLimpiezasPendientes().catch(()=>undefined);
+    const timerLimpiezaMateriales=setInterval(()=>void materialesAcademicos.procesarLimpiezasPendientes().catch(()=>undefined),30_000);
+    timerLimpiezaMateriales.unref?.();
+    this.rutas.use(crearRutasMaterialAcademico(auth,materialesAcademicos,
+      new GestionExtraccionMaterialUseCase(new PostgresMaterialExtraccionRepository(pool)),
+      new IncorporarCandidataMaterialUseCase(new PostgresIncorporarCandidataMaterialRepository(pool), randomUUID),
+      process.env.DEMO_ACADEMICO_HABILITADO==='true'));
     this.rutas.use(crearRutasTemas(new GestionarTemasUseCase(
       new PostgresTemaRepository(pool, this.cacheConsultas), async id => Boolean(await preguntas.curso(id)), this.cursosAsignados, randomUUID,
     )));
-    const gestionarSimulacros = new GestionarSimulacrosUseCase(preguntas, randomUUID);
+    const gestionarSimulacros = new GestionarSimulacrosUseCase(preguntas, randomUUID,
+      new PostgresGestionBorradoresSimulacro(pool));
     this.simulacros = { consultar: id => gestionarSimulacros.consultar(id) };
     this.rutas.use(crearRutasSimulacros(gestionarSimulacros,
       new ProgramarSimulacroUseCase(new PostgresProgramacionSimulacro(pool))));
     const versiones = new PostgresVersionSimulacro(pool);
+    this.consultarSolucionarioCongelado = id => versiones.solucionarioCongelado(id);
     this.clavesSimulacro = { clave: async id => await versiones.clave(id) ?? gestionarSimulacros.clave(id) };
     this.rutas.use(crearRutasRevision(new RevisarSeparataUseCase(separatas, () => new Date(), almacen),
       id => accesoDocente(id)));
@@ -126,12 +188,24 @@ export class BancoPreguntasModule {
       new SubirEntregaPreguntasUseCase(consultaUsuarios, entregas, almacen, new Sha256ContenidoAdapter(), randomUUID, maxBytes),
       new GestionarEntregasPreguntasUseCase(entregas, randomUUID, titularVigente, sedesTitulares, cursoPrincipal), maxBytes, auth, almacen,
     ));
+    const demoAcademicoHabilitado=process.env.DEMO_ACADEMICO_HABILITADO==='true';
+    this.rutas.use(crearRutasActualidad(auth, new GestionarPreguntasActualidadUseCase(entregas, randomUUID,undefined,demoAcademicoHabilitado),demoAcademicoHabilitado));
+    this.rutas.use(crearRutasSeleccionSimulacro(auth, new GestionarSeleccionSimulacroUseCase(
+      new PostgresSeleccionSimulacroRepository(pool, randomUUID),process.env.DEMO_ACADEMICO_HABILITADO==='true'),
+      process.env.DEMO_ACADEMICO_HABILITADO==='true',
+      new CargarPreguntasTextoSimulacroUseCase(new PostgresCargaTextoSimulacroRepository(pool, randomUUID))));
     const entregasAdmin = new PostgresEntregaAdministrativaPdfRepository(pool);
     this.rutas.use(crearRutasEntregaAdministrativaPdf(
       new SubirEntregaAdministrativaPdfUseCase(entregasAdmin, almacen, maxBytes, new Sha256ContenidoAdapter(), randomUUID), entregasAdmin, maxBytes, auth,
       almacen, new GestionarEntregaAdministrativaPdfUseCase(entregasAdmin, randomUUID),
       process.env.ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS === 'true',
     ));
+    const importacionesExamen = new PostgresImportacionExamenRepository(pool, randomUUID);
+    this.rutas.use(crearRutasImportacionExamen(auth,
+      new SubirEntregaAdministrativaPdfUseCase(entregasAdmin, almacen, maxBytes, new Sha256ContenidoAdapter(), randomUUID),
+      new GestionarEntregaAdministrativaPdfUseCase(entregasAdmin, randomUUID), importacionesExamen,
+      new ConfirmarImportacionExamenUseCase(importacionesExamen, new Sha256ContenidoAdapter()), almacen,
+      process.env.ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS === 'true'));
     this.rutas.use(crearRutasCuadernillo(new DescargarCuadernilloUseCase(
       new PostgresCuadernilloRepository(pool), new PdfKitGeneradorCuadernillo(),
     ), auth));

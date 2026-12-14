@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { usarSesion } from '../../app/sesion';
-import { Boton, Campo, Estado } from '../../compartido/controles';
+import { Boton, Campo, Estado, EtiquetaEstado } from '../../compartido/controles';
 import { descargar } from '../../compartido/descargar';
 import { Selector } from '../usuarios/gestion';
 import { ElegirCurso, Paginador, Resultado } from './banco';
@@ -94,7 +94,7 @@ export function GestionSeparatas() {
         onChange={valor => { filtrar(valor); cambiarPagina(1); }} />
       <Resultado lectura={consulta} vacio={consulta?.datos?.datos.length === 0} nombre="separatas">
         <ul className="grid gap-2">{consulta?.datos?.datos.map(s => <li key={s.id} className="panel-acceso flex-wrap">
-          <div>{estados[s.estado]}<p className="break-all text-xs">{s.id} · {s.mime}</p></div>
+          <div><EtiquetaEstado estado={estados[s.estado]} /><p className="break-all text-xs">{s.id} · {s.mime}</p></div>
           <Boton className="boton-secundario" onClick={() => abrir(s.id)}>Revisar separata</Boton>
         </li>)}</ul>
       </Resultado>
@@ -169,7 +169,7 @@ function RevisionSeparata({ id, docente, cerrar }: { id: string; docente: boolea
       {detalle.estado !== 'PREGUNTAS_PROPUESTAS' && detalle.motivo && <p className="text-sm">{detalle.motivo}</p>}
       <p>Transferencia: <strong>{detalle.autorizacion?.estado === 'AUTORIZADA'
         ? 'Autorizada · ' + detalle.autorizacion.alcance.join(', ') : detalle.autorizacion ? 'Revocada' : 'Pendiente de autorización'}</strong></p>
-      <Boton className="boton-secundario w-fit" disabled={ocupado} onClick={() => void operar(async () => {
+      <Boton icono="descargar" className="boton-secundario w-fit" disabled={ocupado} onClick={() => void operar(async () => {
         const archivo = await solicitar<Blob>(ruta + '/archivo', { formato: 'archivo' });
         const formato = { 'application/pdf': 'pdf', 'image/png': 'png', 'image/jpeg': 'jpg',
           'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx' }[archivo.type];
@@ -192,7 +192,7 @@ function RevisionSeparata({ id, docente, cerrar }: { id: string; docente: boolea
       {detalle.propuestas.length === 0 && <Estado>Todavía no hay propuestas para revisar.</Estado>}
       {temas?.error && <Estado tipo="error">{temas.error}</Estado>}
       <ul className="grid gap-3">{detalle.propuestas.map(p => <li key={p.id} className="grid gap-3 rounded-xl border border-slate-200 p-4">
-        <div><strong>{p.enunciado}</strong><p className="text-sm">{estadosPropuesta[p.estado]}</p></div>
+        <div className="grid justify-items-start gap-2"><strong>{p.enunciado}</strong><EtiquetaEstado estado={estadosPropuesta[p.estado]} /></div>
         <dl className="grid gap-2">{letras.map(l => <div className="flex flex-wrap gap-2" key={l}>
           <dt>{l}</dt><dd>{p.alternativas[l]} {p.correcta === l && <strong>· Correcta</strong>}</dd></div>)}</dl>
         {editada?.id === p.id ? <EditorPregunta inicial={editada} temas={temas?.datos ?? []} cancelar={() => editar(undefined)}
@@ -200,7 +200,7 @@ function RevisionSeparata({ id, docente, cerrar }: { id: string; docente: boolea
             await solicitar(banco + '/propuestas/' + p.id, { method: 'PUT', datos });
             editar(undefined); avisar('Propuesta corregida. Requiere validación docente.'); refrescar(n => n + 1);
           }} /> : <div className="flex flex-wrap gap-2">
-          {p.estado !== 'RECHAZADA' && <Boton className="boton-secundario" disabled={ocupado} onClick={() => editar(p)}>Corregir</Boton>}
+          {p.estado !== 'RECHAZADA' && <Boton icono="editar" className="boton-secundario" disabled={ocupado} onClick={() => editar(p)}>Corregir</Boton>}
           {p.estado === 'PROPUESTA' && <>
             {docente && <Boton disabled={ocupado} onClick={() => void operar(async () => {
               await solicitar(banco + '/propuestas/' + p.id + '/aprobar', { method: 'POST' });

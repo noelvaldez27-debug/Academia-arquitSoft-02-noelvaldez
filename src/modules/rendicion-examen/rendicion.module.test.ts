@@ -13,8 +13,12 @@ function preparar() {
   const fila = { id: 'e', postulanteId: 'u', simulacroId: 's', inicio: new Date(),
     vence: new Date(Date.now() + 60_000), cierre: null as Date | null };
   let creado = false;
+  let transferenciaOculta = false;
   let respuestas: unknown[] = [];
   const query = jest.fn(async (sql: string, valores: unknown[] = []) => {
+    if (sql.trimStart().startsWith('SELECT estado FROM transferencias_simulacro_demostracion')) {
+      return { rows: transferenciaOculta ? [{ estado: 'OCULTA' }] : [] };
+    }
     if (sql.startsWith('INSERT INTO examenes_rendicion')) {
       creado = true;
       return { rows: [fila] };
@@ -73,11 +77,18 @@ function preparar() {
     }),
   }, auth as unknown as MiddlewareAutenticacion, usuarios);
   const http = request(crearApp({ rutasRendicion: modulo.rutas, rutasOpenApiAdicionales: rutasOpenApiRendicion }));
-  return { http, modulo, marca, query, release, redis };
+  return { http, modulo, marca, query, release, redis, ocultarTransferencia: () => { transferenciaOculta = true; } };
 }
 
 const ruta = '/api/v1/examenes';
 const iniciar = ruta + '/iniciar';
+
+it('CA-TD06 mantiene inaccesible el solucionario de una transferencia ocultada', async () => {
+  const { modulo, query, ocultarTransferencia } = preparar();
+  ocultarTransferencia();
+  await expect(modulo.consultarAccesoSolucionario('s', 'u')).resolves.toBeNull();
+  expect(query).toHaveBeenCalledTimes(1);
+});
 
 it('CA-RE01–CA-RE06 conecta rutas, casos de uso, transacciones y la consulta interna', async () => {
   const { http, modulo, marca, query, release } = preparar();

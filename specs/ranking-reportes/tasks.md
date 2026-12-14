@@ -1,5 +1,8 @@
 # Tareas · Ranking y Reportes
 
+### Simulacro semanal · integración futura
+- [x] 14. Consumir solo resultados de simulacro semanal publicado/congelado; preservar filtros sede/simulacro, permisos, exportación, comparabilidad por ID y snapshots. El seguimiento semanal pertenece a Banco. RF50/53; CA-RR08. Validado: Ranking obtiene intentos desde Rendición y calificaciones desde Resultados; la proyección descarta divergencias de simulacro/sede, determina definitividad con el cierre global y no lee ni expone claves, preguntas o borradores. Pruebas focalizadas y regresión completa PASS; evidencia en PROGRESO.md.
+
 - [x] 1. Elaborar el borrador SDD, trazar los criterios y registrar las decisiones pendientes.
 - [x] 2. Registrar y aprobar las reglas de negocio de la SDD, con las dependencias sin fuente documentadas.
 - [x] 3. Implementar clasificación, ámbitos y desempates aprobados con pruebas de dominio (CA-RR01).
@@ -26,3 +29,8 @@ Regresión consolidada posterior: Jest backend completo aprobó 119 suites y 569
 
 ## Planificación de ranking e informes por sede · HU37
 - [x] 12. Adaptar filtros/agregados a simulacro y sede, comparar solo participantes de la misma evaluación y conservar permisos/exports. La proyección verifica simulacro y sede contra el intento histórico; las filas antiguas sin sede verificable no se atribuyen. CA-RR07, RF45. Pruebas focalizadas de dominio, módulo y rutas aprobadas (incluidas en 24 pruebas backend).
+
+- [ ] 13. Diagnosticar las interrupciones RabbitMQ reportadas con alarma de memoria. La alarma `system_memory_high_watermark` indica presión de memoria y activa control de flujo del broker, pero no confirma por sí sola que origine los errores de conexión ni los fallos al actualizar ranking. El código actual reconecta consumidores tras cierre, usa colas durables y reconstruye trabajos desde pendientes persistidos; verificar con logs/códigos Rabbit y métricas del contenedor en Docker local. Docker daemon no disponible en la sesión, así que la causa de ejecución queda pendiente.
+
+### Trazabilidad DEMO 01 · 2026-12-12
+Se propagó `esDemostracion` para filtrar/rotular resultados. Consultas generales y exportaciones omiten el simulacro demo, mientras consultas explícitas lo incluyen y etiquetan; en Excel se muestra `DEMOSTRACIÓN`. Validación aislada en la tarea `specs/transferencia-demostracion/tasks.md`: ranking/participación/merit y exportación en el alcance Central; sin cambios al padrón habitual. Pendiente HTTP/JWT en destino Compose y despliegue tras autorización operativa.

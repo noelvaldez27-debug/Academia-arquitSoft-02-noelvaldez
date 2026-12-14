@@ -1,6 +1,5 @@
 import { Router } from 'express';
 import { GestionarSimulacrosUseCase } from '../aplicacion/gestionar-simulacros.use-case';
-import { requerirGeneral } from '../aplicacion/gestionar-preguntas.use-case';
 import { actorBanco } from './actor-banco';
 import { parametro, responder } from './responder';
 import { ProgramarSimulacroUseCase } from '../aplicacion/programar-simulacro.use-case';
@@ -12,8 +11,8 @@ export function crearRutasSimulacros(casos: GestionarSimulacrosUseCase, programa
   router.put('/simulacros/:id/programacion', responder(req =>
     programar.ejecutar(actorBanco(req), parametro(req, 'id'), req.body)));
   router.get('/simulacros/:id', responder(req => {
-    requerirGeneral(actorBanco(req));
-    return casos.consultar(parametro(req, 'id'));
+    return casos.configuracion(actorBanco(req), parametro(req, 'id'));
   }));
+  router.delete('/simulacros/:id', responder(req => casos.retirarBorrador(actorBanco(req), parametro(req, 'id'))));
   return router;
 }

@@ -26,12 +26,27 @@ export function operacionAnalitica(summary: string, schema: object) {
   };
 }
 
+const baseRecomendacionDemostracion = operacionAnalitica('Consultar recomendación separada para un resultado de demostración propio', {
+  type: 'object', properties: {
+    estado: { ...texto, enum: ['vigente', 'sin_prioridades', 'evidencia_insuficiente'] },
+    esDemostracion: { type: 'boolean', enum: [true] }, origen: { ...texto, enum: ['ia', 'local'] },
+    proveedor: { ...texto, enum: ['GEMINI', 'SIMULADO', 'LOCAL', 'DESCONOCIDO'] },
+    cursos: { type: 'array', items: texto }, contenido: texto, generadaEn: fecha, versionReglas: entero,
+  },
+});
+const operacionRecomendacionDemostracion = {
+  ...baseRecomendacionDemostracion,
+  responses: { ...baseRecomendacionDemostracion.responses,
+    404: { description: 'No existe una calificación de demostración propia para el simulacro.' } },
+};
+
 export const rutasOpenApiAnalitica = {
   '/api/v1/analitica/estadisticas': {
     get: {
       ...operacionAnalitica('Consultar exposiciones evaluadas por curso, tema y versión histórica de pregunta', {
         type: 'object',
         properties: {
+          esDemostracion: { type: 'boolean', description: 'Verdadero si la consulta explícita incluye un simulacro de demostración; las agregaciones generales omiten esas filas.' },
           intentosSinSedeHistorica: entero,
           porCurso: lista({ cursoId: texto, ...indicadores }),
           porTema: lista({ cursoId: texto, temaId: { ...texto, nullable: true },
@@ -50,7 +65,8 @@ export const rutasOpenApiAnalitica = {
       type: 'object',
       properties: {
         historial: { type: 'array', items: { type: 'object', properties: {
-          simulacroId: texto, simulacroNombre: texto, fecha, puntaje: { type: 'number', minimum: 0, maximum: 1000 }, ...conteos,
+          simulacroId: texto, simulacroNombre: texto, esDemostracion: { type: 'boolean' }, fecha,
+          puntaje: { type: 'number', minimum: 0, maximum: 1000 }, ...conteos,
         } } },
         porCurso: { type: 'array', items: esquemaCursos },
       },
@@ -62,10 +78,17 @@ export const rutasOpenApiAnalitica = {
       properties: {
         estado: { ...texto, enum: ['vigente', 'sin_prioridades', 'evidencia_insuficiente'] },
         origen: { ...texto, enum: ['ia', 'local'] },
+        proveedor: { ...texto, enum: ['GEMINI', 'SIMULADO', 'LOCAL', 'DESCONOCIDO'] },
         cursos: { type: 'array', items: texto },
         contenido: texto, generadaEn: fecha, versionReglas: entero,
       },
     }),
+  },
+  '/api/v1/analitica/mi-recomendacion/demostracion/{simulacroId}': {
+    post: {
+      ...operacionRecomendacionDemostracion,
+      parameters: [{ name: 'simulacroId', in: 'path', required: true, schema: texto }],
+    },
   },
 };
 

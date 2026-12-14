@@ -15,6 +15,8 @@ export interface FiltrosListadoUsuarios {
   estado?: EstadoListadoEstudiante;
   cursoPrincipalId?: string;
   tipoAsignacion?: TipoAsignacionDocente;
+  /** Solo para exportaciones autorizadas; omite LIMIT/OFFSET sin cambiar los filtros. */
+  sinPaginacion?: boolean;
   /** Cuando existe, limita los nombres de sedes incluidos en la fila al vínculo autorizado del actor. */
   sedeVinculadaSoloId?: string;
 }

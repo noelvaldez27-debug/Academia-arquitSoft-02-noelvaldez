@@ -18,6 +18,7 @@ export interface UsuarioPublicoDTO {
   condicion?: 'MATRICULADO' | 'LIBRE' | null;
   alcanceAdministrador?: AlcanceAdministrador | null;
 }
+export interface CicloAcademicoPublico { id: string; nombre: string; iniciaEl: string; terminaEl: string; cerradoEn: string | null }
 
 /**
  * Puerto para consulta de usuarios desde otros módulos (CA-U07).
@@ -29,4 +30,11 @@ export interface ServicioConsultaUsuarios {
   consultarAlcanceDocente(id: string): Promise<AlcanceDocente | null>;
   listarDocentesPorCurso(cursoId: string): Promise<string[]>;
   listarSedesActivasDocente(id: string): Promise<{ id: string; nombre: string; tipoAsignacion: TipoAsignacionDocente }[]>;
+  /** Proyección pública sin datos de matrícula para planificación de otros módulos. */
+  listarCiclosAcademicos?(): Promise<CicloAcademicoPublico[]>;
+  consultarCicloAcademico?(id: string): Promise<CicloAcademicoPublico | null>;
+  /** Nombres de sedes para proyectar referencias públicas entre módulos. */
+  listarSedesAcademicas?(): Promise<{ id: string; nombre: string }[]>;
+  /** Ciclo de matrícula activo del estudiante, sin exponer otros datos de matrícula. */
+  consultarCicloMatricula?(id: string): Promise<string | null>;
 }

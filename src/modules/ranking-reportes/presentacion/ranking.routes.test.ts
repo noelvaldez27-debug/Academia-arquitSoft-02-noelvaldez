@@ -28,7 +28,7 @@ it('CA-RR03 devuelve el puesto propio y aplica los límites administrativos por 
   const base = '/api/v1/rankings/s';
   await http.get(base + '/propio').expect(401);
   const propio = await http.get(base + '/propio').set('x-actor', 'postulante').expect(200);
-  expect(propio.body).toEqual({ simulacroId: 's', definitiva: false, puntaje: 500,
+  expect(propio.body).toEqual({ simulacroId: 's', definitiva: false, esDemostracion: false, puntaje: 500,
     general: { puesto: 1, participantes: 2 }, carrera: { puesto: 1, participantes: 2 },
     sede: { puesto: 1, participantes: 1 } });
   await http.get(base).set('x-actor', 'postulante').expect(403);

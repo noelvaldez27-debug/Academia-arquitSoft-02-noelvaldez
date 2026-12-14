@@ -32,10 +32,11 @@ export class RankingReportesModule {
       intentos: async (id, despues) => (await rendicion.porSimulacro(id, despues)).map(fila => ({
         id: fila.id, simulacroId: fila.simulacroId, postulanteId: fila.postulanteId, carrera: fila.carrera, sedeId: fila.sedeId,
         condicion: fila.condicion, inicio: fila.inicio.toISOString(), cierre: fila.cierre?.toISOString() ?? null,
+        esDemostracion: fila.esDemostracion ?? false,
       })),
       calificaciones: async (id, despues) => (await resultados.porSimulacro(id, despues, undefined)).map(
-        ({ examenId, simulacroId, sedeId, puntajeCentesimos, correctas, incorrectas, omitidas, porCurso }) =>
-          ({ examenId, simulacroId, sedeId, puntajeCentesimos, correctas, incorrectas, omitidas, porCurso }),
+        ({ examenId, simulacroId, sedeId, esDemostracion, puntajeCentesimos, correctas, incorrectas, omitidas, porCurso }) =>
+          ({ examenId, simulacroId, sedeId, esDemostracion, puntajeCentesimos, correctas, incorrectas, omitidas, porCurso }),
       ),
     }, this.repositorio);
     this.worker = new RankingWorker(crearConexionRabbitMQ, async () => {

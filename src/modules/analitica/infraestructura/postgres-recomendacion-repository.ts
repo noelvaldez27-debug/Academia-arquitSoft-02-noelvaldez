@@ -12,7 +12,7 @@ export class PostgresRecomendacionRepository implements RecomendacionRepository 
     generar: () => Promise<Omit<Recomendacion, 'generadaEn'>>): Promise<Recomendacion> {
     const bd = await this.pool.connect();
     const clave = [postulanteId, huella, reglas];
-    const columnas = 'cursos, contenido, origen, generada_en AS "generadaEn"';
+    const columnas = 'cursos, contenido, origen, proveedor, generada_en AS "generadaEn"';
     try {
       await bd.query('BEGIN');
       await bd.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
@@ -23,11 +23,11 @@ export class PostgresRecomendacionRepository implements RecomendacionRepository 
       );
       let fila = rows[0];
       if (!fila) {
-        const { cursos, contenido, origen } = await generar();
+        const { cursos, contenido, origen, proveedor = 'DESCONOCIDO' } = await generar();
         const insertado = await bd.query<Fila>(
-          `INSERT INTO recomendaciones_analitica (postulante_id, huella, version_reglas, cursos, contenido, origen)
-           VALUES ($1,$2,$3,$4,$5,$6) RETURNING ${columnas}`,
-          [...clave, JSON.stringify(cursos), contenido, origen],
+          `INSERT INTO recomendaciones_analitica (postulante_id, huella, version_reglas, cursos, contenido, origen, proveedor)
+           VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING ${columnas}`,
+          [...clave, JSON.stringify(cursos), contenido, origen, proveedor],
         );
         fila = insertado.rows[0];
       }

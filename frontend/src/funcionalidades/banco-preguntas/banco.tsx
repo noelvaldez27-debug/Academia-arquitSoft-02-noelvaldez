@@ -24,7 +24,7 @@ export function ElegirCurso({ elegido, seleccionar, revision = 0 }: { elegido?: 
       seleccionarPagina(1);
     }}>
       <Campo id="buscar-curso" etiqueta="Buscar curso" name="cursoBuscar" type="search" maxLength={160} />
-      <Boton className="boton-secundario">Buscar</Boton>
+      <Boton icono="buscar" className="boton-secundario">Buscar</Boton>
     </form>
     {!consulta ? <Estado tipo="carga">Cargando cursos…</Estado> : consulta.error ? <Estado tipo="error">{consulta.error}</Estado> : <>
       <Selector nombre="curso" etiqueta="Curso" valor={consulta.datos?.datos.some(c => c.id === elegido?.id) ? elegido?.id : ''}
@@ -38,7 +38,8 @@ export function ElegirCurso({ elegido, seleccionar, revision = 0 }: { elegido?: 
 }
 
 export function GestionBanco() {
-  const { solicitar } = usarSesion();
+  const { solicitar, sesion } = usarSesion();
+  const puedeAdministrar = sesion?.perfil === 'general';
   const [curso, elegir] = useState<Curso>();
   const [revision, refrescar] = useState(0);
   const [mensaje, avisar] = useState('');
@@ -59,68 +60,75 @@ export function GestionBanco() {
   return <div className="mt-6 grid gap-6">
     {error && <Estado tipo="error">{error}</Estado>}
     {mensaje && <Estado>{mensaje}</Estado>}
-    <form className="flex flex-wrap items-end gap-3" onSubmit={e => {
+    {puedeAdministrar && <form className="flex flex-wrap items-end gap-3" onSubmit={e => {
       e.preventDefault();
       void operar(banco + '/cursos', 'POST', { nombre: new FormData(e.currentTarget).get('nombre') });
     }}>
       <Campo id="nuevo-curso" etiqueta="Nombre del curso nuevo" name="nombre" required />
       <Boton>Crear curso</Boton>
-    </form>
+    </form>}
     <ElegirCurso elegido={curso} seleccionar={elegir} revision={revision} />
-    {curso && <PreguntasCurso key={curso.id} curso={curso} revision={revision} operar={operar} />}
+    {curso && <PreguntasCurso key={curso.id} curso={curso} revision={revision} operar={operar} puedeAdministrar={puedeAdministrar} />}
   </div>;
 }
 
-function PreguntasCurso({ curso, revision, operar }: { curso: Curso; revision: number;
-  operar: (ruta: string, metodo: string, datos?: unknown) => Promise<void> }) {
+function PreguntasCurso({ curso, revision, operar, puedeAdministrar }: { curso: Curso; revision: number;
+  operar: (ruta: string, metodo: string, datos?: unknown) => Promise<void>; puedeAdministrar: boolean }) {
   const { solicitar } = usarSesion();
   const ruta = banco + '/cursos/' + curso.id;
   const temas = usarLectura<Tema[]>(ruta + '/temas', revision);
   const [cambios, refrescar] = useState(0);
-  const respuestas = usarLectura<Pregunta[]>(ruta + '/preguntas', revision + cambios);
+  const [pagina, cambiarPagina] = useState(1);
+  const [busqueda, escribirBusqueda] = useState('');
   const [q, buscar] = useState('');
   const [tema, seleccionarTema] = useState('');
   const [estado, seleccionarEstado] = useState('');
+  const parametros = new URLSearchParams({ pagina: String(pagina), limite: '20', q });
+  if (tema) parametros.set('temaId', tema);
+  if (estado) parametros.set('habilitada', String(estado === 'habilitada'));
+  const respuestas = usarLectura<Pagina<Pregunta>>(ruta + '/preguntas?' + parametros, revision + cambios);
   const [edicion, editar] = useState<Pregunta | 'nueva'>();
   const [seccion, mostrar] = useState<'preguntas' | 'temas' | 'docentes'>('preguntas');
   const [confirmado, confirmar] = useState(false);
-  const preguntas = (respuestas?.datos ?? []).filter(p => p.enunciado.toLocaleLowerCase('es').includes(q.toLocaleLowerCase('es').trim())
-    && (!tema || p.temaId === tema) && (!estado || p.habilitada === (estado === 'habilitada')));
-  const botones: Array<[typeof seccion, string]> = [['preguntas', 'Preguntas'], ['temas', 'Temas'], ['docentes', 'Docentes']];
+  const botones: Array<[typeof seccion, string]> = [['preguntas', 'Preguntas'], ['temas', 'Temas'],
+    ...(puedeAdministrar ? [['docentes', 'Docentes'] as [typeof seccion, string]] : [])];
   return <section className="grid gap-5" aria-label="Gestión del curso">
     <div className="flex flex-wrap gap-3">{botones.map(([id, texto]) => <Boton key={id} type="button" aria-pressed={seccion === id}
       className={seccion === id ? '' : 'boton-secundario'} onClick={() => mostrar(id)}>{texto}</Boton>)}</div>
     {seccion === 'preguntas' && <>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Campo id="buscar-pregunta" etiqueta="Buscar pregunta" type="search" value={q} onChange={e => buscar(e.currentTarget.value)} />
+        <form className="flex items-end gap-2" onSubmit={e => { e.preventDefault(); buscar(busqueda.trim()); cambiarPagina(1); }}>
+          <Campo id="buscar-pregunta" etiqueta="Buscar pregunta" type="search" value={busqueda} onChange={e => escribirBusqueda(e.currentTarget.value)} />
+          <Boton icono="buscar" className="boton-secundario">Buscar</Boton>
+        </form>
         <Selector nombre="temaFiltro" etiqueta="Tema" vacio="Todos los temas" valor={tema}
-          opciones={(temas?.datos ?? []).map(t => ({ valor: t.id, texto: t.nombre }))} onChange={seleccionarTema} />
+          opciones={(temas?.datos ?? []).map(t => ({ valor: t.id, texto: t.nombre }))} onChange={valor => { seleccionarTema(valor); cambiarPagina(1); }} />
         <Selector nombre="estadoFiltro" etiqueta="Estado" vacio="Todos los estados" valor={estado} opciones={[
           { valor: 'habilitada', texto: 'Habilitada' }, { valor: 'deshabilitada', texto: 'Deshabilitada' },
-        ]} onChange={seleccionarEstado} />
+        ]} onChange={valor => { seleccionarEstado(valor); cambiarPagina(1); }} />
       </div>
       {confirmado && <Estado>Pregunta guardada.</Estado>}
-      <Boton className="w-fit" onClick={() => { confirmar(false); editar('nueva'); }}>Nueva pregunta</Boton>
-      {edicion && <EditorPregunta key={edicion === 'nueva' ? edicion : edicion.id}
+      {puedeAdministrar && <Boton className="w-fit" onClick={() => { confirmar(false); editar('nueva'); }}>Nueva pregunta</Boton>}
+      {puedeAdministrar && edicion && <EditorPregunta key={edicion === 'nueva' ? edicion : edicion.id}
         inicial={edicion === 'nueva' ? undefined : edicion} habilitada={edicion === 'nueva' ? undefined : edicion.habilitada}
         temas={temas?.datos ?? []} cancelar={() => editar(undefined)} guardar={async datos => {
           await solicitar(edicion === 'nueva' ? ruta + '/preguntas' : banco + '/preguntas/' + edicion.id,
             { method: edicion === 'nueva' ? 'POST' : 'PUT', datos });
           editar(undefined); confirmar(true); refrescar(n => n + 1);
         }} />}
-      <Resultado lectura={respuestas} vacio={preguntas.length === 0} nombre="preguntas">
-        <ul className="grid gap-2">{preguntas.map(p => <li key={p.id} className="panel-acceso flex-wrap">
+      <Resultado lectura={respuestas} vacio={(respuestas?.datos?.datos ?? []).length === 0} nombre="preguntas">
+        <ul className="grid gap-2">{respuestas?.datos?.datos.map(p => <li key={p.id} className="panel-acceso flex-wrap">
           <div>{p.enunciado}<p className="text-sm">{p.habilitada ? 'Habilitada' : 'Deshabilitada'} · {p.propuestaId ? 'Propuesta aprobada' : 'Manual'}</p></div>
-          {p.propuestaId ? <span className="text-sm">Editar en Separatas</span> :
-            <Boton className="boton-secundario" onClick={() => { confirmar(false); editar(p); }}>Editar</Boton>}
+          {puedeAdministrar && (p.propuestaId ? <span className="text-sm">Editar en Separatas</span> :
+            <Boton className="boton-secundario" onClick={() => { confirmar(false); editar(p); }}>Editar</Boton>)}
         </li>)}</ul>
       </Resultado>
     </>}
-    {seccion === 'temas' && <Resultado lectura={temas} vacio={false} nombre="temas">
-      <form className="flex flex-wrap items-end gap-3" onSubmit={e => {
+    {seccion === 'temas' && <Resultado lectura={temas} vacio={!puedeAdministrar && (temas?.datos ?? []).length === 0} nombre="temas">
+      {puedeAdministrar && <form className="flex flex-wrap items-end gap-3" onSubmit={e => {
         e.preventDefault(); void operar(ruta + '/temas', 'POST', { nombre: new FormData(e.currentTarget).get('nombre') });
-      }}><Campo id="nuevo-tema" etiqueta="Tema nuevo" name="nombre" required /><Boton>Crear tema</Boton></form>
-      {(temas?.datos ?? []).map(t => <form key={t.id + t.nombre} className="flex flex-wrap items-end gap-3 rounded-xl border p-4" onSubmit={e => {
+      }}><Campo id="nuevo-tema" etiqueta="Tema nuevo" name="nombre" required /><Boton>Crear tema</Boton></form>}
+      {(temas?.datos ?? []).map(t => puedeAdministrar ? <form key={t.id + t.nombre} className="flex flex-wrap items-end gap-3 rounded-xl border p-4" onSubmit={e => {
         e.preventDefault(); void operar(banco + '/temas/' + t.id, 'PUT', { nombre: new FormData(e.currentTarget).get('nombre') });
       }}>
         <Campo id={'tema-' + t.id} etiqueta="Nombre del tema" name="nombre" defaultValue={t.nombre} required />
@@ -128,9 +136,13 @@ function PreguntasCurso({ curso, revision, operar }: { curso: Curso; revision: n
         <Boton type="button" className="boton-secundario" onClick={() => {
           if (window.confirm('¿Desactivar este tema?')) void operar(banco + '/temas/' + t.id + '/desactivar', 'PATCH');
         }}>Desactivar</Boton>
-      </form>)}
+      </form> : <p key={t.id} className="rounded-lg border border-slate-200 px-4 py-3">{t.nombre}</p>)}
     </Resultado>}
-    {seccion === 'docentes' && <Asignaciones ruta={ruta} revision={revision} operar={operar} />}
+    {seccion === 'preguntas' && <>
+      <p className="text-sm text-slate-600">Total en el alcance autorizado: {respuestas?.datos?.total ?? 0}</p>
+      <Paginador pagina={pagina} hayMas={Boolean(respuestas?.datos?.hayMas)} seleccionar={cambiarPagina} />
+    </>}
+    {seccion === 'docentes' && puedeAdministrar && <Asignaciones ruta={ruta} revision={revision} operar={operar} />}
   </section>;
 }
 
@@ -154,7 +166,7 @@ function Asignaciones({ ruta, revision, operar }: { ruta: string; revision: numb
     <Paginador pagina={paginaAsignados} hayMas={Boolean(asignados?.datos?.hayMas)} seleccionar={cambiarAsignados} />
     <form className="flex flex-wrap items-end gap-3" onSubmit={evento => {
       evento.preventDefault(); buscar(String(new FormData(evento.currentTarget).get('buscar')).trim()); cambiar(1);
-    }}><Campo id="buscar-docente" etiqueta="Buscar docente" type="search" name="buscar" maxLength={160} /><Boton>Buscar</Boton></form>
+    }}><Campo id="buscar-docente" etiqueta="Buscar docente" type="search" name="buscar" maxLength={160} /><Boton icono="buscar">Buscar</Boton></form>
     <Resultado lectura={docentes} vacio={docentes?.datos?.usuarios.length === 0} nombre="docentes">
       <ul className="grid gap-2">{docentes?.datos?.usuarios.map(d =>
         <li key={d.id} className="panel-acceso">{d.nombre}

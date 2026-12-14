@@ -18,6 +18,14 @@ export function crearRutasAnalitica(auth: MiddlewareAutenticacion,
     res.set('Cache-Control', 'no-store');
     res.json(await recomendacion.ejecutar(req.usuario!.id));
   });
+  router.post('/mi-recomendacion/demostracion/:simulacroId', auth.autenticar, postulante, async (req, res) => {
+    res.set('Cache-Control', 'no-store, private');
+    const simulacroId = String(req.params.simulacroId);
+    if (!simulacroId || simulacroId.length > 200) { res.status(404).json({ error: 'Recomendación no disponible.' }); return; }
+    const resultado = await recomendacion.ejecutar(req.usuario!.id, simulacroId);
+    if (resultado.estado === 'no_disponible') { res.status(404).json({ error: 'Recomendación no disponible.' }); return; }
+    res.json(resultado);
+  });
   router.get('/estadisticas', auth.autenticar, async (req, res) => {
     const actor = actorEstadisticas(req);
     const filtros = {

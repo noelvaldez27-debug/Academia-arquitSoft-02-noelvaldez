@@ -18,6 +18,9 @@ export function crearApp(opciones?: OpcionesServidor): Application {
   // El cuerpo ampliado solo admite imágenes acotadas en revisión/versionado de preguntas.
   app.use('/api/banco-preguntas/entregas/:id/propuestas/:propuestaId/validar', express.json({ limit: '2mb' }));
   app.use('/api/banco-preguntas/preguntas/:id/versiones', express.json({ limit: '2mb' }));
+  app.use('/api/banco-preguntas/importaciones-examen-pdf/:id/revision', express.json({ limit: '8mb' }));
+  app.use('/api/banco-preguntas/importaciones-examen-pdf/:id/confirmar', express.json({ limit: '256kb' }));
+  app.use('/api/banco-preguntas/simulacros/:simulacroId/preguntas-texto', express.json({ limit: '2mb' }));
   app.use(express.json());
 
   app.get('/health', (_req: Request, res: Response) => {

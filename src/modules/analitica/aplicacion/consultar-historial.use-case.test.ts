@@ -38,3 +38,41 @@ test('CA-AE01 y CA-AE02 conserva las notas y pondera preguntas de cada curso en 
     { cursoId: 'fisica', correctas: 1, incorrectas: 0, omitidas: 0, total: 1, desempeno: 100 },
   ]);
 });
+
+test('marca la nota de demostración y la excluye de rendimiento acumulado y recomendaciones', async () => {
+  const demo: ResultadoAcademico = {
+    examenId: 'demo-examen', simulacroId: 'demo-simulacro', postulanteId: 'p1', puntajeCentesimos: 22000,
+    correctas: 22, incorrectas: 78, omitidas: 0, esDemostracion: true,
+    porCurso: [{ cursoId: 'algebra', correctas: 5, incorrectas: 0, omitidas: 0 }],
+  };
+  const historial = new ConsultarHistorialUseCase(async (_postulanteId, cursor) => cursor ? [] : [demo], async () => [{
+    id: demo.examenId, postulanteId: 'p1', simulacroId: demo.simulacroId, sedeId: '3', cierre: new Date('2026-12-12T12:00:00Z'),
+  }], async ids => ids.map(id => ({ id, nombre: 'DEMOSTRACIÓN · Simulacro Integral DEMO 01' })));
+  await expect(historial.ejecutar('p1')).resolves.toMatchObject({
+    historial: [{ simulacroId: 'demo-simulacro', puntaje: 220, esDemostracion: true }],
+    porCurso: [], resultados: [],
+  });
+});
+
+test('solo incluye el resultado demo solicitado en el contexto explícito y mantiene limpio el historial ordinario', async () => {
+  const filas: ResultadoAcademico[] = [
+    { examenId: 'real', simulacroId: 'real-s', postulanteId: 'p1', puntajeCentesimos: 50000,
+      correctas: 50, incorrectas: 50, omitidas: 0, porCurso: [{ cursoId: 'algebra', correctas: 5, incorrectas: 1, omitidas: 0 }] },
+    { examenId: 'demo-1', simulacroId: 'demo-s1', postulanteId: 'p1', puntajeCentesimos: 22000,
+      correctas: 22, incorrectas: 78, omitidas: 0, esDemostracion: true,
+      porCurso: [{ cursoId: 'algebra', correctas: 2, incorrectas: 4, omitidas: 0 }] },
+    { examenId: 'demo-2', simulacroId: 'demo-s2', postulanteId: 'p1', puntajeCentesimos: 99000,
+      correctas: 99, incorrectas: 1, omitidas: 0, esDemostracion: true,
+      porCurso: [{ cursoId: 'fisica', correctas: 6, incorrectas: 0, omitidas: 0 }] },
+  ];
+  const casos = new ConsultarHistorialUseCase(async (_postulanteId, cursor) => cursor ? [] : filas,
+    async ids => filas.filter(fila => ids.includes(fila.examenId)).map(fila => ({ id: fila.examenId,
+      postulanteId: 'p1', simulacroId: fila.simulacroId, sedeId: 'central', cierre: new Date(0) })));
+  await expect(casos.ejecutar('p1')).resolves.toMatchObject({
+    porCurso: [{ cursoId: 'algebra', correctas: 5, incorrectas: 1 }], resultados: [{ examenId: 'real' }],
+  });
+  await expect(casos.ejecutar('p1', { simulacroId: 'demo-s1', incluirDemostracion: true })).resolves.toMatchObject({
+    historial: [{ simulacroId: 'demo-s1', puntaje: 220, esDemostracion: true }],
+    porCurso: [{ cursoId: 'algebra', correctas: 2, incorrectas: 4 }], resultados: [{ examenId: 'demo-1' }],
+  });
+});

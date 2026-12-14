@@ -51,7 +51,7 @@ export function GestionEntregas({ cargaPdfAdministrativaHabilitada = false }: { 
   const [cantidad, cambiarCantidad] = useState('');
   const [idsSeleccionados, seleccionarIds] = useState<string[]>([]);
   const [archivoSeleccionado, seleccionarArchivo] = useState<File | null>(null);
-  const [modoAdmin, cambiarModoAdmin] = useState<'banco' | 'pdf'>('banco');
+  const [modoAdmin, cambiarModoAdmin] = useState<'banco' | 'pdf'>(cargaPdfAdministrativaHabilitada ? 'pdf' : 'banco');
   const [idEntregaAdmin, abrirEntregaAdmin] = useState('');
   const [cursoPropuesta, cambiarCursoPropuesta] = useState<Record<string, string>>({});
 

@@ -87,4 +87,19 @@ describe('rutas de ciclos (CA-U22, CA-U23)', () => {
     expect(crear.statusCode).toBe(403);
     expect(cerrar.statusCode).toBe(403);
   });
+
+  it('solo crea ciclos con lunes inicial, sábado final y semanas completas', async () => {
+    const fechasValidas = await solicitar(router, 'post', '/ciclos', actor, {}, {
+      nombre: 'Ciclo sintético', iniciaEl: '2026-12-07', terminaEl: '2026-12-26',
+    });
+    expect(fechasValidas.statusCode).toBe(201);
+    const inicioIncorrecto = await solicitar(router, 'post', '/ciclos', actor, {}, {
+      nombre: 'Ciclo sintético', iniciaEl: '2026-12-08', terminaEl: '2026-12-26',
+    });
+    expect(inicioIncorrecto.statusCode).toBe(400);
+    const parcial = await solicitar(router, 'post', '/ciclos', actor, {}, {
+      nombre: 'Ciclo sintético', iniciaEl: '2026-12-07', terminaEl: '2026-12-18',
+    });
+    expect(parcial.statusCode).toBe(400);
+  });
 });

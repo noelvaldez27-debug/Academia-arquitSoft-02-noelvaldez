@@ -72,6 +72,9 @@ Se añadió la migración aditiva 035, dejando sede y ventana nulas en configura
 
 La rendición virtual consume los elementos visuales asociados a las preguntas incluidas en el snapshot del simulacro. La selección se congela únicamente desde las versiones exactas validadas de la sede configurada; el payload visible puede contener enunciado, alternativas y representación visual, pero no clave, solución ni documento original. La clave continúa disponible solo por el contrato interno de calificación. Se conserva intento único, orden, duración y sincronización.
 
+### Banco 40 · implementación validada de cierre y ausencias · 2026-12-11
+La migración aditiva 051 agrega `ausente_en` al padrón. Rendición genera automáticamente cierres para simulacros con padrón cuyo `fin_programado` venció; solo los completa cuando no hay intentos activos y todo intento iniciado tiene resultado persistido. En la misma sentencia transaccional marca únicamente los habilitados sin intento como ausentes y cierra de forma idempotente. No crea intentos ni resultados ficticios. Results consume el estado/participación mediante el puerto público de Rendición.
+
 ### Adenda CA-RE02 · contenido visual de la versión congelada
 
 La rendición virtual consume los elementos visuales asociados a las preguntas incluidas en el snapshot del simulacro. La selección se congela únicamente desde las versiones exactas validadas de la sede configurada; el payload visible puede contener enunciado, alternativas y representación visual, pero no clave, solución ni documento original. La clave continúa disponible solo por el contrato interno de calificación. Se conserva intento único, orden, duración y sincronización.
@@ -79,3 +82,13 @@ La rendición virtual consume los elementos visuales asociados a las preguntas i
 ### Criterio cuantitativo AC01 vigente para campañas · 2026-12-03
 
 La enmienda de proyecto `rendimiento-v2-2026-12-03` establece p95 ≤4 000 ms para REST habitual, ≤3 000 ms para guardar respuesta, ≤10 000 ms desde cierre a nota y ≤5 000 ms para consulta de ranking. Complementa el escenario cualitativo original; no cambia contratos, reglas académicas ni integridad. Los resultados anteriores no se recalculan. La campaña y AC03 siguen pendientes.
+
+### Flujo semanal: snapshot, vistas y cierre global · planificado
+
+**CA-RE10 / RF53:** examen virtual y cuadernillo usarán la misma versión aprobada y congelada de exactamente 100 preguntas; ambos omiten claves, marcas, soluciones y originales. Se mantienen modalidades virtual e impresa, intento único, ventana y reglas offline.
+
+**CA-RE11 / RF54 (redacción inicial, actualizada por decisión 2026-12-11):** el estudiante no accede a borrador, selección futura ni clave. El solucionario solo se consulta tras cierre global, nunca al finalizar un intento individual. La decisión posterior determina que los elegibles sin intento se registran como AUSENTE y no bloquean; todos los intentos iniciados sí deben estar finalizados y calificados.
+#### Banco 40 · verificación parcial inicial · 2026-12-11 (histórico)
+La proyección del examen continúa usando SimulacroVisible, sin claves; la integración del snapshot de 100 preguntas y del cuadernillo sin claves aprobó. El cierre global existente espera que cada intento iniciado termine y tenga resultado persistido. No contabiliza elegibles sin intento; no se altera ese comportamiento hasta definir si deben bloquear el cierre. No se libera el solucionario.
+#### Banco 40 · cierre global y ausencias · regla confirmada 2026-12-11
+La solicitud de cierre se acepta solo al terminar fin_programado. La finalización global espera que cada intento iniciado esté cerrado y calificado. Después registra como AUSENTE a cada habilitado sin intento, sin crear intento ni resultado, y marca el cierre global de forma idempotente. Los ausentes no bloquean el cierre. La API de Rendición expone una proyección interna de cierre y participación; Resultados no consulta sus tablas.

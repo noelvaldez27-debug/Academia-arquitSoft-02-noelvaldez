@@ -12,6 +12,7 @@ type Indicadores = Conteos & {
   cursoId: string; total: number; tasaAciertos: number; tasaErrores: number; tasaOmisiones: number;
 };
 interface Estadisticas {
+  esDemostracion?: boolean;
   intentosSinSedeHistorica: number;
   porCurso: Indicadores[];
   porTema: (Indicadores & { temaId: string | null; nombresHistoricos: string[] })[];
@@ -43,7 +44,7 @@ function TablaEstadisticas({ filas, titulo }: { filas: Fila[]; titulo: string })
   const limite = 20;
   return <div className="grid gap-3">
     <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={'Tabla desplazable ' + titulo.toLowerCase()}>
-      <table className="w-full text-left text-sm">
+      <table className="tabla-admin">
         <caption className="mb-2 text-left font-semibold">{titulo}</caption>
         <thead><tr>
           <th scope="col" className="p-2">Elemento evaluado</th>
@@ -133,6 +134,7 @@ export function EstadisticasAcademicas({ perfil }: { perfil: Exclude<Perfil, 'po
         aria-pressed={id === grupo} onClick={() => seleccionar(id)}>{nombre}</Boton>)}
     </div>
     <Consulta carga={datos}>{datos?.datos && <div className="panel-acceso grid gap-3">
+      {datos.datos.esDemostracion && <p role="status" className="text-sm font-semibold text-amber-900">ANALÍTICA DE DEMOSTRACIÓN · No corresponde a una evaluación real</p>}
       {datos.datos.intentosSinSedeHistorica > 0 &&
         <p className="text-sm">Intentos incluidos sin sede histórica: {datos.datos.intentosSinSedeHistorica}</p>}
       <TablaEstadisticas key={JSON.stringify([grupo, filtros, revision])} filas={filasDe(datos.datos, grupo, nombresCursos)}

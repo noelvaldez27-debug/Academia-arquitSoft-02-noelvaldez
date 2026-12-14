@@ -26,10 +26,8 @@ export class ProgramarSimulacroUseCase {
     let sedeId: string;
     if (actor.permiso === 'sede' && actor.sedeId && (!entrada.sedeId || entrada.sedeId === actor.sedeId)) {
       sedeId = actor.sedeId;
-    } else if (actor.permiso === 'general' && typeof entrada.sedeId === 'string' && /^[1-9]\d*$/.test(entrada.sedeId)) {
-      sedeId = entrada.sedeId;
     } else {
-      throw new ErrorBancoPreguntas('acceso', 'No tienes permiso para programar simulacros en esa sede.');
+      throw new ErrorBancoPreguntas('acceso', 'Solo el administrador de sede puede programar simulacros de su sede.');
     }
     const inicioProgramado = fechaISO(entrada.inicio);
     const finProgramado = fechaISO(entrada.fin);
