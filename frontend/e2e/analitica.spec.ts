@@ -3,6 +3,13 @@ import { expect, test } from '@playwright/test';
 test('compara resultados por tabla y solicita el refuerzo explícitamente', async ({ page }) => {
   let recomendaciones = 0;
   const token = 'cabecera.' + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 120 })).toString('base64url') + '.firma';
+  await page.route('**/api/**', ruta => {
+    const recurso = new URL(ruta.request().url()).pathname;
+    if (recurso.startsWith('/api/v1/examenes')) {
+      return ruta.fulfill({ json: [] });
+    }
+    return ruta.fulfill({ json: { datos: [], pagina: 1, hayMas: false } });
+  });
   await page.route('**/api/usuarios/login', ruta => ruta.fulfill({ json: {
     token, usuario: { id: 'demo', nombre: 'Postulante sintético', rol: 'POSTULANTE', sedeId: '1' },
   } }));
@@ -22,6 +29,7 @@ test('compara resultados por tabla y solicita el refuerzo explícitamente', asyn
   await page.getByLabel('Correo institucional').fill('postulante@example.test');
   await page.getByLabel('Contraseña', { exact: true }).fill('clave local de prueba');
   await page.getByRole('button', { name: 'Ingresar' }).click();
+  await expect(page).toHaveURL(/\/panel\/postulante\/[^/]+\/[^/]+$/);
   const nav = page.getByRole('navigation', { name: 'Navegación principal' });
   await nav.getByRole('link', { name: 'Analítica' }).click();
   const secciones = page.getByRole('navigation', { name: 'Secciones de Analítica' });
@@ -33,6 +41,7 @@ test('compara resultados por tabla y solicita el refuerzo explícitamente', asyn
   const region = page.getByRole('region', { name: 'Tabla desplazable de simulacros' });
   await region.focus();
   await expect(region).toBeFocused();
+
   await expect(page.getByRole('table', { name: 'Porcentajes y conteos por curso' })).toContainText('20.00 %');
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   const enlace = secciones.getByRole('link', { name: 'Recomendación' });

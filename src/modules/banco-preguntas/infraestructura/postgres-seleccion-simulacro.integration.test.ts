@@ -167,6 +167,7 @@ async function crearFixture(): Promise<Fixture> {
     await admin.query(`INSERT INTO versiones_simulacro(id,nombre,duracion_minutos,sede_id,inicio_programado,fin_programado,preguntas)
       VALUES ('migracion-060-demo','Demo legado sintético',180,1,now(),now()+interval '3 hours','[]'),
              ('migracion-060-ordinario','Simulacro ordinario sintético',180,1,now(),now()+interval '3 hours','[]')`);
+    await migrar('064_historial_reprocesamiento_examen_pdf.sql');
     await migrar('060_marcador_demo_snapshot_simulacro.sql');
     await migrar('061_proveedor_recomendacion_analitica.sql');
     await migrar('062_gestion_segura_borradores_simulacro.sql');

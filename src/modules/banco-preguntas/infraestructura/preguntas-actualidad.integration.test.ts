@@ -50,6 +50,8 @@ pruebaPostgres('CA-BP19/37 conserva procedencia de Actualidad, categoría separa
     await admin.query(`ALTER TABLE preguntas_actualidad_banco
       ADD COLUMN es_demostracion boolean NOT NULL DEFAULT false,
       ADD COLUMN autor_admin_id integer`);
+    await admin.query('CREATE TABLE usuarios (id integer PRIMARY KEY)');
+    await admin.query(await readFile(path.resolve(process.cwd(), 'migraciones/062_gestion_segura_borradores_simulacro.sql'), 'utf8'));
     await admin.query('COMMIT');
 
     pool = new Pool({ connectionString: url, options: `-c search_path=${schema}` });

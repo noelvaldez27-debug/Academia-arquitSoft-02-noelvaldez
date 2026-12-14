@@ -325,9 +325,11 @@ const rutasOpenApiBancoCompleto = {
       responses:{202:{description:'Importación recibida o repetición idempotente'},400:{description:'PDF, tamaño o clave idempotente inválidos'},401:{description:'Sesión ausente o inválida'},403:{description:'Solo AS puede mutar en su sede'},404:{description:'Borrador inexistente'},409:{description:'Borrador no vacío/publicado o idempotencia en conflicto'}},
     },
   },
-  '/api/banco-preguntas/importaciones-examen-pdf/{id}': {
+  '/api/banco-preguntas/importaciones-examen-pdf/{id}/reprocesar': {
     post:{...operacionBanco('AS reprocesa el PDF original sin recargarlo; archiva la extracción anterior no revisada y registra versión/resultado',202,['id']),
       responses:{202:{description:'Reprocesamiento incorporado al outbox'},401:{description:'Sesión ausente o inválida'},403:{description:'Solo AS de la sede propietaria'},404:{description:'Importación fuera de sede'},409:{description:'Extracción activa, revisada, confirmada o cancelada'}}},
+  },
+  '/api/banco-preguntas/importaciones-examen-pdf/{id}': {
     delete:{...operacionBanco('AS cancela una importación terminada sin borrar el original ni sus evidencias',200,['id']),
       responses:{200:{description:'Importación cancelada'},401:{description:'Sesión ausente o inválida'},403:{description:'Solo AS en su sede'},404:{description:'Importación fuera de sede'},409:{description:'El procesamiento sigue activo o la importación fue confirmada'}}},
     get: { ...operacionBanco('Consultar estado/propuestas; AG global y AS de su sede',200,['id']),responses:{

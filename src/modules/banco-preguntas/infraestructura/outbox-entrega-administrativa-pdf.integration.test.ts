@@ -31,6 +31,14 @@ pruebaPostgres('CA-BP13 aplica 037/038 y registra entrega/outbox atómicamente a
       VALUES ($1,2,'sim-async',17,$2,$3,'legacy-async-001')`,
       [legadoId, `entregas-administrativas/2/${legadoId}.pdf`, 'b'.repeat(64)]);
     await cliente.query(await readFile(path.resolve(process.cwd(), 'migraciones', '038_outbox_entregas_administrativas_pdf.sql'), 'utf8'));
+    await cliente.query(await readFile(path.resolve(process.cwd(), 'migraciones/062_gestion_segura_borradores_simulacro.sql'), 'utf8'));
+    // Proyeccion minima de 059 para entregas administrativas no integrales.
+    await cliente.query(`CREATE TABLE importaciones_examen_integral_pdf (
+      id uuid PRIMARY KEY,
+      entrega_id uuid NOT NULL UNIQUE REFERENCES entregas_administrativas_pdf(id),
+      estado text NOT NULL
+    )`);
+    await cliente.query(await readFile(path.resolve(process.cwd(), 'migraciones/064_historial_reprocesamiento_examen_pdf.sql'), 'utf8'));
     const conexion = { query: cliente.query.bind(cliente), connect: async () => ({ query: cliente.query.bind(cliente), release: () => undefined }) } as unknown as Pool;
     const repo = new PostgresEntregaAdministrativaPdfRepository(conexion);
     expect((await cliente.query('SELECT count(*)::int AS n FROM envios_entregas_administrativas_pdf')).rows[0].n).toBe(1);

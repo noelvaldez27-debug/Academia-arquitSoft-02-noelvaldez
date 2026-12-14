@@ -165,7 +165,7 @@ test('F7.10b: AS crea un borrador, gestiona RF50 por páginas, Actualidad y sele
   await expect(page.getByText(/Selección de Actualidad guardada/)).toBeVisible();
 });
 
-test('F7.10b: AG supervisa globalmente en lectura y la carga administrativa PDF permanece oculta', async ({ page }) => {
+test('F7.10b: AG supervisa globalmente en lectura y respeta la bandera PDF', async ({ page }) => {
   let mutaciones = 0;
   await page.route('**/api/**', async route => {
     const req = route.request();
@@ -197,8 +197,9 @@ test('F7.10b: AG supervisa globalmente en lectura y la carga administrativa PDF 
   await expect(region.getByRole('button', { name: 'Publicar simulacro integral' })).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Banco de preguntas' }).click();
   const tabs = page.getByRole('navigation', { name: 'Secciones de Banco de preguntas' });
-  await expect(tabs.getByRole('link', { name: 'Entregas de docentes' })).toHaveCount(0);
-  await expect(tabs.getByRole('link')).toHaveCount(4);
+  const pdfHabilitado = process.env.ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS === 'true';
+  await expect(tabs.getByRole('link')).toHaveCount(pdfHabilitado ? 5 : 4);
+  await expect(tabs.getByRole('link', { name: 'Entregas de docentes' })).toHaveCount(pdfHabilitado ? 1 : 0);
   expect(mutaciones).toBe(0);
 });
 

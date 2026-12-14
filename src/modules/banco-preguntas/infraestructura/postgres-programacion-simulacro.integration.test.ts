@@ -48,6 +48,8 @@ postgres('CA-BP20 solo programa un borrador integral completo, validado, ordenad
         ('integral-congelado','Integral congelado',180,'[]',7,'11111111-1111-4111-8111-111111111111',1);
     `);
     await cliente.query(await readFile(path.resolve(process.cwd(), 'migraciones/035_programacion_simulacros_por_sede.sql'), 'utf8'));
+    await cliente.query('CREATE TABLE usuarios (id integer PRIMARY KEY)');
+    await cliente.query(await readFile(path.resolve(process.cwd(), 'migraciones/062_gestion_segura_borradores_simulacro.sql'), 'utf8'));
     const cicloId='11111111-1111-4111-8111-111111111111';
     const planId='22222222-2222-4222-8222-222222222222';
     await cliente.query('INSERT INTO ciclos_academicos VALUES($1)',[cicloId]);

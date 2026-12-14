@@ -1,16 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-async function abrirEstudiantes(page: import('@playwright/test').Page) {
-  await expect(page).toHaveURL(/\/panel\/general\/usuarios\/estudiantes$/);
-  const ruta = new URL(page.url()).pathname;
-  if (!ruta.endsWith('/panel/general/usuarios/estudiantes')) {
-    await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Gestión de usuarios' }).click();
-    await page.getByRole('navigation', { name: 'Secciones de Gestión de usuarios' }).getByRole('link', { name: 'Estudiantes' }).click();
-  }
+async function abrirEstudiantes(page: import('@playwright/test').Page, perfil: 'sede' | 'general' = 'sede') {
+  await expect(page).toHaveURL(new RegExp(`/panel/${perfil}/usuarios/estudiantes$`));
 }
 
 async function abrirCargasExcel(page: import('@playwright/test').Page) {
-  await abrirEstudiantes(page);
+  await abrirEstudiantes(page, 'general');
   await page.getByRole('navigation', { name: 'Acciones de estudiantes' }).getByRole('link', { name: 'Importar Excel e historial' }).click();
 }
 
@@ -152,8 +147,7 @@ test('la carga Excel muestra progreso real y permite elegir el historial', async
   const id = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
   let subida = false;
   let consultas = 0;
-  let liberarCompletada!: () => void;
-  const finalizacionLiberada = new Promise<void>(resolve => { liberarCompletada = resolve; });
+  let completada = false;
   await page.route('**/api/usuarios**', async route => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith('/login')) return route.fulfill({ json: { token, usuario: { id: '1', nombre: 'Administración de prueba', rol: 'ADMINISTRADOR', sedeId: null } } });
@@ -169,9 +163,9 @@ test('la carga Excel muestra progreso real y permite elegir el historial', async
     }
     if (url.pathname.endsWith(id)) {
       consultas++;
-      if (consultas > 1) await finalizacionLiberada;
+
       return route.fulfill({ json: {
-        id, estado: consultas === 1 ? 'PROCESANDO' : 'COMPLETADA', totalFilas: 3, creadas: 1, recuperadas: 1,
+        id, estado: completada ? 'COMPLETADA' : 'PROCESANDO', totalFilas: 3, creadas: 1, recuperadas: 1,
         yaExistian: 0, rechazadas: 1, errores: [{ fila: 3, motivo: 'DNI inválido' }], avisos: [],
       } });
     }
@@ -182,6 +176,8 @@ test('la carga Excel muestra progreso real y permite elegir el historial', async
   await page.getByLabel('Contraseña', { exact: true }).fill('clave de prueba');
   await page.getByRole('button', { name: 'Ingresar' }).click();
   await abrirCargasExcel(page);
+  await expect(page).toHaveURL(/\/panel\/general\/usuarios\/estudiantes\/cargas$/);
+  await expect(page.getByText('No hay cargas en esta página.')).toBeVisible();
   await page.locator('input[type="file"]').setInputFiles({
     name: 'sintetico.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from('respuesta simulada'),
   });
@@ -190,10 +186,10 @@ test('la carga Excel muestra progreso real y permite elegir el historial', async
   await page.getByRole('button', { name: 'Enviar archivo' }).click();
   const detalle = page.getByRole('region', { name: 'Detalle de carga' });
   await expect(detalle.getByText('Procesando', { exact: true })).toBeVisible();
-  liberarCompletada();
+  completada = true;
   await expect(detalle.getByText('Completada', { exact: true })).toBeVisible({ timeout: 10_000 });
   await expect(detalle.getByText('Fila 3 · DNI inválido')).toBeVisible();
-  expect(consultas).toBe(2);
+  expect(consultas).toBeGreaterThanOrEqual(2);
   await expect(page.getByRole('region', { name: 'Historial de cargas' }).getByRole('button', { name: /Pendiente/ })).toBeVisible();
   await page.screenshot({ path: info.outputPath('cargas.png'), fullPage: true });
 });

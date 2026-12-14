@@ -20,6 +20,8 @@ for (const cuenta of roles) {
       if (ruta.endsWith('/login')) return route.fulfill({ json: { token, usuario: {
         id: '20', nombre: 'Cuenta sintética', rol: cuenta.rol, sedeId: cuenta.sedeId,
       } } });
+      if (ruta === '/api/usuarios') return route.fulfill({ json: { usuarios: [], pagina: 1, limite: 15, total: 0 } });
+      if (ruta === '/api/usuarios/estudiantes/opciones') return route.fulfill({ json: { carreras: [], ciclos: [] } });
       if (ruta === '/api/usuarios/sedes') return route.fulfill({ json: [{ id: '2', nombre: 'Hana' }, { id: '3', nombre: 'Urin' }] });
       if (ruta === '/api/banco-preguntas/materiales/sede-asignada') return route.fulfill({ json: { id: '2', nombre: 'Hana' } });
       if (ruta === '/api/usuarios/docentes/mis-sedes') return route.fulfill({ json: [{ id: '2', nombre: 'Hana', tipoAsignacion: 'TITULAR_TEORIA' }] });
@@ -66,10 +68,9 @@ for (const cuenta of roles) {
     await page.getByLabel('Contraseña', { exact: true }).fill('clave sintética');
     await page.getByRole('button', { name: 'Ingresar' }).click();
     await expect(page).toHaveURL(new RegExp(`/panel/${cuenta.perfil}/`));
-    await page.evaluate((ruta) => {
-      window.history.pushState({}, '', ruta);
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    }, `/panel/${cuenta.perfil}/banco/materiales`);
+    await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Banco de preguntas', exact: true }).click();
+    await page.locator(`a[href="/panel/${cuenta.perfil}/banco/materiales"]`).click();
+    await expect(page).toHaveURL(new RegExp(`/panel/${cuenta.perfil}/banco/materiales$`));
     await expect(page.getByText(cuenta.descripcion, { exact: true })).toBeVisible();
     if (cuenta.perfil === 'postulante') {
       await expect(page.getByLabel('Semana')).toBeVisible();

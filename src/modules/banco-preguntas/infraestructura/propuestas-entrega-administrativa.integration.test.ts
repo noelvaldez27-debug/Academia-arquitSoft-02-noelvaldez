@@ -32,6 +32,17 @@ pruebaPostgres('CA-BP13 persiste propuestas sin clave y valida solo dentro del a
       const nombre = `${String(numero).padStart(3, '0')}_${nombresMigracion[numero]}.sql`;
       await cliente.query(await readFile(path.resolve(process.cwd(), 'migraciones', nombre), 'utf8'));
     }
+    await cliente.query(await readFile(path.resolve(process.cwd(), 'migraciones/062_gestion_segura_borradores_simulacro.sql'), 'utf8'));
+    await cliente.query(`CREATE TABLE preguntas_actualidad_banco (
+      id text PRIMARY KEY,
+      sede_id integer,
+      estado text,
+      fuente_url text NOT NULL,
+      publicada_en timestamptz NOT NULL,
+      consultada_en timestamptz NOT NULL
+    )`);
+    await cliente.query(await readFile(path.resolve(process.cwd(), 'migraciones/059_importacion_examen_integral_pdf.sql'), 'utf8'));
+    await cliente.query(await readFile(path.resolve(process.cwd(), 'migraciones/064_historial_reprocesamiento_examen_pdf.sql'), 'utf8'));
     const pool = { query: cliente.query.bind(cliente), connect: async () => ({ query: cliente.query.bind(cliente), release: () => undefined }) } as unknown as Pool;
     const repo = new PostgresEntregaAdministrativaPdfRepository(pool); const id = randomUUID();
     const entrega = new EntregaAdministrativaPdf({ id, sedeId:'2', simulacroId:'sim-1', administradorId:'17',
