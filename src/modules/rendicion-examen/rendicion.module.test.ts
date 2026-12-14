@@ -6,8 +6,9 @@ import { ErrorBancoPreguntas } from '../banco-preguntas';
 import { MiddlewareAutenticacion, RolUsuario, ServicioConsultaUsuarios } from '../usuarios';
 import { RendicionModule } from './rendicion.module';
 import { rutasOpenApiRendicion } from './presentacion/rendicion.openapi';
+import type { FuentesPadron } from './infraestructura/transaccion-examen';
 
-function preparar() {
+function preparar(fuentesPadron?: FuentesPadron) {
   const inicioProgramado = new Date(Date.now() - 60_000);
   const finProgramado = new Date(Date.now() + 3600_000);
   const fila = { id: 'e', postulanteId: 'u', simulacroId: 's', inicio: new Date(),
@@ -16,6 +17,8 @@ function preparar() {
   let transferenciaOculta = false;
   let respuestas: unknown[] = [];
   const query = jest.fn(async (sql: string, valores: unknown[] = []) => {
+    if (sql.includes('FROM padrones_simulacro_rendicion p WHERE simulacro_id')) return { rows: [] };
+    if (sql.includes('INSERT INTO padrones_simulacro_rendicion')) return { rows: [{ cicloId: 'ciclo-central', habilitadoEn: new Date(0) }] };
     if (sql.trimStart().startsWith('SELECT estado FROM transferencias_simulacro_demostracion')) {
       return { rows: transferenciaOculta ? [{ estado: 'OCULTA' }] : [] };
     }
@@ -75,13 +78,38 @@ function preparar() {
         ] };
       },
     }),
-  }, auth as unknown as MiddlewareAutenticacion, usuarios);
+  }, auth as unknown as MiddlewareAutenticacion, usuarios, undefined, fuentesPadron);
   const http = request(crearApp({ rutasRendicion: modulo.rutas, rutasOpenApiAdicionales: rutasOpenApiRendicion }));
   return { http, modulo, marca, query, release, redis, ocultarTransferencia: () => { transferenciaOculta = true; } };
 }
 
 const ruta = '/api/v1/examenes';
 const iniciar = ruta + '/iniciar';
+
+it('CA-VS03 consolida en el cliente transaccional el padrón activo de la sede programada', async () => {
+  const estudiantes = Array.from({ length: 24 }, (_, i) => ({ postulanteId: `postulante-${i + 1}`,
+    sedeId: '1', carrera: 'INGENIERIA', condicion: 'MATRICULADO' as const }));
+  const bloquearAbierto = jest.fn();
+  const habilitados = jest.fn().mockResolvedValue(estudiantes);
+  const { modulo, query } = preparar({
+    requierePadron: () => async () => true,
+    ciclos: () => ({ bloquearAbierto, habilitados, sigueVinculado: async () => true }),
+  });
+  const tx = { query };
+  const contexto = { simulacroId: 'simulacro-publicacion', cicloId: 'ciclo-central', sedeId: '1', administradorId: 'as-central' };
+
+  await expect(modulo.consolidarPadronEnPublicacion(tx as never, contexto)).resolves.toBeUndefined();
+
+  expect(bloquearAbierto).toHaveBeenCalledWith('ciclo-central');
+  expect(habilitados).toHaveBeenCalledWith('ciclo-central', '1');
+  const insercion = query.mock.calls.find(([sql]) => sql.includes('INSERT INTO habilitados_simulacro_rendicion'));
+  expect(insercion).toBeDefined();
+  const parametros = insercion?.[1] as unknown[] | undefined;
+  const roster = JSON.parse(String(parametros?.[1])) as { sedeId: string }[];
+  expect(roster).toHaveLength(24);
+  expect(roster.every(estudiante => estudiante.sedeId === '1')).toBe(true);
+  expect(parametros?.[0]).toBe('simulacro-publicacion');
+});
 
 it('CA-TD06 mantiene inaccesible el solucionario de una transferencia ocultada', async () => {
   const { modulo, query, ocultarTransferencia } = preparar();

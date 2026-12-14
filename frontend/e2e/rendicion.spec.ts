@@ -123,6 +123,7 @@ test('guarda cambios sin conexión, reenvía el mismo ID tras perder la confirma
 
 test('bloquea marcas al vencer y espera el cierre efectivo sin enviar un cierre manual', async ({ page }) => {
   let consultas = 0;
+  let cierreServidorConfirmado = false;
   const token = 'cabecera.' + Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 120 })).toString('base64url') + '.firma';
   await page.route('**/api/**', route => {
     const ruta = new URL(route.request().url()).pathname;
@@ -134,7 +135,7 @@ test('bloquea marcas al vencer y espera el cierre efectivo sin enviar un cierre 
     expect(route.request().method()).toBe('GET');
     consultas++;
     return route.fulfill({ json: { ...intento, tiempoRestanteMs: 0,
-      estado: consultas > 1 ? 'FINALIZADO' : 'ACTIVO', cierre: consultas > 1 ? ahora.toISOString() : null } });
+      estado: cierreServidorConfirmado ? 'FINALIZADO' : 'ACTIVO', cierre: cierreServidorConfirmado ? ahora.toISOString() : null } });
   });
   await page.goto('/acceso');
   await page.getByLabel('Correo institucional').fill('postulante@example.test');
@@ -145,6 +146,7 @@ test('bloquea marcas al vencer y espera el cierre efectivo sin enviar un cierre 
   await page.getByRole('button', { name: 'Reanudar intento' }).click();
   await page.getByRole('button', { name: 'Abrir intento' }).click();
   await expect(page.getByRole('radio', { name: 'A · Uno' })).toBeDisabled();
+  cierreServidorConfirmado = true;
   await expect(page.getByText(/servidor confirmó la finalización/)).toBeVisible();
   expect(consultas).toBeGreaterThanOrEqual(2);
 });

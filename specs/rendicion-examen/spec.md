@@ -30,6 +30,12 @@ El módulo conserva las cuatro capas de ADR-002. Usa los contratos públicos de 
 
 CA-VS02 y CA-VS03 verifican que la habilitación y los inicios concurrentes respeten el padrón congelado. El cierre de ciclo comprueba intentos y simulacros sin interrumpir el procesamiento de calificaciones. Ver [SDD de validación](../validacion-sprint-2/spec.md).
 
+La publicación normal de un simulacro integral por AS crea el padrón de rendición en la misma transacción PostgreSQL que congela el snapshot. Solo se incluyen postulantes activos, con matrícula vigente en el ciclo del simulacro y cuya sede coincide con la sede persistida; la sede y el ciclo se derivan de la configuración, no del cliente. Si la creación del padrón falla, también se revierte la publicación. No se requiere una aprobación posterior de AG.
+
+El endpoint autenticado de AG para consolidar un padrón existente se conserva como mecanismo de recuperación de simulacros publicados legados que carezcan de padrón. No interviene en la publicación normal nueva. La consulta del estudiante continúa condicionada al padrón, al vínculo vigente al ciclo, la sede y la ventana programada.
+
+**CA-VS04 · publicación y habilitación atómicas:** al publicar un AS de su propia sede, el backend congela el snapshot completo y crea, en la misma transacción, un padrón idempotente con todos los postulantes activos matriculados en ese ciclo y sede. Ninguna matrícula de otra sede se agrega. Un fallo de consulta o persistencia revierte ambas escrituras; el reintento no duplica el snapshot ni los habilitados. AG no debe aprobar adicionalmente la publicación.
+
 ### Revisión aprobada de condición derivada del ciclo
 
 Una membresía válida a ciclo abierto determina MATRICULADO para las nuevas altas y recuperaciones. Al congelar un intento, si la condición persistida está nula pero la membresía activa demuestra la inscripción, se congela MATRICULADO. Valores históricos explícitos y snapshots existentes no se reescriben. La pertenencia autorizada sigue siendo obligatoria para rendir.

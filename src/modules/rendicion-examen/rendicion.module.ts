@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Redis } from 'ioredis';
-import { Pool } from 'pg';
+import { Pool, PoolClient } from 'pg';
 import { BancoPreguntasModule, ErrorBancoPreguntas } from '../banco-preguntas';
 import { MiddlewareAutenticacion, RolUsuario, ServicioConsultaUsuarios } from '../usuarios';
 import { crearConexionRabbitMQ } from '../../compartido/infraestructura';
@@ -14,13 +14,14 @@ import { DespacharExamenes } from './infraestructura/despachar-examenes';
 import { PostgresExamenRepository } from './infraestructura/postgres-examen-repository';
 import { RabbitmqExamenAdapter } from './infraestructura/rabbitmq-examen.adapter';
 import { RedisRespuestasAdapter } from './infraestructura/redis-respuestas.adapter';
-import { crearTransaccionExamen } from './infraestructura/transaccion-examen';
+import { crearTransaccionExamen, FuentesPadron } from './infraestructura/transaccion-examen';
 import { ExamenController } from './presentacion/examen.controller';
 import { crearRutasExamen } from './presentacion/examen.routes';
 import { crearRutasCierreSimulacro } from './presentacion/cierre-simulacro.routes';
 import { PostgresCierreSimulacro } from './infraestructura/postgres-cierre-simulacro';
 import { CompletarCierreSimulacro } from './aplicacion/cerrar-simulacro.use-case';
 import { PostgresPadronSimulacro } from './infraestructura/postgres-padron-simulacro';
+import type { ContextoPadronPublicacion } from '../../compartido/aplicacion/contexto-padron-publicacion';
 
 import { ListarSimulacrosUseCase } from './aplicacion/listar-simulacros.use-case';
 import { consultarOpcionesRendicion } from './infraestructura/postgres-opciones-rendicion';
@@ -33,11 +34,13 @@ export class RendicionModule {
   private readonly despachar: DespacharExamenes;
   private readonly cierres: PostgresCierreSimulacro;
   private readonly consultarProgramacion: (id: string) => Promise<{ sedeId: string; inicioProgramado: Date; finProgramado: Date } | null>;
+  private readonly fuentesPadron?: FuentesPadron;
 
   constructor(pool: Pool, redis: Redis, banco: Pick<BancoPreguntasModule,
     'consultasVersionadas' | 'existeSimulacro' | 'nombresSimulacros' | 'consultarProgramacionSimulacro' | 'programacionesSimulacro'>,
     auth: MiddlewareAutenticacion, usuarios?: ServicioConsultaUsuarios,
     habilitar?: Parameters<typeof crearTransaccionExamen>[2], fuentesPadron?: Parameters<typeof crearTransaccionExamen>[3]) {
+    this.fuentesPadron = fuentesPadron;
     const reloj = () => new Date();
     const examenes = new PostgresExamenRepository(pool);
     this.cierres = new PostgresCierreSimulacro(pool, pool);
@@ -97,6 +100,18 @@ export class RendicionModule {
     };
     this.expirar = new ExpirarExamenes(examenes, finalizar, reloj, informarError);
     this.despachar = new DespacharExamenes(pool, new RabbitmqExamenAdapter(crearConexionRabbitMQ), temporales);
+  }
+
+  async consolidarPadronEnPublicacion(
+    tx: Pick<PoolClient, 'query'>,
+    contexto: ContextoPadronPublicacion,
+  ): Promise<void> {
+    if (!this.fuentesPadron) throw new Error('La fuente de matrículas no está configurada.');
+    const ciclos = this.fuentesPadron.ciclos(tx);
+    await ciclos.bloquearAbierto(contexto.cicloId);
+    const padrones = new PostgresPadronSimulacro(tx);
+    await padrones.consolidar(contexto.simulacroId, contexto.cicloId, contexto.administradorId,
+      await ciclos.habilitados(contexto.cicloId, contexto.sedeId));
   }
 
   iniciarTrabajos(contarCalificados: (ids: string[]) => Promise<number>): void {

@@ -26,7 +26,7 @@ import { crearRutasTemas } from './presentacion/tema.routes';
 
 import type { CacheConsultas } from '../../compartido/aplicacion/cache-consultas.port';
 import { consultarVersionVisible } from './infraestructura/cache-version-visible';
-import { PostgresEntregaPreguntasRepository } from './infraestructura/postgres-entrega-preguntas-repository';
+import { ConsolidarPadronPublicacion, PostgresEntregaPreguntasRepository } from './infraestructura/postgres-entrega-preguntas-repository';
 import { SubirEntregaPreguntasUseCase } from './aplicacion/subir-entrega-preguntas.use-case';
 import { Sha256ContenidoAdapter } from './infraestructura/sha256-contenido.adapter';
 import { GestionarEntregasPreguntasUseCase } from './aplicacion/gestionar-entregas-preguntas.use-case';
@@ -82,6 +82,7 @@ export class BancoPreguntasModule {
       alternativas: Record<'A'|'B'|'C'|'D'|'E', string>; correcta: string; sustento?: string; visuales?: unknown }>;
   } | null>;
   private readonly repositorios: RepositoriosBanco;
+  private readonly repositorioEntregas: PostgresEntregaPreguntasRepository;
 
   constructor(pool: Pool, auth: MiddlewareAutenticacion, almacen: AlmacenArchivos, maxBytes: number,
     usuarios?: ServicioConsultaUsuarios, private readonly cacheConsultas?: CacheConsultas) {
@@ -171,7 +172,7 @@ export class BancoPreguntasModule {
       consultarAlcanceDocente: async () => null,
       listarSedesActivasDocente: async () => [],
     };
-    const entregas = new PostgresEntregaPreguntasRepository(pool);
+    const entregas = this.repositorioEntregas = new PostgresEntregaPreguntasRepository(pool);
     const titularVigente = async (docenteId: string, sedeId: string, cursoId: string) => {
       const alcance = await consultaUsuarios.consultarAlcanceDocente(docenteId);
       const vinculos = await consultaUsuarios.listarSedesActivasDocente(docenteId);
@@ -209,6 +210,10 @@ export class BancoPreguntasModule {
     this.rutas.use(crearRutasCuadernillo(new DescargarCuadernilloUseCase(
       new PostgresCuadernilloRepository(pool), new PdfKitGeneradorCuadernillo(),
     ), auth));
+  }
+
+  configurarConsolidacionPadron(callback: ConsolidarPadronPublicacion): void {
+    this.repositorioEntregas.configurarConsolidacionPadron(callback);
   }
 
   consultasVersionadas(transaccion: Pick<Pool, 'query'>,

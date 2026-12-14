@@ -9,11 +9,13 @@ const entrega: EntregaPregunta = {
   claveIdempotencia: 'clave-sintetica', huellaSha256: 'a'.repeat(64), estado: 'RECIBIDA', motivoError: null,
 };
 
-function preparar() {
+function preparar(consolidarPadron?: (tx: unknown, contexto: unknown) => Promise<void>) {
   const query = jest.fn();
   const cliente = { query, release: jest.fn() };
   const bd = { query, connect: jest.fn().mockResolvedValue(cliente) };
-  return { repo: new PostgresEntregaPreguntasRepository(bd as never), query, cliente };
+  const repo = new PostgresEntregaPreguntasRepository(bd as never);
+  if (consolidarPadron) repo.configurarConsolidacionPadron(consolidarPadron as never);
+  return { repo, query, cliente };
 }
 
 test('CA-BP10 solo abre una entrega antes de publicar para el curso y sede configurados', async () => {
@@ -148,7 +150,11 @@ test('CA-BP18 no publica un simulacro parcial y ordena cuotas según el examen',
 });
 
 test('CA-BP37 publica una única versión integral de 100 preguntas con Actualidad en posiciones 96–100', async () => {
-  const { repo, query } = preparar();
+  const consolidarPadron = jest.fn(async (tx: unknown) => {
+    expect(tx).toBe(cliente);
+    expect(query.mock.calls.at(-1)?.[0]).toContain('INSERT INTO versiones_simulacro');
+  });
+  const { repo, query, cliente } = preparar(consolidarPadron);
   const contenido = (indice: string) => ({ enunciado:`Pregunta sintética ${indice}`,
     alternativas:{A:'a',B:'b',C:'c',D:'d',E:'e'},correcta:'A' });
   const categorias = DISTRIBUCION_SIMULACRO_INTEGRAL.filter(categoria => categoria.codigo !== 'actualidad');
@@ -173,7 +179,7 @@ test('CA-BP37 publica una única versión integral de 100 preguntas con Actualid
     .mockResolvedValueOnce({}) // insert immutable snapshot
     .mockResolvedValueOnce({}); // COMMIT
 
-  await expect(repo.publicar('simulacro-integral-sintetico')).resolves.toBeUndefined();
+  await expect(repo.publicar('simulacro-integral-sintetico', 'administrador-sede-sintetico')).resolves.toBeUndefined();
   const sqlInsert = query.mock.calls[7][0] as string;
   const params = query.mock.calls[7][1] as unknown[];
   expect(sqlInsert).toContain('INSERT INTO versiones_simulacro');
@@ -184,7 +190,44 @@ test('CA-BP37 publica una única versión integral de 100 preguntas con Actualid
     .toEqual(Array.from({length:5},()=>['actualidad','actualidad']));
   expect(snapshot[0].cursoId).toBe('razonamiento-verbal');
   expect(snapshot[94].cursoId).toBe('civica');
+  expect(consolidarPadron).toHaveBeenCalledWith(cliente, {
+    simulacroId: 'simulacro-integral-sintetico', sedeId: '2',
+    cicloId: '11111111-1111-4111-8111-111111111111', administradorId: 'administrador-sede-sintetico',
+  });
   expect(query.mock.calls.at(-1)?.[0]).toBe('COMMIT');
+});
+
+test('CA-BP37 revierte el snapshot si falla la consolidación del padrón en la transacción de publicación', async () => {
+  const consolidarPadron = jest.fn().mockRejectedValue(new Error('No se pudo consolidar el padrón.'));
+  const { repo, query } = preparar(consolidarPadron);
+  const academicas = DISTRIBUCION_SIMULACRO_INTEGRAL.filter(c => c.codigo !== 'actualidad')
+    .flatMap(c => Array.from({ length: c.cantidad }, (_, i) => ({
+      preguntaId: `${c.codigo}-${i + 1}`, numeroVersion: 1, sedeId: '2', cursoId: c.codigo,
+      habilitada: true, estado: 'VALIDADA', validadaPor: 'docente', validadaEn: new Date(),
+      autorDocenteId: 'docente', requiereRevisionFuente: false, orden: i + 1,
+      contenido: { enunciado: 'Pregunta sintética', alternativas: { A:'a',B:'b',C:'c',D:'d',E:'e' }, correcta:'A' },
+    })));
+  const actualidad = Array.from({ length: 5 }, (_, i) => ({ id:`act-${i}`, sedeId:'2',
+    contenido:{ enunciado:'Pregunta de actualidad', alternativas:{ A:'a',B:'b',C:'c',D:'d',E:'e' }, correcta:'A' },
+    fuenteUrl:`https://example.test/${i}`, publicadaEn:new Date(), consultadaEn:new Date(), sustento:'Referencia', estado:'VALIDADA', orden:i+1 }));
+  query.mockImplementation(async (sql: string) => {
+    if (sql.includes('FROM configuraciones_simulacro')) return { rows:[{ id:'simulacro-integral-sintetico', nombre:'Integral',
+      duracionMinutos:60, sedeId:'2', cicloId:'11111111-1111-4111-8111-111111111111', semana:1,
+      inicioProgramado:new Date(), finProgramado:new Date() }] };
+    if (sql.includes('SELECT EXISTS (SELECT 1 FROM versiones_simulacro')) return { rows:[{ publicado:false }] };
+    if (sql.includes('FROM cantidades_curso_simulacro')) return { rows:DISTRIBUCION_SIMULACRO_INTEGRAL
+      .filter(c=>c.codigo!=='actualidad').map(c=>({ cursoId:c.codigo, cantidad:c.cantidad })) };
+    if (sql.includes('FROM seleccion_preguntas_simulacro s')) return { rows:academicas };
+    if (sql.includes('FROM seleccion_preguntas_actualidad_simulacro s')) return { rows:actualidad };
+    if (sql.includes('FROM entregas_preguntas')) return { rows:[] };
+    return { rows:[] };
+  });
+
+  await expect(repo.publicar('simulacro-integral-sintetico', 'as-sintetico'))
+    .rejects.toThrow('No se pudo consolidar el padrón.');
+  expect(query.mock.calls.some(([sql]) => typeof sql === 'string' && sql.includes('INSERT INTO versiones_simulacro'))).toBe(true);
+  expect(query.mock.calls.at(-1)?.[0]).toBe('ROLLBACK');
+  expect(query.mock.calls.some(([sql]) => sql === 'COMMIT')).toBe(false);
 });
 
 test('las opciones docentes de simulacro filtran por curso, sede y estado no publicado', async () => {

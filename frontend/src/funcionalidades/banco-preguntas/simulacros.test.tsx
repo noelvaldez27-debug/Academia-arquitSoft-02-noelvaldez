@@ -120,6 +120,28 @@ it('RF50 deja al administrador general en consulta global, sin acciones de escri
   expect(solicitar.mock.calls.some(([, opciones]) => opciones?.method === 'POST' || opciones?.method === 'PUT')).toBe(false);
 });
 
+it('permite solo a AG consolidar el padrón del simulacro vigente usando el cliente autenticado', async () => {
+  const inicioProgramado = new Date(Date.now() - 60_000).toISOString();
+  const finProgramado = new Date(Date.now() + 60 * 60_000).toISOString();
+  const vigente = { ...simulacro, inicioProgramado, finProgramado, sedeId: '3' };
+  const rutaLista = '/api/banco-preguntas/simulacros?pagina=1';
+  const rutaConfiguracion = `/api/banco-preguntas/simulacros/${vigente.id}`;
+  const rutaHabilitar = `/api/v1/examenes/simulacros/${vigente.id}/habilitar`;
+  solicitar.mockImplementation(async (ruta: string, opciones?: { method?: string; datos?: unknown }) => {
+    if (ruta === rutaLista) return { datos: [vigente], pagina: 1, hayMas: false };
+    if (ruta === rutaConfiguracion && !opciones?.method) return { ...vigente, cicloId: 'ciclo-central' };
+    if (ruta === rutaHabilitar && opciones?.method === 'POST') return { simulacroId: vigente.id, cicloId: 'ciclo-central' };
+    return undefined;
+  });
+
+  render(<GestionSimulacros />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Habilitar estudiantes para rendir' }));
+  await waitFor(() => expect(solicitar).toHaveBeenCalledWith(rutaHabilitar, {
+    method: 'POST', datos: { cicloId: 'ciclo-central' }, mensajeValidacionSeguro: true, mensajeConflictoSeguro: true,
+  }));
+  expect(await screen.findByText('Padrón de rendición consolidado para la sede y el ciclo del simulacro.')).toBeVisible();
+});
+
 it('RF62 permite a AS editar nombre y duración de su borrador, conservando sede y selección', async () => {
   configurarSesion(sede);
   const existente = { ...simulacro, preguntas: ['pregunta-manual'], cicloId: 'ciclo-sintetico', semana: 1,

@@ -102,6 +102,8 @@ Consolidación F2.C: pruebas de edición, alternativas en blanco, cambio de clav
 
 F3.1 usa GET /api/v1/examenes/simulacros, POST /iniciar y GET /{id}. La ficha impresa y la vista virtual comparten intento y orden. La cuenta regresiva usa el tiempo restante informado por el servidor y un reloj monotónico local; el backend sigue decidiendo vigencia y cierre. El catálogo muestra referencia y fecha disponible, porque el modelo de simulacro no tiene título.
 
+El Administrador General puede consolidar el padrón de un simulacro publicado con ventana vigente mediante POST `/api/v1/examenes/simulacros/{id}/habilitar`; la pantalla obtiene el ciclo desde la configuración consultada con el cliente autenticado. El backend conserva la autorización AG, deriva la sede de la programación y congela únicamente postulantes activos vinculados al ciclo y sede correspondientes. La acción es idempotente. AS no recibe este control.
+
 ### Sincronización en Rendición
 
 Las operaciones se guardan en IndexedDB antes de enviarse. Se identifican por cuenta e intento, número de pregunta, revisión inicial e ID idempotente. El cliente envía en orden, relee el intento antes de cada lote y conserva el mismo ID si pierde la respuesta de confirmación. Ante un conflicto relee el estado y pide aceptar la marca confirmada antes de volver a marcar. La interfaz diferencia confirmadas y pendientes y advierte antes de salir. No se almacenan JWT, contraseñas, DNI ni claves correctas.

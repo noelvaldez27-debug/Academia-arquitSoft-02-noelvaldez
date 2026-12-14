@@ -543,7 +543,7 @@ const rutasOpenApiBancoCompleto = {
       parameters:[{name:'simulacroId',in:'path',required:true,schema:texto},{name:'solicitudId',in:'path',required:true,schema:{...texto,format:'uuid'}},{name:'sedeId',in:'query',required:true,schema:texto}] },
   },
   '/api/banco-preguntas/simulacros/{simulacroId}/publicar': {
-    post: operacionBanco('Publicar una selección completa de 100 preguntas y congelar su versión (solo AS de su sede)', 200, ['simulacroId']),
+    post: operacionBanco('Publicar una selección completa de 100 preguntas, congelar la versión y consolidar atómicamente el padrón de estudiantes activos de su sede y ciclo (solo AS de su sede; no requiere aprobación de AG)', 200, ['simulacroId']),
   },
   '/api/banco-preguntas/simulacros/{simulacroId}/cuadernillo.pdf': {
     get: { ...operacionBanco('Descargar el cuadernillo por sede sin claves ni soluciones', 200, ['simulacroId']),

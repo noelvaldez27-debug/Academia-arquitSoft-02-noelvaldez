@@ -117,7 +117,7 @@ export class GestionarEntregasPreguntasUseCase {
     const sedeId = await this.repositorio.sedeSimulacro(simulacroId);
     if (!sedeId) throw new ErrorBancoPreguntas('conflicto', 'El simulacro histórico no tiene sede clasificable.');
     this.sedeEscritura(actor, sedeId);
-    await this.repositorio.publicar(simulacroId);
+    await this.repositorio.publicar(simulacroId, actor.id);
     return { simulacroId, estado: 'PUBLICADO' as const };
   }
 

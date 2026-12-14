@@ -78,6 +78,12 @@ test('RF52 limita publicación, cuotas y selecciones al administrador de sede; A
   expect(repositorio.publicar).not.toHaveBeenCalled();
 });
 
+test('CA-BP37 publica como AS y entrega su identidad para consolidar el padrón automáticamente', async () => {
+  const { caso, repositorio } = preparar();
+  await caso.publicar({ id: 'as-central', permiso: 'sede', sedeId: '4' }, entrega.simulacroId);
+  expect(repositorio.publicar).toHaveBeenCalledWith(entrega.simulacroId, 'as-central');
+});
+
 test('las opciones de selección ocultan claves de respuestas', async () => {
   const { caso } = preparar();
   const opciones = await caso.candidatas({ id: 'as', permiso: 'sede', sedeId: '4' }, entrega.simulacroId, 'algebra');

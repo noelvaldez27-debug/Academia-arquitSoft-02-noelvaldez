@@ -16,14 +16,18 @@ function preparar(estado: { requiere?: boolean | null; padron?: boolean; miembro
   const release = jest.fn();
   const cliente = { query, release };
   const pool = { connect: async () => cliente } as unknown as Pool;
-  const congelar = jest.fn().mockResolvedValue({ id: 's', nombre: 'Simulacro sintético', preguntas: [], duracionMinutos: 5 });
+  const congelar = jest.fn().mockResolvedValue({ id: 's', nombre: 'Simulacro sintético', preguntas: [],
+    duracionMinutos: 5, sedeId: '1', inicioProgramado: new Date(0), finProgramado: new Date(1000) });
   const bloquear = jest.fn().mockResolvedValue(undefined);
   const tx = crearTransaccionExamen(pool, () => congelar, undefined, {
     requierePadron: () => async () => estado.requiere === undefined ? true : estado.requiere,
     ciclos: () => ({
-      bloquearAbierto: bloquear, habilitados: async () => [miembro], sigueVinculado: async () => Boolean(estado.vigente),
+      bloquearAbierto: bloquear, habilitados: async (_ciclo, sede) => {
+        expect(sede).toBe('1');
+        return [miembro];
+      }, sigueVinculado: async () => Boolean(estado.vigente),
     }),
-  });
+  }, { consultar: () => async () => ({ sedeId: '1', inicioProgramado: new Date(0), finProgramado: new Date(1000) }) });
   return { tx, query, release, congelar, bloquear };
 }
 

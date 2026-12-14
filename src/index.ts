@@ -39,6 +39,8 @@ const redis = crearClienteRedis({
 const rendicion = new RendicionModule(pool, redis, bancoPreguntas, usuariosModule.middlewareAutenticacion,
   usuariosModule.servicioConsultaUsuarios, crearConsultaPostulanteHabilitado,
   { requierePadron: crearConsultaRequierePadron, ciclos: crearConsultasCicloParaRendicion });
+bancoPreguntas.configurarConsolidacionPadron((tx, contexto) =>
+  rendicion.consolidarPadronEnPublicacion(tx, contexto));
 const resultados = new ResultadosModule(pool, rendicion.examenesFinalizados, usuariosModule.middlewareAutenticacion,
   crearConsultaNombresCursos(pool, cacheConsultas), {
     consultarAcceso: rendicion.consultarAccesoSolucionario,

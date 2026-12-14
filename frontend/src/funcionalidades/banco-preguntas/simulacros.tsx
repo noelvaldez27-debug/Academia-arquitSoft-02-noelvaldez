@@ -167,6 +167,22 @@ export function GestionSimulacros() {
     finally { ocuparEliminacion(false); }
   }
 
+  async function habilitarPadron(simulacro: Simulacro) {
+    if (!general || !simulacro.sedeId || !simulacro.inicioProgramado || !simulacro.finProgramado) return;
+    ocuparEdicion(true); cambiarErrorGestion(''); cambiarAvisoGestion('');
+    try {
+      const configuracion = await solicitar<Simulacro>(banco + '/simulacros/' + encodeURIComponent(simulacro.id));
+      if (!configuracion.cicloId) throw new Error('El simulacro no tiene un ciclo académico verificable.');
+      await solicitar('/api/v1/examenes/simulacros/' + encodeURIComponent(simulacro.id) + '/habilitar', {
+        method: 'POST', datos: { cicloId: configuracion.cicloId }, mensajeValidacionSeguro: true, mensajeConflictoSeguro: true,
+      });
+      cambiarAvisoGestion('Padrón de rendición consolidado para la sede y el ciclo del simulacro.');
+    } catch (error) { cambiarErrorGestion(textoFallo(error)); }
+    finally { ocuparEdicion(false); }
+  }
+
+  const ahora = Date.now();
+
   return <div className="mt-6 grid gap-6">
     {general && <Estado>Consulta global de simulacros. La administración de borradores corresponde a cada sede.</Estado>}
     {sede && <p className="text-sm font-semibold text-slate-700">Sede asignada: {sedeAsignada?.datos?.nombre ?? 'Consultando sede…'}</p>}
@@ -187,6 +203,12 @@ export function GestionSimulacros() {
             {general && <p className="break-all text-xs">ID interno: {simulacro.id}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
+            {general && simulacro.sedeId && simulacro.inicioProgramado && simulacro.finProgramado &&
+              ahora >= Date.parse(simulacro.inicioProgramado) && ahora < Date.parse(simulacro.finProgramado) &&
+              <Boton type="button" className="boton-secundario" disabled={cargandoEdicion}
+                onClick={() => void habilitarPadron(simulacro)}>
+                {cargandoEdicion ? 'Habilitando padrón…' : 'Habilitar estudiantes para rendir'}
+              </Boton>}
             {demoAcademicoHabilitado()&&sede&&simulacro.nombre.toLocaleUpperCase('es').includes('DEMO 02')&&<Boton type="button" className="boton-secundario" disabled={marcandoDemo===simulacro.id} onClick={()=>{
               setMarcandoDemo(simulacro.id);setErrorDemo('');setAvisoDemo('');
               void solicitar(banco+'/simulacros/'+encodeURIComponent(simulacro.id)+'/demostracion',{method:'POST',datos:{motivo:'Simulacro integral de demostración DEMO 02 autorizado por el usuario.'},mensajeValidacionSeguro:true,mensajeConflictoSeguro:true})

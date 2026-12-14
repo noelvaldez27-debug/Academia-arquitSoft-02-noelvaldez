@@ -11,6 +11,9 @@ test('AG importa planificación común con preview y confirmación explícita', 
   await page.route('**/api/**', async route => {
     const request = route.request(); const ruta = new URL(request.url()).pathname;
     if (ruta.endsWith('/login')) return route.fulfill({ json: { token, usuario: { id: '10', nombre: 'Admin sintético', rol: 'ADMINISTRADOR', sedeId: null } } });
+    if (ruta === '/api/usuarios/sedes') return route.fulfill({ json: [] });
+    if (ruta === '/api/usuarios') return route.fulfill({ json: { usuarios: [], total: 0, pagina: 1, limite: 15 } });
+    if (ruta === '/api/usuarios/estudiantes/opciones') return route.fulfill({ json: { carreras: [], ciclos: [] } });
     if (ruta === '/api/banco-preguntas/cursos') return route.fulfill({ json: { datos: cursos } });
     if (ruta.endsWith('/planificacion/ciclos')) return route.fulfill({ json: [ciclo] });
     if (ruta.endsWith('/planificacion/excel/previsualizar')) {
@@ -27,11 +30,13 @@ test('AG importa planificación común con preview y confirmación explícita', 
   await page.getByLabel('Correo institucional').fill('admin@sintetico.invalid');
   await page.getByLabel('Contraseña', { exact: true }).fill('clave sintética');
   await page.getByRole('button', { name: 'Ingresar' }).click();
-  await page.goto('/panel/general/banco/planificacion');
+  await expect(page).toHaveURL(/\/panel\/general\/usuarios\/estudiantes$/);
+  await page.getByRole('navigation', { name: 'Navegación principal' }).getByRole('link', { name: 'Banco de preguntas' }).click();
+  await page.getByRole('navigation', { name: 'Secciones de Banco de preguntas' }).getByRole('link', { name: 'Planificación académica' }).click();
   await page.getByRole('button', { name: 'Importar planificación Excel' }).click();
   const dialogo = page.getByRole('dialog', { name: 'Importar planificación Excel' });
   await expect(dialogo.getByRole('button', { name: 'Validar y previsualizar' })).toBeDisabled();
-  await dialogo.getByLabel('Archivo Excel (.xlsx)').setInputFiles({ name: 'plan-sintetico.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from('solo fixture sintético') });
+  await dialogo.locator('input[type="file"]').setInputFiles({ name: 'plan-sintetico.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from('solo fixture sintético') });
   await expect(dialogo.getByText(/plan-sintetico\.xlsx/)).toBeVisible();
   await dialogo.getByRole('button', { name: 'Validar y previsualizar' }).click();
   await expect(dialogo.getByRole('region', { name: 'Filas de la vista previa' })).toContainText('B2');

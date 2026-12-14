@@ -15,7 +15,7 @@ export interface FuentesPadron {
   requierePadron(bd: Pick<Pool, 'query'>): (id: string) => Promise<boolean | null>;
   ciclos(bd: Pick<Pool, 'query'>): {
     bloquearAbierto(id: string): Promise<void>;
-    habilitados(id: string): Promise<HabilitadoSimulacro[]>;
+    habilitados(id: string, sedeId: string): Promise<HabilitadoSimulacro[]>;
     sigueVinculado(cicloId: string, postulanteId: string): Promise<boolean>;
   };
 }
@@ -73,8 +73,13 @@ export function crearTransaccionExamen(
             const requerida = await requierePadron(id);
             if (requerida === null) throw new ErrorRendicion('no-encontrado', 'Simulacro no encontrado.');
             if (!requerida) throw new ErrorRendicion('conflicto', 'El simulacro histórico no tiene un padrón verificable.');
-            await consultarSimulacro(id);
-            return padrones.consolidar(id, cicloId, administradorId, await ciclos.habilitados(cicloId));
+            const simulacro = await consultarSimulacro(id);
+            const programacion = await consultarProgramacion?.(id);
+            if (!programacion || !simulacro.sedeId || simulacro.sedeId !== programacion.sedeId) {
+              throw new ErrorRendicion('conflicto', 'El simulacro no tiene una sede y programación verificables.');
+            }
+            return padrones.consolidar(id, cicloId, administradorId,
+              await ciclos.habilitados(cicloId, programacion.sedeId));
           },
         }),
       });

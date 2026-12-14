@@ -13,11 +13,22 @@ import { PreguntaActualidadRepository } from '../aplicacion/pregunta-actualidad.
 import { DISTRIBUCION_SIMULACRO_INTEGRAL } from '../dominio/distribucion-simulacro-integral';
 import { transaccionBanco } from './transaccion-banco';
 import { sanitizarVisuales } from './sanitizar-imagen';
+import type { ContextoPadronPublicacion } from '../../../compartido/aplicacion/contexto-padron-publicacion';
 
 type Base = Pick<Pool, 'query' | 'connect'>;
 
+export type ConsolidarPadronPublicacion = (
+  tx: Pick<PoolClient, 'query'>, contexto: ContextoPadronPublicacion,
+) => Promise<void>;
+
 export class PostgresEntregaPreguntasRepository implements EntregaPreguntasRepository, PreguntaActualidadRepository {
+  private consolidarPadron?: ConsolidarPadronPublicacion;
+
   constructor(private readonly bd: Base) {}
+
+  configurarConsolidacionPadron(callback: ConsolidarPadronPublicacion): void {
+    this.consolidarPadron = callback;
+  }
 
   async permiteEntrega(sedeId: string, cursoId: string, simulacroId: string): Promise<boolean> {
     const { rows } = await this.bd.query<{ permitida: boolean }>(
@@ -490,7 +501,7 @@ export class PostgresEntregaPreguntasRepository implements EntregaPreguntasRepos
     });
   }
 
-  async publicar(simulacroId: string): Promise<void> {
+  async publicar(simulacroId: string, administradorId?: string): Promise<void> {
     await transaccionBanco(this.bd as Pool, async tx => {
       const { rows: config } = await tx.query<{ id: string; nombre: string; duracionMinutos: number; sedeId: string | null;
         inicioProgramado: Date | null; finProgramado: Date | null; cicloId: string | null; semana: number | null }>(
@@ -574,6 +585,12 @@ export class PostgresEntregaPreguntasRepository implements EntregaPreguntasRepos
         [simulacroId, config[0].nombre, config[0].duracionMinutos, config[0].sedeId,
           config[0].inicioProgramado, config[0].finProgramado, JSON.stringify(preguntas)],
       );
+      if (this.consolidarPadron) {
+        if (!administradorId) throw new ErrorBancoPreguntas('conflicto', 'No se pudo identificar al administrador que publica.');
+        await this.consolidarPadron(tx, {
+          simulacroId, sedeId: config[0].sedeId!, cicloId: config[0].cicloId!, administradorId,
+        });
+      }
     });
   }
 

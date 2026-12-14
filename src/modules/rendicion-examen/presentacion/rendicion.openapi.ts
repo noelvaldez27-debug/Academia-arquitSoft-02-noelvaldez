@@ -64,7 +64,7 @@ export const rutasOpenApiRendicion = {
   },
   [base + '/simulacros/{id}/habilitar']: {
     post: {
-      ...operacion('Consolidar el padrón y habilitar el simulacro como administrador general', objeto({
+      ...operacion('Recuperar la consolidación del padrón de un simulacro existente (AG); las publicaciones nuevas crean el padrón atómicamente desde Banco', objeto({
         simulacroId: cadena, cicloId: { ...cadena, format: 'uuid' }, habilitadoEn: fecha,
       }), true, objeto({ cicloId: { ...cadena, format: 'uuid' } })),
       responses: {

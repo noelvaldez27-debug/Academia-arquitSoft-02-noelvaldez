@@ -338,6 +338,8 @@ El contador global `seleccionadas / 100` permanece visible al cambiar de página
 
 La publicación solo se habilita cuando el backend confirma exactamente 100 preguntas, cuotas completas según la distribución aprobada, preguntas únicas, preguntas/alternativas/claves completas y validadas, y los demás controles de sede, ciclo, horario y permisos. El servidor vuelve a verificar estas condiciones al publicar; el estado visual del botón no sustituye la validación.
 
+La publicación por AS también crea el padrón de Rendición dentro de la misma transacción que inserta el snapshot inmutable. Rendición incorpora solo postulantes activos matriculados en el ciclo configurado y cuya sede sea la del simulacro; cualquier error revierte ambas operaciones. Este flujo no espera aprobación de AG. La recuperación de simulacros ya publicados sin padrón conserva el endpoint administrativo de AG.
+
 Nota histórica supersedida por la confirmación de RF50/HU41 registrada en los apartados siguientes: el usuario verificó y proporcionó la distribución y el orden exactos. Las 13 fotografías siguen fuera del repositorio, pero no son una validación pendiente de la definición. El catálogo 025 conserva 17 cursos y Actualidad es una categoría independiente.
 
 ### CA-BP18 / CA-BP20 · distribución confirmada y publicación integral · 2026-12-10

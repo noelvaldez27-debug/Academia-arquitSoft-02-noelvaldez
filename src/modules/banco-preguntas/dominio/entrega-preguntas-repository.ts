@@ -46,7 +46,7 @@ export interface EntregaPreguntasRepository {
   guardarVersionNueva(version: VersionPregunta): Promise<void>;
   validarVersion(preguntaId: string, numeroVersion: number, docenteId: string, fecha: Date): Promise<VersionPregunta>;
   guardarSeleccionCurso(curso: CursoSimulacroBanco, ids: string[]): Promise<void>;
-  publicar(simulacroId: string): Promise<void>;
+  publicar(simulacroId: string, administradorId?: string): Promise<void>;
   listarCandidatas(sedeId: string, cursoId: string): Promise<CandidataSeleccion[]>;
   versionActualPregunta(id: string): Promise<VersionPregunta | null>;
   simulacrosDisponibles(sedeId: string, cursoId: string): Promise<{ id: string; nombre: string; duracionMinutos: number; cantidadPreguntas: number }[]>;
