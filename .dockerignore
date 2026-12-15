@@ -45,3 +45,4 @@ src/scripts/transferir-simulacro-demostracion*
 
 # Archivos de configuración de CI/CD locales
 .github/
+src/scripts/ejecutar-transferencia-demo01.ts

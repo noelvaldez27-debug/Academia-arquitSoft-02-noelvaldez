@@ -1,0 +1,24 @@
+# Usar junto con docker-compose.yml después del corte a AWS.
+# Los trabajadores locales se habilitan explícitamente para pruebas aisladas.
+services:
+  backend:
+    ports: !override
+      - "127.0.0.1:3000:3000"
+    environment:
+      EVALUA_TRABAJOS_PROGRAMADOS: "${EVALUA_TRABAJOS_PROGRAMADOS_LOCAL:-0}"
+      ANALITICA_IA: local
+      GEMINI_API_KEY: ""
+  frontend:
+    ports: !override
+      - "127.0.0.1:8080:80"
+  worker-separatas:
+    profiles: ["trabajos-desarrollo"]
+    environment:
+      SEPARATAS_IA_PROVEEDOR: simulado
+      GEMINI_API_KEY: ""
+  worker-resultados:
+    profiles: ["trabajos-desarrollo"]
+  rabbitmq:
+    ports: !override
+      - "127.0.0.1:15672:15672"
+

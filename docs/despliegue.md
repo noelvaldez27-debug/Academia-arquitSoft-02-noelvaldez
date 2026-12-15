@@ -1,8 +1,72 @@
 # Despliegue local con Docker Compose
 
+## Preflight de despliegue aislado AWS · 2026-12-14
+
+### Corrección de esquema CloudFormation · 2026-12-14
+
+- CloudFormation rechazó la creación antes de aprovisionar recursos. El usuario obtuvo en consola los errores de `AWS::EC2::Instance`: `Placement` y `CpuCredits` no corresponden a las propiedades admitidas en esa forma.
+- La plantilla corregida declara `AvailabilityZone` directamente, `Tenancy: default` y `CreditSpecification: {CPUCredits: standard}`. Se conservan `t3.small`, EBS gp3 cifrado de 30 GiB, AMI Ubuntu 24.04, red, roles y controles de seguridad.
+- AWS `ValidateTemplate` aprobó la plantilla y la especificación oficial regional `CloudFormationResourceSpecification` 275.0.0 confirmó los campos de los 14 recursos y propiedades anidadas/requeridas. SHA-256 local: `743aea10341ac073acb81cb2549f2c34c98785fdb8ef1c00ed4e7e85f630bc85`.
+- Aún no se subió la plantilla corregida: el usuario CLI no tiene `s3:PutObject` para `arn:aws:s3:::evalua-net-templates-037394276247-us-east-1/cloudformation.yml`. No se generó `VersionId`, no se creó otra versión ni se reintentó el stack. `evalua-net-prod` permanece vacío en `ROLLBACK_COMPLETE`; no eliminar sin autorización explícita.
+- Antes del siguiente `CreateStack`: cargar como nueva versión, recuperar el `VersionId`, descargar esa versión y cotejar SHA; actualizar la condición `cloudformation:TemplateUrl` de `EvaluaNetDespliegueProduccion` a la URL versionada exacta y obtener aprobación de esa versión. Solo después, con autorización, eliminar el registro vacío fallido y crear el stack.
+
+### Segundo rollback y reutilización del bucket retenido · 2026-12-14
+
+- La versión autorizada superó validación de propiedades, pero el segundo `CreateStack` revirtió. `GrupoSeguridad` falló porque `Description: HTTPS público` contiene `ú`; EC2 limita los caracteres de la descripción a un conjunto ASCII. Los estados fallidos de `TablaRutas` y `RolInstancia` fueron cancelaciones durante rollback.
+- `AlmacenArtefactos` llegó a `CREATE_COMPLETE` y quedó retenido (`DELETE_SKIPPED`) debido a `DeletionPolicy: Retain`; bucket `evalua-net-prod-almacenartefactos-29f1icnceigx`. No hubo instancia, carga de release ni respaldo en S3. Se conserva el bucket y la plantilla local ahora lo referencia mediante `ArtifactBucketName` restringido al nombre existente, evitando crear otro. `GrupoSeguridad` usa ahora `HTTPS public`.
+- La plantilla local revisada pasó `ValidateTemplate` y cotejo de esquema regional oficial us-east-1 v275.0.0 (13 recursos). SHA-256 `93ae1d53068212c87c6e6f394de1e6c83ba249686f6e81f80351a749112b6fc9`. No se publicó en S3: IAM simulado devuelve `implicitDeny` para `s3:PutObject` al objeto de plantillas. No se intentó otro stack.
+- La eliminación del registro de `evalua-net-prod` fue denegada al usuario CLI (`cloudformation:DeleteStack`); la pila sigue `ROLLBACK_COMPLETE`. Antes de recrearla, debe eliminarse desde una identidad autorizada tras verificar que sus recursos están `DELETE_COMPLETE` o `DELETE_SKIPPED`; el bucket retained no debe borrarse.
+- El perfil no tiene `s3:ListBucketVersions` sobre el bucket de artefactos; por ello no se afirmó que esté vacío. No se elimina ni se sobrescribe contenido. Reutilizarlo conserva cualquier versión preexistente. El rol CloudFormation sí permite asociar el bucket policy TLS.
+- Preflight local read-only actual: 1 ventana activa, 1 intento abierto, outboxes consultados 0 y RabbitMQ sin mensajes listos o no confirmados. Docker conserva los ocho servicios en ejecución. La copia integral no puede garantizar coherencia entre PostgreSQL y respuestas temporales Redis con el intento abierto; no iniciar transferencia/cutover hasta el cierre y la ventana coordinada.
+- Siguiente paso: autorizar en IAM únicamente `s3:PutObject` al objeto de plantilla; publicar y comprobar la nueva versión/SHA; actualizar `cloudformation:TemplateUrl` a su URL exacta y aprobarla. Tras ello, verificar stack y recursos retenidos antes de eliminar solo el stack fallido y recrearlo una vez. Mantener localhost funcionando.
+
+- STS confirmó que `evalua-net-deploy` es un IAM user de la cuenta `037394276247`, no root. La versión exacta `DYkNPEu8AH4r1rivwj.Y06rr7hVR1ITb` de `cloudformation.yml` en el bucket de plantillas se descargó temporalmente; su SHA-256 coincide con el archivo local: `51aa46a05b99208b64031cab7b7dc9fda1dcf5ff55eb7a1a71a23aa7ec49ffb8`. La plantilla descargada pasó `ValidateTemplate` con `CAPABILITY_NAMED_IAM`; no se ejecutó `CreateStack`.
+- La simulación contextual permitió `cloudformation:CreateStack` y `iam:PassRole` para el rol CloudFormation indicado. La consulta exacta de `evalua-net-prod` informó que el stack no existe. `ec2:DescribeInstances` fue rechazado; por ello no se afirma un inventario completo de instancias fuera del stack.
+- La AMI Canonical se resolvió como `ami-0a084a1652a5603a3`. La confianza de `evalua-net-cfn-execution-us-east-1` permite el principal estándar `cloudformation.amazonaws.com` con `sts:AssumeRole`.
+- Corrección de la evaluación previa de Budgets: la política del rol permite `budgets:ModifyBudget` y `budgets:TagResource`. AWS documenta que la migración a permisos granulares no afecta el acceso a la API de AWS Budgets; no se necesita conceder `aws-portal:ModifyBilling` a este rol para la llamada API del stack. No se creó el presupuesto.
+- Aún faltan permisos del IAM user para verificar EC2 (`ec2:DescribeInstances`), consultar el presupuesto (`budgets:ViewBudget`), subir el paquete del release (`s3:PutObject` en el prefijo `releases/`) y desplegar/seguir el comando mediante Systems Manager (`ssm:SendCommand`, `ssm:GetCommandInvocation` y `ssm:ListCommandInvocations`). Los permisos de carga/SSM no tienen Allow efectivo en las simulaciones realizadas. La plantilla no arranca Compose hasta que se instale el release; crear EC2 antes dejaría una máquina facturable en 503.
+- Falta definir `BudgetAlertEmail`, requerido por la plantilla y usado también como contacto Certbot. No se obtuvo ni registró una dirección personal. Se requiere un correo operativo autorizado antes de crear la pila.
+- PostgreSQL local fue consultado en transacción de solo lectura: `SIMULACRO - 1` tiene ventana activa y un intento sin cierre. No se detuvo el sistema, no se respaldó ni transfirió la base y no se alteraron intentos.
+- Resultado de esta etapa: no se creó infraestructura ni se desplegó la aplicación. La plantilla, el bucket de plantilla y la configuración local no se modificaron; el archivo temporal descargado fue eliminado. No hubo migraciones, commits ni push.
+
+Referencias AWS sobre el alcance de `budgets:ModifyBudget` y la migración de acciones de facturación: [migración a permisos granulares](https://docs.aws.amazon.com/awsaccountbilling/latest/aboutv2/migrate-granularaccess-whatis.html) y [permisos de Cost Management](https://docs.aws.amazon.com/cost-management/latest/userguide/migrate-granularaccess-whatis.html).
+
+## Preparación de configuración productiva AWS · 2026-12-14
+
+- STS confirmó el perfil `evalua-net-deploy` como IAM user de la cuenta `037394276247` en `us-east-1`; no se usó root. La validación AWS de la plantilla y la comprobación de `t3.small` constan en la evidencia de preparación previa.
+- Se creó `/evalua-net/prod/env` como `SecureString`, nivel Standard, sin sobrescritura; `PutParameter` devolvió versión 1. El valor se compuso para `docker-compose.aws.yml`, con secretos productivos aleatorios y nuevos, flags de demostración/PDF apagados y Gemini sin configurar. Se usaron las referencias no secretas existentes requeridas para el bootstrap; no se copiaron contraseñas locales. El `.env` local no se modificó y el JSON temporal protegido se eliminó.
+- La identidad CLI no tiene `ssm:GetParameter` ni `ssm:DescribeParameters`, por lo que no se leyó ni descifró el valor para comprobarlo después de escribirlo. La operación `PutParameter` aceptó `SecureString`/`Standard` y devolvió la versión. El acceso de lectura/desencriptado por el rol EC2, ya contemplado en CloudFormation, sigue sin validarse hasta el despliegue.
+- La consulta local de solo lectura del 14-12-2026 encontró 1 intento abierto, 1 simulacro dentro de su ventana y una base de 14 MB. No se hizo respaldo de corte ni transferencia. No iniciar una copia/cutover mientras siga habiendo actividad; en la ventana acordada habrá que recontar intentos, ventanas, outbox y mensajes RabbitMQ y evitar escrituras paralelas.
+- La sesión no creó EC2 ni otros recursos facturables, no modificó PostgreSQL, Redis, RabbitMQ, volúmenes ni simulacros y no realizó commit/push. El gasto actual de cuenta no se pudo consultar con Cost Explorer por inaccesibilidad del endpoint desde esta ejecución.
+
+### Preparación de migración (sin ejecución)
+
+1. Esperar que el intento abierto cierre y que no haya ventanas de rendición activas; reconfirmarlo con consultas agregadas.
+2. Acordar una ventana breve de mantenimiento, bloquear nuevas rendiciones y escrituras, y drenar outbox/colas sin descartar mensajes.
+3. Hacer backup consistente de PostgreSQL (datos y globals/roles requeridos), archivos persistentes de `/app/uploads`, Redis AOF/RDB y estado durable de RabbitMQ; calcular SHA-256 y restaurar primero en un destino aislado.
+4. Comparar conteos, relaciones, hashes de archivos, identidades/versiones/resultados y estado de colas antes de autorizar el corte. Mantener localhost intacto como respaldo y evitar que ambos entornos acepten rendiciones simultáneas.
+5. Recién después de aprobación final, crear infraestructura, restaurar datos, comprobar permisos/health y cambiar el acceso público.
+
+La preparación de migración no constituye respaldo, restauración ni despliegue. Mantener la instancia `t3.small`, encendida solo en los periodos autorizados; EBS persiste y genera costo mientras EC2 esté detenida.
+
+### Plantilla CloudFormation inicial endurecida · 2026-12-14
+
+- `infra/aws/cloudformation.yml` ahora fija `us-east-1`, `t3.small`, 30 GiB gp3 cifrado y `/evalua-net/prod/env`; resuelve Ubuntu 24.04 amd64/gp3 desde la ruta pública Canonical. La validación de AWS `ValidateTemplate` pasó y reportó `CAPABILITY_NAMED_IAM` tras nombrar explícitamente el rol e instance profile de la instancia. El caller debe usar ese capability y no `ResourceTypes`.
+- El rol GitHub OIDC se quitó de esta plantilla inicial. HTTPS se configura en UserData: HTTP sirve solo ACME y 503 hasta que Certbot obtiene el certificado IP corto; luego redirige a TLS 1.2/1.3 y HSTS. Hay timer de renovación cada 12 horas. Una IP distinta tras stop/start requiere reemitir el certificado; emisión/renovación en AWS queda pendiente.
+- La plantilla solicita `ssm:GetParameter` y `kms:Decrypt` del rol de EC2 con contexto limitado al SecureString de producción. La AMI se resuelve con `ssm:GetParameters` desde el rol de ejecución. No fue posible leer el trust/policy del rol ni resolver el AMI desde el IAM user por permisos denegados. El administrador debe cotejar la política adjunta antes de subir.
+- No se subió esta plantilla ni se creó un bucket o stack. Falta elegir un bucket privado versionado existente para subir el objeto con una versión inmutable. La plantilla no inicia Compose hasta que exista el release en `/opt/evalua-net/current`; OIDC permanece deshabilitado, así que la instalación del artefacto requiere un procedimiento posterior separado.
+
+### Revisión efectiva de permisos y AMI · 2026-12-14
+
+- STS: IAM user `evalua-net-deploy`, cuenta `037394276247`; no root. Ya fue posible leer la relación de confianza y la inline `EvaluaNetCfnExecutionPolicy` del rol CloudFormation. La confianza permite `cloudformation.amazonaws.com` sin `aws:SourceAccount` ni `aws:SourceArn`; debe restringirse al stack `evalua-net-prod` en `us-east-1` antes de crear el stack.
+- La política del rol autoriza los nombres generados `evalua-net-prod-RolInstancia-*` y `evalua-net-prod-PerfilInstancia-*`, pero la plantilla actualmente fija `RoleName`/`InstanceProfileName` a `evalua-net-prod-ec2`. La simulación confirmó `implicitDeny` para CreateRole, CreateInstanceProfile y PassRole con esos nombres; los patrones generados simulados sí se permiten. Además, falta `budgets:CreateBudget`, necesario para el presupuesto nuevo del template (`implicitDeny`). `ec2:CreateVpc`, `ec2:RunInstances` con condiciones t3.small y `ssm:GetParameters` para la AMI Canonical fueron permitidos en simulación. Sin cambios aún a IAM o plantilla.
+- AMI resuelta: `ami-0a084a1652a5603a3`, Canonical `099720109477`, Ubuntu 24.04 amd64 x86_64, HVM/EBS, pública y disponible, publicada el 2026-12-11 en UTC.
+- No se pudo simular `cloudformation:CreateStack`/`iam:PassRole` para el usuario porque su IAM no permite `iam:SimulatePrincipalPolicy` sobre sí mismo; tampoco se listaron sus políticas. No se invocó CreateStack.
+- Preflight local (hora DB UTC `2026-12-15 02:23`, equivalente a 2026-12-14 21:23 en Lima): **SIMULACRO - 1 sigue activo**, ventana 14-dic 14:00 a 16-dic 13:30 hora Perú; se observó 1 intento sin cierre. No ha terminado y no debe empezar el corte de datos ni apagarse los servicios.
+
 ## Preparación AWS (14-12-2026): lista para revisión, no desplegada
 
-Se prepararon `infra/aws/cloudformation.yml`, `docker-compose.aws.yml`, `.env.aws.example`, scripts operativos seguros y `.github/workflows/deploy-aws.yml`. No se creó infraestructura, no se autenticó AWS CLI ni se migraron datos. Es necesario recibir aprobación explícita del costo antes de crear el stack. Diseño y estimación: [especificación de despliegue AWS](../specs/despliegue-aws/spec.md); pendientes en [tareas AWS](../specs/despliegue-aws/tasks.md).
+Se prepararon `infra/aws/cloudformation.yml`, `docker-compose.aws.yml`, `.env.aws.example`, scripts operativos seguros y `.github/workflows/deploy-aws.yml`. La cuenta autenticada y la configuración SecureString constan en la actualización fechada al inicio de este documento. No se ha creado infraestructura ni migrado datos. Diseño y estimación: [especificación de despliegue AWS](../specs/despliegue-aws/spec.md); pendientes en [tareas AWS](../specs/despliegue-aws/tasks.md).
 
 ### Decisión de infraestructura
 
@@ -16,19 +80,19 @@ Se preparó Nginx + Certbot 5.4+ para certificado ACME de corta duración (aprox
 
 ### Autenticación CLI temporal
 
-AWS CLI 2.44.0 está instalado en `C:\Users\ABEL\AppData\Local\Programs\Amazon\AWSCLIV2\aws.exe`; la terminal actual puede requerir ruta completa o abrir una nueva PowerShell. No hay perfil ni credenciales configuradas. Cuando el usuario esté listo para autenticar, usar IAM Identity Center (sin crear access keys): `aws configure sso --profile evalua-net`, completar el Start URL, región SSO, cuenta y permission set aprobados en el flujo de navegador, luego `aws sso login --profile evalua-net` y verificar `aws sts get-caller-identity --profile evalua-net` y `aws configure get region --profile evalua-net`. No compartir contraseñas ni códigos. Si la cuenta no tiene IAM Identity Center, un administrador debe proporcionar un rol temporal/STS de mínimo privilegio; no crear usuario IAM ni claves largas. La sesión no debe tener permiso de crear recursos hasta que el propietario dé la aprobación final.
+AWS CLI 2.44.0 está instalado en `C:\Users\ABEL\AppData\Local\Programs\Amazon\AWSCLIV2\aws.exe`. STS confirma `evalua-net-deploy` en `us-east-1`, no root. No quedó comprobado si las credenciales locales del perfil son temporales ni su duración; no se divulgaron ni modificaron. La política adjunta permite la preparación SSM solicitada, no se ha probado creación de recursos. No otorgar AdministratorAccess ni crear access keys adicionales.
 
 ### Control de gasto y apagado
 
 CloudFormation contempla un presupuesto mensual de USD 10 con alertas por correo (80% real, 100% pronosticado), no una cuota dura. `scripts/aws/prevalidar-apagado-seguro.sh` bloquea el apagado si encuentra ventana activa, intento sin cerrar, outbox, trabajo pendiente, cola ready o unacknowledged. `scripts/aws/controlar-ec2.ps1` permite Stop solo si el preflight devuelve `SAFE_TO_STOP`; verificar manualmente que el simulacro activo terminó y que hay respaldo antes de detener. No ejecutar Start/Stop hasta despliegue autorizado.
 
-La topología no ha sido validada por AWS CloudFormation ni cfn-lint porque todavía no se autenticó la CLI. Solo pasó una validación local `docker compose config --quiet` con secretos ficticios temporales, que se eliminaron. La plantilla requiere SecureString SSM existente antes de bootstrap. No se ha aplicado migración, levantado contenedor AWS, transferido información ni probado CI/CD OIDC.
+La validación AWS de la plantilla CloudFormation pasó; no se creó stack. Compose mantiene su validación local previa; no se ha aplicado migración, levantado contenedor AWS, transferido información ni probado CI/CD OIDC. El SecureString ya existe según `PutParameter`, pero su lectura desde la identidad EC2 solo podrá comprobarse en el despliegue.
 
 **Estado:** preparación pendiente de autenticación temporal, validación cloud de plantillas/costos y aprobación final de creación. No representa un despliegue.
 
 #### Estado de migración del sistema local · lectura 2026-12-14
 
-La cuenta AWS CLI no tiene perfil SSO ni identidad accesible. Docker local está activo. Una inspección de solo lectura encontró una ventana programada activa y un intento sin cerrar; por ello no se inició la copia final ni el corte. Tamaños observados: PostgreSQL ~14 MB y archivos `/app/uploads` ~7.5 MB; RabbitMQ no tenía mensajes ready/unacknowledged y los outbox consultados estaban en cero. Compose declara Redis AOF en un volumen persistente; la consulta autenticada de estado Redis no se completó, así que verificar archivo AOF/RDB y consistencia en la ventana final. Antes de migrar: esperar cierre del intento, poner el frontend/API en mantenimiento o solo lectura, detener admisión de nuevas rendiciones, drenar trabajos, verificar cero intentos/outbox/colas, hacer `pg_dump` + Redis y archivos con checksums, restaurar en staging y ejecutar reconciliación de conteos. Mantener localhost intacto, sin aceptar escrituras paralelas tras el corte; solo cambiar el acceso público después de aprobar la verificación AWS.
+El perfil AWS CLI autentica como usuario IAM no-root y la identidad está verificada. La consulta local de solo lectura más reciente encontró 1 ventana programada activa y 1 intento sin cerrar; por ello no se inició la copia final ni el corte. La base observada tiene 14 MB; archivos, Redis y RabbitMQ requieren nueva reconciliación durante la ventana final (las comprobaciones previas no sustituyen el preflight del corte). Antes de migrar: esperar cierre del intento, poner frontend/API en mantenimiento o solo lectura, detener admisión de nuevas rendiciones, drenar trabajos sin descartar mensajes, verificar cero intentos/outbox/colas, hacer `pg_dump` y copias de Redis/archivos con checksums, restaurar en staging y reconciliar conteos. Mantener localhost intacto, sin escrituras paralelas tras el corte; cambiar acceso público solo después de aprobar la verificación AWS.
 
 > **Evidencia histórica:** La tarea 11 verificó el arranque de una versión anterior de cuatro servicios. El Compose vigente define ocho contenedores de ejecución permanente y un contenedor temporal de migraciones; la auditoría documental del 30 de noviembre de 2026 no reinició ni reconstruyó los servicios.
 
@@ -474,3 +538,45 @@ La preparación no cierra CA-BP28: siguen pendientes login AS real para validar 
 - Se reconstruyó y recreó solo el frontend Compose para incluir la simplificación del solucionario ya compilada; no se reiniciaron backend/workers ni se tocaron PostgreSQL, RabbitMQ, Redis, migraciones, volúmenes ni DEMO 01/02. Los opt-ins de demostración y PDF siguen `false` en `.env`, backend y workers; recomendación IA continúa simulada. Health/API/Swagger y frontend responden HTTP 200.
 - La recreación del frontend terminó la sesión autenticada en memoria. Por ello se mantiene pendiente una comprobación visual con reautenticación y un Playwright focalizado con salida 0. La descarga y cotejo del PDF y la lectura del resultado se completaron antes de perder la sesión.
 - Preparación: entorno Compose local verificado; no es despliegue externo ni certificación de producción. Siguen pendientes la mejora del texto de recomendación personalizada, el cierre E2E visual, CI final para el estado local y cotejo AC10 de contenido académico real. Sin commit, push ni despliegue externo.
+
+### Estado operativo AWS aislado · 2026-12-15
+La pila autorizada `evalua-net-prod` está creada con `t3.small` y EBS gp3 cifrado de 30 GiB. La instancia responde por SSM; Docker, Nginx y Certbot están activos y el certificado IP supera la verificación TLS. HTTPS todavía devuelve 502: el artefacto de aplicación del commit `58c56c1` está preparado en EBS, pero no se inicia hasta poder restaurar primero la base real.
+
+No se hizo respaldo/cutover local. Aunque hay cero intentos abiertos y colas/envíos pendientes, la consulta read-only encontró una ventana de rendición activa hasta el 16-12-2026 a las 13:30 (Perú). Para evitar una copia parcial, esperar al cierre; después verificar inactividad y coordinar una breve pausa de backend/workers para que PostgreSQL y el volumen `almacen_data` queden en el mismo corte. No iniciar migrador ni backend contra una base vacía antes de restaurar la copia.
+
+El bootstrap de la plantilla falló primero porque `awscli` no tiene candidato APT en la AMI Ubuntu 24.04. La recuperación de la instancia instaló AWS CLI v2 desde el distribuidor oficial; hubo un segundo exit 126 porque la extracción con Python perdió el modo ejecutable y se solucionó con `chmod`. La plantilla versionada actual no se modificó y conserva esos dos defectos de reproducibilidad; una futura versión debe corregirlos antes de reemplazar/recrear la instancia.
+
+### Restauración del 15-12-2026 y operación en consulta
+
+La instancia existente conserva la copia restaurada de PostgreSQL y archivos. Los respaldos permanentes se guardaron fuera del repositorio; la transferencia se cifró antes de subirla al bucket privado existente. Se verificaron hashes en destino, los conteos de 76 tablas y el ledger de 66 migraciones. No se ejecutaron seeds. Los servicios locales se reanudaron inmediatamente después del respaldo.
+
+El proxy AWS permite consultas e inicio de sesión y rechaza otras escrituras con 503. El override /etc/evalua-net/compose-standby.yml fija EVALUA_TRABAJOS_PROGRAMADOS=0. Esto evita que ambos entornos programen cierres y proyecciones mientras localhost es autoritativo. No hay sincronización posterior al respaldo. Antes de habilitar operaciones en AWS se requiere una ventana de corte: verificar intentos y colas, detener la admisión de escrituras locales de forma autorizada, sincronizar el último estado y habilitar un único propietario de los trabajos. No ejecutar el Compose base sin el override durante esta fase.
+
+Comprobación desde EC2: HTTPS /, /acceso, /health y /api-docs/ respondieron 200 con TLS válido; las seis rutas protegidas consultadas respondieron 401 sin token. El navegador externo abrió la pantalla de acceso HTTPS; curl local agotó el tiempo de espera. Las pruebas de sesión y permisos por rol en AWS requieren una cuenta autorizada.
+
+Para futuras recreaciones, corregir el bootstrap de AWS CLI en Ubuntu, incluir frontend/Dockerfile en el paquete, excluir del contexto el ejecutor privado que importa el módulo excluido, normalizar scripts de shell a LF y configurar el proxy HTTPS de /health y /api-docs/ hacia el backend. Estas correcciones se aplicaron en la instancia, no en la plantilla versionada.
+
+## Corte a producción AWS · 2026-12-15
+
+AWS es el entorno autoritativo. Se usaron la EC2 y el bucket existentes. El release parte de 58c56c1, con ajustes de empaquetado y proxy aplicados en la instancia. No se crearon recursos cloud adicionales ni se ejecutaron seeds. La aplicación local quedó disponible para desarrollo independiente.
+
+### Evidencia del corte
+
+- Se verificaron cero intentos abiertos, claves Redis y envíos pendientes antes del respaldo. La pausa local fue reversible y se reanudó la aplicación al terminar el respaldo.
+- Se verificaron los respaldos locales fuera del repositorio, sus hashes y restauración. La transferencia al bucket existente fue cifrada. En AWS se restauraron la base y los archivos en destino separado, con coincidencia de 76 conteos de tablas y 66 migraciones. La base y el volumen previos se conservaron.
+- El backend usa la base restaurada y EVALUA_TRABAJOS_PROGRAMADOS=1. Los ocho servicios están activos. La consulta final encontró cero intentos abiertos, cero envíos pendientes, cero claves Redis y cero mensajes listos o sin confirmar.
+- HTTPS /, /acceso, /health y /api-docs/ respondieron 200 desde la instancia con TLS válido. Desde la terminal externa se observaron respuestas 200 del frontend y Swagger, además de tiempos de espera intermitentes. El enlace es https://13.220.249.102/.
+- Las rutas protegidas de producción rechazaron peticiones sin token con 401. Las pruebas HTTP con JWT real usaron una base temporal sin datos personales, el mismo artefacto de backend y los módulos reales, con trabajos deshabilitados. Se comprobaron login para los cuatro roles, denegación de acceso y aislamiento por sede, consulta de cursos, rendición, resultados, ranking, reportes y analítica. La base temporal se retiró al finalizar. Las sesiones de cuentas reales requieren que sus titulares se autentiquen.
+- El temporizador evalua-net-certbot-renew.timer estaba habilitado pero su último servicio había fallado por el escape incorrecto de argumentos de deploy-hook. Se corrigió en un drop-in de systemd para ejecutar certbot renew y recargar Nginx tras el éxito. El servicio terminó con código 0. La renovación efectiva debe comprobarse antes del vencimiento.
+
+### Separación y recuperación
+
+En local, ejecutar docker compose desde la raíz para cargar docker-compose.override.yml. Los workers requieren el perfil trabajos-desarrollo y los trabajos programados locales permanecen deshabilitados por defecto. No utilizar el Compose base con -f sin incluir el override. Habilitar trabajos locales únicamente para pruebas aisladas y sin destinos de notificación compartidos.
+
+En AWS, el servicio systemd evalua-net-compose usa docker-compose.aws.yml junto con /etc/evalua-net/compose-production.yml. Conservar ese override al operar el entorno. La configuración y los respaldos contienen secretos y deben mantenerse fuera de Git.
+
+La copia local representa el estado del corte y no recibe escrituras de AWS. Ante una incidencia, bloquear primero nuevas escrituras en AWS, conservar un respaldo consistente de su estado actual y reconciliar los cambios posteriores al corte antes de restaurar autoridad local. No activar simultáneamente ambos planificadores ni usar la copia antigua para sustituir datos nuevos. Conservar respaldos y volúmenes anteriores hasta una decisión explícita.
+
+### Bootstrap pendiente
+
+Trasladar a la plantilla versionada las correcciones observadas en AWS CLI v2 para Ubuntu, permisos ejecutables tras extracción, empaquetado del frontend y exclusiones privadas, finales de línea LF, proxy de health y Swagger, y el servicio de renovación TLS. Validar una futura recreación en un entorno autorizado antes de sustituir la instancia actual.

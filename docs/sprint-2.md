@@ -1,5 +1,17 @@
 # Sprint 2: Implementación y validación de la arquitectura de software
 
+### Rendimiento de inicio · diagnóstico fase 1 · 2026-12-15
+
+Se instrumentó optativamente el contexto HTTP, el pool, las transacciones y
+las consultas de bloqueo del inicio en la campaña aislada. El lanzador conserva
+la conciliación con código 99 y mantiene el fallo del umbral. La prueba
+PostgreSQL verifica inicio concurrente único, permisos de sede y propietario,
+recuperación, snapshot de 100 preguntas y coordinación con el cierre. Pasaron
+5 suites/13 pruebas focalizadas, 4 pruebas Node y 5 casos PowerShell.
+La equivalencia de proyección se comprobó en estado estable; el flujo
+productivo permanece intacto. Véase `pruebas/carga/uso-k6.md`.
+No se ejecutó una nueva carga masiva ni se modificó AWS.
+
 ### Banco 51 · estado de implementación al 2026-12-12
 
 Se añadieron los modos persistidos `IA` y `DETERMINISTA`, checkpoint de resultado por curso (máximo tres intentos), selección simulada por curso con referencias efímeras y revalidación PostgreSQL antes de guardar. Se conserva el selector determinista para solicitudes previas; el modo IA del worker Banco usa solo `ServicioIASimulado`. El adaptador Gemini reconoce un contrato de IDs existente, pero falla cerrado por defecto y no está conectado a esta cola. No se envían datos académicos externamente. La migración aditiva 053 crea modo/proveedor y resultados por curso.

@@ -5,7 +5,8 @@ services:
 
   worker-resultados:
     environment:
-      DB_POOL_MAX_WORKER: ${PERF_DB_POOL_MAX_WORKER:-10}
+      DB_POOL_MAX_WORKER: ${PERF_DB_POOL_MAX_WORKER:-4}
+      UV_THREADPOOL_SIZE: ${PERF_UV_THREADPOOL_SIZE:-4}
 
   worker-separatas:
     environment:
@@ -48,6 +49,7 @@ services:
     ports: !reset []
     environment:
       DB_POOL_MAX_WORKER: ${PERF_DB_POOL_MAX_WORKER:?Define PERF_DB_POOL_MAX_WORKER}
+      UV_THREADPOOL_SIZE: ${PERF_UV_THREADPOOL_SIZE:-4}
       NODE_OPTIONS: --require=/perfil/perfil-local.cjs
       EVALUA_PERF_INSTRUMENTACION: ${EVALUA_PERF_INSTRUMENTACION:-0}
     volumes:
