@@ -1,0 +1,17 @@
+[Unit]
+Description=EVALUA-NET Docker Compose
+Requires=docker.service
+RequiresMountsFor=/var/lib/docker /etc/evalua-net
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/evalua-net/current
+ExecStart=/usr/bin/docker compose --env-file /etc/evalua-net/.env -f docker-compose.aws.yml up -d
+ExecStop=/usr/bin/docker compose --env-file /etc/evalua-net/.env -f docker-compose.aws.yml stop
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

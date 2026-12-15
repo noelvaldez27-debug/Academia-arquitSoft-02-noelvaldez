@@ -30,5 +30,18 @@ docs/
 specs/
 skills/
 
+# Material privado de pruebas y herramientas locales: no forma parte de las imágenes.
+pruebas/
+scripts/
+src/scripts/transferir-simulacro-demostracion*
+**/*.dump
+**/*.backup
+**/*.bak
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*claves*.pdf
+**/*respuestas*.pdf
+
 # Archivos de configuración de CI/CD locales
 .github/

@@ -1,0 +1,197 @@
+# Compose de producción EC2. Los servicios internos no publican puertos al host;
+# Nginx del host es el único punto de entrada TLS y reenvía a frontend:80.
+name: evalua-net
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Configura POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?Configura POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configura POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Configura REDIS_PASSWORD}
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "always", "--requirepass", "${REDIS_PASSWORD:?Configura REDIS_PASSWORD}"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    logging: *logging
+
+  redis-cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+    mem_limit: 96m
+    environment:
+      REDIS_PASSWORD: ${REDIS_CACHE_PASSWORD:?Configura REDIS_CACHE_PASSWORD}
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "32mb", "--maxmemory-policy", "allkeys-lru", "--requirepass", "${REDIS_CACHE_PASSWORD:?Configura REDIS_CACHE_PASSWORD}"]
+    logging: *logging
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?Configura RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Configura RABBITMQ_PASSWORD}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-/}
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "ping"]
+      interval: 15s
+      timeout: 60s
+      retries: 5
+      start_period: 90s
+    logging: *logging
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS: "false"
+        DEMO_ACADEMICO_HABILITADO: "false"
+    restart: unless-stopped
+    environment:
+      API_BACKEND_URL: http://backend:3000
+      PORT: "80"
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - backend
+    logging: *logging
+
+  backend:
+    image: evalua-net/backend:production
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment: &backend-env
+      NODE_ENV: production
+      PORT: "3000"
+      DEMO_ACADEMICO_HABILITADO: "false"
+      ENTREGAS_ADMINISTRATIVAS_PDF_HABILITADAS: "false"
+      ANALITICA_IA: local
+      GEMINI_API_KEY: ""
+      GEMINI_MODELO: ""
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:?Configura POSTGRES_DB}
+      DB_USER: ${POSTGRES_USER:?Configura POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Configura POSTGRES_PASSWORD}
+      DB_SSL: "false"
+      DB_POOL_MAX_API: ${DB_POOL_MAX_API:-8}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Configura REDIS_PASSWORD}
+      REDIS_TLS: "false"
+      REDIS_CACHE_HOST: redis-cache
+      REDIS_CACHE_PASSWORD: ${REDIS_CACHE_PASSWORD:?Configura REDIS_CACHE_PASSWORD}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: "5672"
+      RABBITMQ_USER: ${RABBITMQ_USER:?Configura RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Configura RABBITMQ_PASSWORD}
+      RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
+      RABBITMQ_TLS: "false"
+      JWT_SECRET: ${JWT_SECRET:?Configura un JWT_SECRET aleatorio y fuerte}
+      JWT_DURACION: ${JWT_DURACION:-8h}
+      USUARIOS_PASSWORD_INICIAL_DNI: "false"
+      ALMACEN_LOCAL_PATH: /app/uploads
+      SEPARATA_MAX_MB: ${SEPARATA_MAX_MB:-20}
+      ADMIN_GENERAL_NOMBRE: ${ADMIN_GENERAL_NOMBRE:?Configura ADMIN_GENERAL_NOMBRE}
+      ADMIN_GENERAL_CORREO: ${ADMIN_GENERAL_CORREO:?Configura ADMIN_GENERAL_CORREO}
+      ADMIN_GENERAL_PASSWORD: ${ADMIN_GENERAL_PASSWORD:?Configura ADMIN_GENERAL_PASSWORD}
+      CARGA_MASIVA_MAX_MB: ${CARGA_MASIVA_MAX_MB:-10}
+      CARGA_MASIVA_MAX_FILAS: ${CARGA_MASIVA_MAX_FILAS:-10000}
+    volumes:
+      - almacen_data:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      migraciones:
+        condition: service_completed_successfully
+    logging: *logging
+
+  worker-separatas:
+    image: evalua-net/backend:production
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["node", "dist/worker-separatas.js"]
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      DB_POOL_MAX_WORKER: ${DB_POOL_MAX_WORKER:-3}
+      SEPARATAS_IA_PROVEEDOR: simulado
+    volumes:
+      - almacen_data:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      migraciones:
+        condition: service_completed_successfully
+    logging: *logging
+
+  worker-resultados:
+    image: evalua-net/backend:production
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["node", "dist/worker-resultados.js"]
+    restart: unless-stopped
+    environment:
+      <<: *backend-env
+      DB_POOL_MAX_WORKER: ${DB_POOL_MAX_WORKER:-3}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      migraciones:
+        condition: service_completed_successfully
+    logging: *logging
+
+  migraciones:
+    image: evalua-net/backend:production
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["node", "dist/scripts/migrar.js"]
+    restart: "no"
+    environment: *backend-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging: *logging
+
+volumes:
+  postgres_data: {}
+  redis_data: {}
+  rabbitmq_data: {}
+  almacen_data: {}

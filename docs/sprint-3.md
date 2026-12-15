@@ -1,5 +1,13 @@
 # Sprint 3: Integración y despliegue
 
+## Preparación AWS bajo aprobación de costos · 2026-12-14
+
+Se prepararon CloudFormation para una instancia EC2 `t3.small` candidata, Compose de producción, almacenamiento EBS gp3 cifrado de 30 GiB, bucket S3 privado para respaldo/artefactos, administración SSM, alertas de costo, HTTPS experimental con Certbot y workflow GitHub OIDC manual. Se excluyeron del contexto Docker los directorios/archivos privados locales. La configuración Compose fue validada sin levantar servicios, usando variables temporales ficticias. AWS CLI 2.44.0 quedó instalado sin autenticación.
+
+La estimación orientativa si `t3.small` permanece encendida todo el mes es ~USD 21.31 antes de tráfico, respaldos e impuestos (EC2 ~15.26 + IPv4 dinámica ~3.65 + 30 GiB gp3 ~2.40); Free Tier/créditos pueden reducir el cargo, condicionado a la cuenta. Para buscar <USD 10 fuera de créditos se requiere apagar por periodos seguros y revisar costo real. 475 MiB fue el RSS de una sola muestra local de ocho contenedores; no valida memoria pico ni carga. Alternativa `c7i-flex.large` (4 GiB) con tarifa indicativa full-time ~USD 67.95 incluyendo IPv4/EBS.
+
+**No desplegado:** no hubo autenticación AWS, stack, S3, EC2, migración de datos ni URL. Falta validar CloudFormation y precio vigente en la cuenta, autorizar explícitamente costo/creación, probar bootstrap, TLS IP y renovación, restauración y capacidad con carga. La infraestructura está preparada para revisión, no para afirmar que producción está lista.
+
 Fuente: enunciado del docente (curso IS-488 Arquitectura de Software).
 
 En este sprint, el estudiante realizará la integración y el despliegue de su proyecto en un entorno accesible, verificando el funcionamiento de la solución y la correcta comunicación entre sus componentes.

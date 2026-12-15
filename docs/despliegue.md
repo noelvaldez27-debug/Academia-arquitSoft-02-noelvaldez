@@ -1,5 +1,35 @@
 # Despliegue local con Docker Compose
 
+## Preparación AWS (14-12-2026): lista para revisión, no desplegada
+
+Se prepararon `infra/aws/cloudformation.yml`, `docker-compose.aws.yml`, `.env.aws.example`, scripts operativos seguros y `.github/workflows/deploy-aws.yml`. No se creó infraestructura, no se autenticó AWS CLI ni se migraron datos. Es necesario recibir aprobación explícita del costo antes de crear el stack. Diseño y estimación: [especificación de despliegue AWS](../specs/despliegue-aws/spec.md); pendientes en [tareas AWS](../specs/despliegue-aws/tasks.md).
+
+### Decisión de infraestructura
+
+Región `us-east-1`; primera instancia candidata `t3.small` (2 vCPU/2 GiB), EBS gp3 cifrado de 30 GiB, IPv4 dinámica, puertos públicos 80/443 solamente y administración por SSM (sin SSH). Compose tiene ocho procesos duraderos: frontend, backend, PostgreSQL, RabbitMQ, Redis, Redis Cache y dos workers; migraciones son un servicio one-shot. Los datos viven en volúmenes Docker del EBS. ADR-012 queda temporalmente exceptuado para archivos activos; los respaldos/releases van a un bucket S3 privado con cifrado, versionado y ciclo de vida. El disco permanece facturable si EC2 está detenida.
+
+La única medición local disponible es un punto de RSS cercano a 475 MiB sumando ocho contenedores, sin carga representativa; no demuestra capacidad pico de `t3.small`. Se probará con monitorización y se ampliará a `c7i-flex.large` (2 vCPU/4 GiB) solo si métricas justifican; su estimación a tiempo completo incumple la meta de USD 10. A tarifa orientativa de us-east-1, `t3.small` a 730 h cuesta ~USD 15.26, IPv4 ~USD 3.65 y 30 GiB gp3 ~USD 2.40 antes de créditos/Free Tier, snapshots, tráfico e impuestos. Para aspirar a <USD 10 fuera de créditos, el tiempo encendido debe ser limitado (aprox. 293 h/mes antes de extras). Confirmar elegibilidad y precio vigente en la cuenta; AWS Budgets alerta, no limita el gasto.
+
+### HTTPS sin dominio
+
+Se preparó Nginx + Certbot 5.4+ para certificado ACME de corta duración (aprox. 160 h) con el perfil `shortlived` y validación HTTP-01. El script primero puede usar CA staging y ahora usa un nombre de certificado separado para que la prueba no reemplace el certificado real. La renovación automática se programa dos veces al día. Certbot no instala automáticamente el certificado IP: el script configura Nginx. Al detener/iniciar EC2 la IPv4 dinámica puede cambiar; se debe reemitir el certificado y comunicar la nueva URL. Emisión, renovación y reconexión no han sido probadas en AWS.
+
+### Autenticación CLI temporal
+
+AWS CLI 2.44.0 está instalado en `C:\Users\ABEL\AppData\Local\Programs\Amazon\AWSCLIV2\aws.exe`; la terminal actual puede requerir ruta completa o abrir una nueva PowerShell. No hay perfil ni credenciales configuradas. Cuando el usuario esté listo para autenticar, usar IAM Identity Center (sin crear access keys): `aws configure sso --profile evalua-net`, completar el Start URL, región SSO, cuenta y permission set aprobados en el flujo de navegador, luego `aws sso login --profile evalua-net` y verificar `aws sts get-caller-identity --profile evalua-net` y `aws configure get region --profile evalua-net`. No compartir contraseñas ni códigos. Si la cuenta no tiene IAM Identity Center, un administrador debe proporcionar un rol temporal/STS de mínimo privilegio; no crear usuario IAM ni claves largas. La sesión no debe tener permiso de crear recursos hasta que el propietario dé la aprobación final.
+
+### Control de gasto y apagado
+
+CloudFormation contempla un presupuesto mensual de USD 10 con alertas por correo (80% real, 100% pronosticado), no una cuota dura. `scripts/aws/prevalidar-apagado-seguro.sh` bloquea el apagado si encuentra ventana activa, intento sin cerrar, outbox, trabajo pendiente, cola ready o unacknowledged. `scripts/aws/controlar-ec2.ps1` permite Stop solo si el preflight devuelve `SAFE_TO_STOP`; verificar manualmente que el simulacro activo terminó y que hay respaldo antes de detener. No ejecutar Start/Stop hasta despliegue autorizado.
+
+La topología no ha sido validada por AWS CloudFormation ni cfn-lint porque todavía no se autenticó la CLI. Solo pasó una validación local `docker compose config --quiet` con secretos ficticios temporales, que se eliminaron. La plantilla requiere SecureString SSM existente antes de bootstrap. No se ha aplicado migración, levantado contenedor AWS, transferido información ni probado CI/CD OIDC.
+
+**Estado:** preparación pendiente de autenticación temporal, validación cloud de plantillas/costos y aprobación final de creación. No representa un despliegue.
+
+#### Estado de migración del sistema local · lectura 2026-12-14
+
+La cuenta AWS CLI no tiene perfil SSO ni identidad accesible. Docker local está activo. Una inspección de solo lectura encontró una ventana programada activa y un intento sin cerrar; por ello no se inició la copia final ni el corte. Tamaños observados: PostgreSQL ~14 MB y archivos `/app/uploads` ~7.5 MB; RabbitMQ no tenía mensajes ready/unacknowledged y los outbox consultados estaban en cero. Compose declara Redis AOF en un volumen persistente; la consulta autenticada de estado Redis no se completó, así que verificar archivo AOF/RDB y consistencia en la ventana final. Antes de migrar: esperar cierre del intento, poner el frontend/API en mantenimiento o solo lectura, detener admisión de nuevas rendiciones, drenar trabajos, verificar cero intentos/outbox/colas, hacer `pg_dump` + Redis y archivos con checksums, restaurar en staging y ejecutar reconciliación de conteos. Mantener localhost intacto, sin aceptar escrituras paralelas tras el corte; solo cambiar el acceso público después de aprobar la verificación AWS.
+
 > **Evidencia histórica:** La tarea 11 verificó el arranque de una versión anterior de cuatro servicios. El Compose vigente define ocho contenedores de ejecución permanente y un contenedor temporal de migraciones; la auditoría documental del 30 de noviembre de 2026 no reinició ni reconstruyó los servicios.
 
 Guía paso a paso para levantar y ejecutar el entorno de desarrollo local de EVALUA-NET en la computadora del desarrollador utilizando Docker Compose.

@@ -1,0 +1,322 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  EVALUA-NET en EC2 y Docker Compose. Requiere aprobación explícita antes de
+  desplegarse; incluye una instancia, red pública mínima, volumen EBS, bucket
+  privado para artefactos/respaldos, rol SSM y alertas de presupuesto.
+
+Parameters:
+  InstanceType:
+    Type: String
+    Default: t3.small
+    AllowedValues: [t3.small, c7i-flex.large]
+    Description: >-
+      t3.small (2 vCPU/2 GiB, elegible Free Tier según cuenta/fecha) o
+      c7i-flex.large (2 vCPU/4 GiB, mayor margen y costo horario mayor).
+  BudgetAlertEmail:
+    Type: String
+    AllowedPattern: '.+@.+\..+'
+    Description: Correo para alertas de costo de AWS Budgets (no publica secretos).
+  GitHubOidcProviderArn:
+    Type: String
+    Default: ''
+    Description: ARN de proveedor OIDC existente; vacío omite el rol CI/CD.
+  GitHubRepository:
+    Type: String
+    Default: noelvaldez27-debug/Academia-arquitSoft-02-noelvaldez
+    AllowedPattern: '[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+'
+  EnvironmentParameterName:
+    Type: String
+    Default: /evalua-net/prod/env
+    AllowedPattern: '/[A-Za-z0-9/_+=.@-]+'
+    Description: Nombre del SecureString existente con el contenido del .env de Compose.
+  AmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id
+
+Conditions:
+  CrearRolGitHub: !Not [!Equals [!Ref GitHubOidcProviderArn, '']]
+  EsT3: !Equals [!Ref InstanceType, t3.small]
+
+Resources:
+  Red:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.42.0.0/16
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{Key: Name, Value: evalua-net-vpc}]
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: [{Key: Name, Value: evalua-net-igw}]
+  AdjuntarInternetGateway:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Red
+      InternetGatewayId: !Ref InternetGateway
+  SubredPublica:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Red
+      CidrBlock: 10.42.1.0/24
+      AvailabilityZone: !Select [0, !GetAZs '']
+      MapPublicIpOnLaunch: true
+      Tags: [{Key: Name, Value: evalua-net-publica}]
+  TablaRutas:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Red
+  RutaInternet:
+    Type: AWS::EC2::Route
+    DependsOn: AdjuntarInternetGateway
+    Properties:
+      RouteTableId: !Ref TablaRutas
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+  AsociarRutas:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref SubredPublica
+      RouteTableId: !Ref TablaRutas
+  GrupoSeguridad:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Solo HTTP ACME y HTTPS; SSH y puertos internos cerrados.
+      VpcId: !Ref Red
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: HTTP y ACME HTTP-01}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS público}
+      SecurityGroupEgress:
+        - {IpProtocol: -1, CidrIp: 0.0.0.0/0}
+      Tags: [{Key: Name, Value: evalua-net-web}]
+
+  RolInstancia:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+      Policies:
+        - PolicyName: AccesoAlmacenEstrictamenteAcotado
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt AlmacenArtefactos.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: [backups/*, releases/*]
+              - Effect: Allow
+                Action: [s3:GetObject]
+                Resource: !Sub '${AlmacenArtefactos.Arn}/releases/*'
+              - Effect: Allow
+                Action: [s3:PutObject, s3:AbortMultipartUpload]
+                Resource: !Sub '${AlmacenArtefactos.Arn}/backups/*'
+              - Effect: Allow
+                Action: [ssm:GetParameter]
+                Resource: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${EnvironmentParameterName}'
+  PerfilInstancia:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref RolInstancia]
+
+  Instancia:
+    Type: AWS::EC2::Instance
+    DependsOn: [AsociarRutas, PerfilInstancia]
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref PerfilInstancia
+      MetadataOptions:
+        HttpTokens: required
+        HttpEndpoint: enabled
+        HttpPutResponseHopLimit: 1
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          AssociatePublicIpAddress: true
+          SubnetId: !Ref SubredPublica
+          GroupSet: [!Ref GrupoSeguridad]
+      Placement:
+        AvailabilityZone: !Select [0, !GetAZs '']
+      CreditSpecification: !If [EsT3, {CpuCredits: standard}, !Ref AWS::NoValue]
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeSize: 30
+            VolumeType: gp3
+            Encrypted: true
+            DeleteOnTermination: false
+      UserData:
+        Fn::Base64:
+          Fn::Sub: |
+            #!/bin/bash
+            set -Eeuo pipefail
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update
+            apt-get install -y docker.io docker-compose-v2 nginx python3-venv openssl curl awscli postgresql-client
+            systemctl enable --now docker nginx
+            snap install amazon-ssm-agent --classic || true
+            systemctl enable --now snap.amazon-ssm-agent.amazon-ssm-agent.service || true
+            mkdir -p /var/www/certbot/.well-known/acme-challenge /etc/evalua-net /var/backups/evalua-net
+            aws ssm get-parameter --name '${EnvironmentParameterName}' --with-decryption --query Parameter.Value --output text > /etc/evalua-net/.env
+            chmod 600 /etc/evalua-net/.env
+
+            python3 -m venv /opt/certbot
+            /opt/certbot/bin/pip install --upgrade 'certbot==5.4.0'
+            ln -sf /opt/certbot/bin/certbot /usr/local/bin/certbot
+            cat >/etc/nginx/sites-available/evalua-net <<'NGINX'
+            server {
+              listen 80 default_server;
+              server_name _;
+              client_max_body_size 25m;
+              location ^~ /.well-known/acme-challenge/ { root /var/www/certbot; }
+              location / { proxy_pass http://127.0.0.1:8080; proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; proxy_read_timeout 120s; }
+            }
+            NGINX
+            rm -f /etc/nginx/sites-enabled/default
+            ln -sfn /etc/nginx/sites-available/evalua-net /etc/nginx/sites-enabled/evalua-net
+            nginx -t
+            systemctl reload nginx
+
+            cat >/etc/systemd/system/evalua-net-compose.service <<'UNIT'
+            [Unit]
+            Description=EVALUA-NET Docker Compose
+            Requires=docker.service
+            RequiresMountsFor=/etc/evalua-net
+            After=docker.service network-online.target
+            [Service]
+            Type=oneshot
+            RemainAfterExit=yes
+            WorkingDirectory=/opt/evalua-net/current
+            ExecStart=/usr/bin/docker compose --env-file /etc/evalua-net/.env -f docker-compose.aws.yml up -d
+            ExecStop=/usr/bin/docker compose --env-file /etc/evalua-net/.env -f docker-compose.aws.yml stop
+            [Install]
+            WantedBy=multi-user.target
+            UNIT
+            systemctl daemon-reload
+      Tags:
+        - {Key: Name, Value: evalua-net-ec2}
+        - {Key: Project, Value: EVALUA-NET}
+  AlmacenArtefactos:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration: {Status: Enabled}
+      LifecycleConfiguration:
+        Rules:
+          - Id: ReleasesThirtyDays
+            Status: Enabled
+            Prefix: releases/
+            ExpirationInDays: 30
+            NoncurrentVersionExpiration: {NoncurrentDays: 30}
+          - Id: BackupsNinetyDays
+            Status: Enabled
+            Prefix: backups/
+            ExpirationInDays: 90
+            NoncurrentVersionExpiration: {NoncurrentDays: 90}
+      Tags: [{Key: Project, Value: EVALUA-NET}]
+  PoliticaAlmacenArtefactos:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref AlmacenArtefactos
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: RequireTLS
+            Effect: Deny
+            Principal: '*'
+            Action: s3:*
+            Resource:
+              - !GetAtt AlmacenArtefactos.Arn
+              - !Sub '${AlmacenArtefactos.Arn}/*'
+            Condition:
+              Bool: {aws:SecureTransport: false}
+
+  PresupuestoMensual:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: evalua-net-monthly-credit-watch
+        BudgetLimit: {Amount: 10, Unit: USD}
+        BudgetType: COST
+        TimeUnit: MONTHLY
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - {SubscriptionType: EMAIL, Address: !Ref BudgetAlertEmail}
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - {SubscriptionType: EMAIL, Address: !Ref BudgetAlertEmail}
+
+  RolDespliegueGitHub:
+    Type: AWS::IAM::Role
+    Condition: CrearRolGitHub
+    Properties:
+      RoleName: !Sub evalua-net-github-deploy-${AWS::Region}
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Federated: !Ref GitHubOidcProviderArn}
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              StringLike:
+                token.actions.githubusercontent.com:sub: !Sub 'repo:${GitHubRepository}:environment:production'
+      Policies:
+        - PolicyName: PublicarArtefactoYOrdenSSMAcota
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:PutObject, s3:AbortMultipartUpload]
+                Resource: !Sub '${AlmacenArtefactos.Arn}/releases/*'
+              - Effect: Allow
+                Action: [ssm:SendCommand]
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Instancia}'
+                  - !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}::document/AWS-RunShellScript'
+              - Effect: Allow
+                Action: [ssm:GetCommandInvocation, ssm:ListCommandInvocations]
+                Resource: '*'
+
+Outputs:
+  InstanceId:
+    Value: !Ref Instancia
+  PublicIPv4:
+    Value: !GetAtt Instancia.PublicIp
+    Description: IPv4 dinámica; puede cambiar cada vez que se detiene/inicia EC2.
+  BackupAndReleaseBucket:
+    Value: !Ref AlmacenArtefactos
+  GitHubDeployRoleArn:
+    Condition: CrearRolGitHub
+    Value: !GetAtt RolDespliegueGitHub.Arn
+  EstimatedFixedStorage:
+    Value: 30 GB gp3 cifrado; el EBS persiste y se factura mientras EC2 está detenida.

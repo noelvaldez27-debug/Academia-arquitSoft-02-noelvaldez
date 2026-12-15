@@ -1,0 +1,126 @@
+name: Despliegue controlado AWS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+
+concurrency:
+  group: evalua-net-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Obtener el commit aprobado de main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Exigir CI exitoso para el commit objetivo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=20" --jq '(.workflow_runs | sort_by(.created_at) | last) as $run | if $run == null or $run.status != "completed" or $run.conclusion != "success" then error("CI no está completamente aprobado para el commit") else "CI aprobado: \($run.html_url)" end'
+
+      - name: Configurar credenciales temporales OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-east-1' }}
+
+      - name: Empaquetar solo archivos versionados
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          git archive --format=tar HEAD | tar -xf - -C release
+          rm -rf release/pruebas release/scripts release/docs release/specs release/skills release/.github
+          rm -rf release/frontend/test-results release/frontend/playwright-report release/frontend/evidencias-locales
+          mkdir -p release/scripts/aws
+          cp scripts/aws/*.sh release/scripts/aws/
+          cp scripts/aws/*.ps1 release/scripts/aws/ 2>/dev/null || true
+          chmod 0755 release/scripts/aws/*.sh
+          rm -f release/src/scripts/transferir-simulacro-demostracion*
+          tar -C release -czf /tmp/evalua-net-release.tgz .
+          sha256sum /tmp/evalua-net-release.tgz | awk '{print $1}' > /tmp/evalua-net-release.sha256
+
+      - name: Publicar artefacto privado con retención corta
+        env:
+          BUCKET: ${{ vars.AWS_DEPLOY_BUCKET }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test -n "$BUCKET"
+          aws s3 cp /tmp/evalua-net-release.tgz "s3://$BUCKET/releases/$COMMIT_SHA.tgz" --sse AES256
+          aws s3 cp /tmp/evalua-net-release.sha256 "s3://$BUCKET/releases/$COMMIT_SHA.sha256" --sse AES256
+
+      - name: Enviar despliegue protegido por SSM
+        id: ssm
+        env:
+          BUCKET: ${{ vars.AWS_DEPLOY_BUCKET }}
+          INSTANCE_ID: ${{ vars.AWS_EC2_INSTANCE_ID }}
+          COMMIT_SHA: ${{ github.sha }}
+          AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$INSTANCE_ID"
+          remote="set -Eeuo pipefail
+          APP=/opt/evalua-net
+          if [ -x \"\$APP/current/scripts/aws/prevalidar-apagado-seguro.sh\" ]; then sudo \"\$APP/current/scripts/aws/prevalidar-apagado-seguro.sh\"; sudo \"\$APP/current/scripts/aws/respaldar-postgres.sh\" '$BUCKET'; fi
+          mkdir -p \"\$APP/releases/$COMMIT_SHA\"
+          aws s3 cp 's3://$BUCKET/releases/$COMMIT_SHA.tgz' /tmp/evalua-net-release.tgz
+          aws s3 cp 's3://$BUCKET/releases/$COMMIT_SHA.sha256' /tmp/evalua-net-release.sha256
+          cd /tmp
+          sha256sum -c evalua-net-release.sha256
+          tar -xzf evalua-net-release.tgz -C \"\$APP/releases/$COMMIT_SHA\"
+          PREV=\$(readlink -f \"\$APP/current\" 2>/dev/null || true)
+          rollback() { rc=\$?; if [ -n \"\$PREV\" ] && [ -d \"\$PREV\" ]; then ln -sfn \"\$PREV\" \"\$APP/current.rollback\"; mv -Tf \"\$APP/current.rollback\" \"\$APP/current\"; sudo systemctl restart evalua-net-compose.service || true; fi; exit \$rc; }
+          trap rollback ERR
+          ln -sfn \"\$APP/releases/$COMMIT_SHA\" \"\$APP/current.next\"
+          mv -Tf \"\$APP/current.next\" \"\$APP/current\"
+          sudo install -m 0644 \"\$APP/current/infra/aws/evalua-net-compose.service\" /etc/systemd/system/evalua-net-compose.service
+          sudo systemctl daemon-reload
+          sudo systemctl enable evalua-net-compose.service
+          sudo systemctl restart evalua-net-compose.service
+          sudo docker compose --env-file /etc/evalua-net/.env -f \"\$APP/current/docker-compose.aws.yml\" ps"
+          remote="$remote
+          for attempt in \$(seq 1 60); do
+            if sudo docker compose --env-file /etc/evalua-net/.env -f \"\$APP/current/docker-compose.aws.yml\" exec -T backend node -e 'fetch(\"http://127.0.0.1:3000/health\").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))'; then trap - ERR; exit 0; fi
+            sleep 5
+          done
+          echo 'Health check no aprobado; se revierte el enlace de aplicación.' >&2
+          false"
+          params=$(python3 -c 'import json,sys; print(json.dumps({"commands":[sys.argv[1]]}))' "sudo bash -lc $(printf '%q' "$remote")")
+          command_id=$(aws ssm send-command --region "$AWS_REGION" --instance-ids "$INSTANCE_ID" --document-name AWS-RunShellScript --parameters "$params" --query Command.CommandId --output text)
+          echo "command-id=$command_id" >> "$GITHUB_OUTPUT"
+
+      - name: Esperar resultado del comando remoto
+        env:
+          INSTANCE_ID: ${{ vars.AWS_EC2_INSTANCE_ID }}
+          AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+          COMMAND_ID: ${{ steps.ssm.outputs.command-id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 90); do
+            status=$(aws ssm get-command-invocation --region "$AWS_REGION" --command-id "$COMMAND_ID" --instance-id "$INSTANCE_ID" --query Status --output text 2>/dev/null || true)
+            case "$status" in
+              Success) aws ssm get-command-invocation --region "$AWS_REGION" --command-id "$COMMAND_ID" --instance-id "$INSTANCE_ID" --query '{Status:Status,Output:StandardOutputContent}' --output json; exit 0 ;;
+              Failed|TimedOut|Cancelled) aws ssm get-command-invocation --region "$AWS_REGION" --command-id "$COMMAND_ID" --instance-id "$INSTANCE_ID" --query '{Status:Status,Error:StandardErrorContent,Output:StandardOutputContent}' --output json; exit 1 ;;
+            esac
+            sleep 5
+          done
+          echo 'SSM no concluyó en el tiempo de espera.' >&2
+          exit 1
